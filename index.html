@@ -21204,7 +21204,7 @@ var City = {
                 World.addBox(3, 3.4, 0.6, bx - 6, 0, cz + 34.6, m(0x3a3a3c), { solid: false });
                 World.addBox(3, 3.4, 0.6, bx + 6, 0, cz + 34.6, m(0x3a3a3c), { solid: false });
                 World.addBox(56, 7, 12, cx - 31 + k * 62, 0, cz - 50, m(0xe8e2d2), { surface: 'wood' });
-                City._winJob(56, 7, 12, cx - 31 + k * 62, 0, cz - 50, 24);
+                City._winJob(56, 7, 12, cx - 31 + k * 62, 0, cz - 50, 24, true);
                 City._gable(cx - 31 + k * 62, 7, cz - 50, 58, 13, 2.6, 0x4a4f56);
             }
         }());
@@ -26344,6 +26344,8 @@ var Nightlife = {
         for (i = 0; i < M.length; i++) {
             b = M[i];
             if (b.h < 4.5 || b.w < 5 || b.d < 5 || b.rotY || !b.solid || b.y > 1 || b.surface === 'glass') { continue; }
+            /* Fort Crockett is an army post (v120) */
+            if (b.x > -810 && b.x < -680 && b.z > 225 && b.z < 345) { continue; }
             /* landmark lots carry no shop signs (v119): their fronts are their own */
             if (typeof Landmarks !== 'undefined' && Landmarks.SITES) {
                 var LS = Landmarks.SITES, lk, ls, inLm = false;
@@ -29962,14 +29964,16 @@ var Landmarks = {
     },
     _crockettDress: function () {
         var g = new THREE.Group(), K = City._kit(g), S = [], rnd = this._rng(1943), k, i;
+        /* earthworks in the world grass (v120): the slopes were flat paint */
+        var gE = new THREE.Group(), KE = City._kit(gE);
         var con = 0xa8a294, old = 0x8a8476, grass = 0x7a8a56, iron = 0x3a3a38, rust = 0x6a3a22, white = 0xf0ece2;
         var bats = [[-785, 'BATTERY HOSKINS'], [-705, 'BATTERY IZARD']];
         for (i = 0; i < bats.length; i++) {
             var bx = bats[i][0], z0 = 311, z1 = 333, w = 46, h = 5;
             /* earth berms: slopes on the landward side and both ends, so the mound is not a slab */
-            var back = K.box(w + 6, 0.4, 7.4, bx, 2.35, z0 - 2.6, grass); back.rotation.x = -0.72;
-            var e1 = K.box(7.4, 0.4, 22, bx - w / 2 - 2.6, 2.35, (z0 + z1) / 2, grass); e1.rotation.z = 0.72;
-            var e2 = K.box(7.4, 0.4, 22, bx + w / 2 + 2.6, 2.35, (z0 + z1) / 2, grass); e2.rotation.z = -0.72;
+            var back = KE.box(w + 6, 0.4, 7.4, bx, 2.35, z0 - 2.6, grass); back.rotation.x = -0.72;
+            var e1 = KE.box(7.4, 0.4, 22, bx - w / 2 - 2.6, 2.35, (z0 + z1) / 2, grass); e1.rotation.z = 0.72;
+            var e2 = KE.box(7.4, 0.4, 22, bx + w / 2 + 2.6, 2.35, (z0 + z1) / 2, grass); e2.rotation.z = -0.72;
             /* the retaining wall cut into the back slope, magazine doors, the name board */
             K.box(18, 3.4, 0.6, bx, 1.7, z0 - 4.2, con);
             K.box(18.6, 0.4, 1.0, bx, 3.5, z0 - 4.2, old);
@@ -29997,8 +30001,8 @@ var Landmarks = {
             K.add(new THREE.CircleGeometry(0.66, 16), 0xc8d0d4, sx, h + 1.75, 330.3, -0.27, 0, 0);
             for (k = 0; k < 10; k++) { this._dune(K, rnd, bx - w / 2 + rnd() * w, z0 - 6 + rnd() * 2, 4); }
         }
-        this.sign(['BATTERY HOSKINS', 'U.S. ARMY · 1943'], { x: -785, y: 3.0, z: 306.45, yaw: Math.PI, w: 5.2, h: 1.1, fg: '#2a2a28', fg2: '#7a1e22', bg: '#e8e2d2', edge: '#2a2a28', day: 1 });
-        this.sign(['BATTERY IZARD', 'U.S. ARMY · 1943'], { x: -705, y: 3.0, z: 306.45, yaw: Math.PI, w: 5.2, h: 1.1, fg: '#2a2a28', fg2: '#7a1e22', bg: '#e8e2d2', edge: '#2a2a28', day: 1 });
+        this.sign(['BATTERY HOSKINS', 'U.S. ARMY · 1943'], { x: -785, y: 2.78, z: 306.45, yaw: Math.PI, w: 4.6, h: 0.97, fg: '#2a2a28', fg2: '#7a1e22', bg: '#e8e2d2', edge: '#2a2a28', day: 1 });
+        this.sign(['BATTERY IZARD', 'U.S. ARMY · 1943'], { x: -705, y: 2.78, z: 306.45, yaw: Math.PI, w: 4.6, h: 0.97, fg: '#2a2a28', fg2: '#7a1e22', bg: '#e8e2d2', edge: '#2a2a28', day: 1 });
         /* the fire-control tower between the batteries */
         K.box(5, 11, 5, -745, 5.5, 325, con); K.box(6, 0.5, 6, -745, 11.2, 325, old);
         K.box(4.4, 0.4, 0.1, -745, 9.6, 327.55, 0x141414); K.box(0.1, 0.4, 4.4, -747.55, 9.6, 325, 0x141414); K.box(0.1, 0.4, 4.4, -742.45, 9.6, 325, 0x141414);
@@ -30039,6 +30043,8 @@ var Landmarks = {
         S.push(this._armyTruck(K, -812, 270, Math.PI / 2, true)); S.push(this._armyTruck(K, -812, 276, Math.PI / 2, true));
         K.box(26, 0.05, 36, -822, 0.03, 284, 0x9a9488);
         this._weld(g, S, true);
+        var mE = this._weld(gE, [], true);
+        if (mE && typeof Tex !== 'undefined' && Tex.patch) { mE.material = mE.material.clone(); Tex.patch(mE.material, Tex.L.grass, Tex.L.grass); }
     },
     _farWestDress: function () {
         var g, K, S, rnd = this._rng(1950), k, x, z;
@@ -32066,14 +32072,18 @@ var Player = {
     TURN_RATE: 9.5,
 
     /* camera tuning */
-    CAM_HEIGHT: 1.52,
-    ARM_NORMAL: 3.45,
-    ARM_AIM: 1.55,
-    SHOULDER_NORMAL: 0.62,
-    SHOULDER_AIM: 0.52,
-    FOV_NORMAL: 62,
-    FOV_AIM: 42,
-    FOV_SPRINT: 68,
+    /* trailer camera (v120): lower, closer, further off the shoulder */
+    CAM_HEIGHT: 1.44,
+    ARM_NORMAL: 2.75,
+    ARM_AIM: 1.3,
+    SHOULDER_NORMAL: 0.84,
+    SHOULDER_AIM: 0.6,
+    FOV_NORMAL: 60,
+    FOV_AIM: 44,
+    FOV_SPRINT: 67,
+    RECENTRE_AFTER: 1.1,    /* seconds without a look input before it drifts behind him */
+    RECENTRE_RATE: 1.5,
+    _lookIdle: 0,
     fovAdd: 0,             /* the player's own field of view, as degrees over 62 (settings) */
     PITCH_MIN: -0.95,
     PITCH_MAX: 0.72,
@@ -32233,6 +32243,7 @@ var Player = {
     _updateLook: function (dt) {
         var look = Input.consumeLook();
         var scale = this.aiming ? 0.55 : 1.0;   /* fine control while aiming */
+        if (Math.abs(look.x) + Math.abs(look.y) > 0.0004) { this._lookIdle = 0; } else { this._lookIdle += dt; }
         this.camYaw -= look.x * scale;
         this.camPitch -= look.y * scale;
         this.camPitch = SV.util.clamp(this.camPitch, this.PITCH_MIN, this.PITCH_MAX);
@@ -32777,7 +32788,7 @@ var Player = {
         { name: 'FAR', arm: 3.1, up: 0.75 }
     ],
     DRIVE_VIEWS: [
-        { name: 'CHASE', back: 4.1, up: 2.2, look: 6.0, lookY: 1.3 },
+        { name: 'CHASE', back: 4.3, up: 1.85, look: 6.5, lookY: 1.15 },
         { name: 'FAR CHASE', back: 7.6, up: 3.2, look: 8.0, lookY: 1.2 },
         { name: 'BONNET' },
         { name: 'CINEMATIC' }
@@ -32891,7 +32902,12 @@ var Player = {
             var side = SV.util.clamp(Math.abs(this._camYawTrail) / 0.9, 0, 1);
             if (Math.abs(this._camYawTrail) > 3) { side = 0; }
             var la = V.look * (1 - side);
-            lookAt.set(v.pos.x + fx * la, V.lookY - Math.sin(el) * 1.2 * side, v.pos.z + fz * la);
+            /* look into the turn (v120): the yaw rate swings the aim point toward the corner exit */
+            var yr = this._lastVYaw === undefined ? 0 : Math.atan2(Math.sin(v.yaw - this._lastVYaw), Math.cos(v.yaw - this._lastVYaw)) / Math.max(dt, 0.001);
+            this._lastVYaw = v.yaw;
+            this._turnLook = (this._turnLook || 0) + (SV.util.clamp(yr, -1.6, 1.6) * Math.min(1, sp / 8) - (this._turnLook || 0)) * (1 - Math.exp(-dt * 3));
+            var tl = this._turnLook * 2.2 * (1 - side);
+            lookAt.set(v.pos.x + fx * la + Math.cos(v.yaw) * tl, V.lookY - Math.sin(el) * 1.2 * side, v.pos.z + fz * la - Math.sin(v.yaw) * tl);
             this.camera.lookAt(lookAt);
         }
 
@@ -33090,51 +33106,69 @@ var Player = {
 
     /* -------------------------------------------------------------- camera */
     _updateCamera: function (dt) {
-        var aim = this.aimBlend;
+        var aim = this.aimBlend, U = SV.util, ex = function (l) { return 1 - Math.exp(-dt * l); };
         var FV = this.FOOT_VIEWS[this.footView];
-        var targetArm = SV.util.lerp(this.ARM_NORMAL + FV.arm, this.ARM_AIM, aim);
-        if (this.sprinting) { targetArm += 0.35; }
-        var targetShoulder = SV.util.lerp(this.SHOULDER_NORMAL, this.SHOULDER_AIM, aim);
-
-        this._armLen = SV.util.damp(this._armLen, targetArm, 0.0006, dt);
-        this._shoulder = SV.util.damp(this._shoulder, targetShoulder, 0.0006, dt);
+        var pace = this.speed01 || 0;
+        var targetArm = U.lerp(this.ARM_NORMAL + FV.arm + pace * 0.3, this.ARM_AIM, aim);
+        if (this.sprinting) { targetArm += 0.3; }
+        var targetShoulder = U.lerp(this.SHOULDER_NORMAL, this.SHOULDER_AIM, aim);
+        this._armLen += (targetArm - this._armLen) * ex(aim > this._aimWas ? 14 : 5);
+        this._shoulder += (targetShoulder - this._shoulder) * ex(10);
+        this._aimWas = aim;
 
         var fovTarget = (this.sprinting ? this.FOV_SPRINT :
-                        SV.util.lerp(this.FOV_NORMAL, this.FOV_AIM, aim)) + this.fovAdd * (1 - 0.5 * aim);
+                        U.lerp(this.FOV_NORMAL, this.FOV_AIM, aim)) + this.fovAdd * (1 - 0.5 * aim);
         if (Math.abs(this.camera.fov - fovTarget) > 0.05) {
-            this.camera.fov = SV.util.damp(this.camera.fov, fovTarget, 0.0008, dt);
+            this.camera.fov += (fovTarget - this.camera.fov) * ex(aim > 0.05 ? 12 : 4);
             this.camera.updateProjectionMatrix();
         }
 
-        /* pivot at the shoulders, offset right, plus a cover lean */
-        var height = this.CAM_HEIGHT + FV.up * (1 - aim) - (this.state === 'cover' && this.cover && this.cover.low ? 0.22 : 0);
-        var pivot = this._tmp.set(this.pos.x, height, this.pos.z);
+        /* leave the mouse alone while he walks and the camera comes round behind him */
+        if (aim < 0.05 && this.state === 'normal' && pace > 0.18 && this._lookIdle > this.RECENTRE_AFTER && !this.seqLock) {
+            var dy = Math.atan2(Math.sin(this.yaw + Math.PI - this.camYaw), Math.cos(this.yaw + Math.PI - this.camYaw));
+            if (Math.abs(dy) < 2.5) {
+                var r = ex(this.RECENTRE_RATE * Math.min(1, (this._lookIdle - this.RECENTRE_AFTER) * 1.5) * (0.4 + pace));
+                this.camYaw += dy * r;
+                this.camPitch += (-0.1 - this.camPitch) * r * 0.6;
+            }
+        }
 
+        /* the follow point: a spring on his shoulders, so he leads the frame when he runs and
+           steps and kerbs do not jolt it */
+        var fp = this._fp || (this._fp = this.pos.clone());
+        if (this._snapCam || fp.distanceTo(this.pos) > 6) { fp.copy(this.pos); }
+        fp.x += (this.pos.x - fp.x) * ex(aim > 0.5 ? 30 : 11);
+        fp.z += (this.pos.z - fp.z) * ex(aim > 0.5 ? 30 : 11);
+        fp.y += (this.pos.y - fp.y) * ex(7);
+
+        /* pivot at the shoulders, offset right, plus a cover lean */
+        var height = this.CAM_HEIGHT + FV.up * (1 - aim) + 0.04 * aim - (this.state === 'cover' && this.cover && this.cover.low ? 0.22 : 0);
+        var pivot = this._tmp.set(fp.x, fp.y + height, fp.z);
         var rightX = Math.cos(this.camYaw);
         var rightZ = -Math.sin(this.camYaw);
         var lean = (this.state === 'cover') ? this.coverLean * 0.85 : 0;
         var side = this._shoulder + lean;
+        /* the head of the arm: from his spine out over the shoulder, tested so it never sits in a wall */
+        var spine = this._camSp || (this._camSp = new THREE.Vector3());
+        spine.set(fp.x, pivot.y, fp.z);
+        var ign = this._insideCar(spine);
+        var sd = World.rayBoxDistance(spine, this._camSd || (this._camSd = new THREE.Vector3(rightX, 0, rightZ)).set(rightX, 0, rightZ), Math.abs(side) + 0.2, ign);
+        if (sd >= 0) { side = Math.min(side, Math.max(0.05, sd - 0.2)); }
         pivot.x += rightX * side;
         pivot.z += rightZ * side;
 
         var cp = Math.cos(this.camPitch);
         var want = this._tmp2.set(
             pivot.x + Math.sin(this.camYaw) * this._armLen * cp,
-            pivot.y - Math.sin(this.camPitch) * this._armLen + 0.12,
+            pivot.y - Math.sin(this.camPitch) * this._armLen + 0.1,
             pivot.z + Math.cos(this.camYaw) * this._armLen * cp
         );
 
-        /* camera collision: pull in if the arm clips geometry */
+        /* camera collision: a fat ray, in at once, out gently */
         var dir = want.clone().sub(pivot);
         var dist = dir.length();
         dir.normalize();
-        /* Box test against the collider grid instead of raycasting every
-           mesh in the world. Same result for a 3m camera arm, and it took
-           this function from 2.6ms a frame to noise. */
-        /* a fat ray: the centre and two either side, so a corner the thin
-           ray slipped past still pulls the camera in; stay a hand's width
-           off whatever it hit so the near plane never cuts into the wall */
-        var ign = this._insideCar(pivot), hitT = World.rayBoxDistance(pivot, dir, dist, ign), side2, o2, h2;
+        var hitT = World.rayBoxDistance(pivot, dir, dist, ign), side2, o2, h2;
         var sx = -dir.z, sz = dir.x, sl = Math.sqrt(sx * sx + sz * sz) || 1;
         for (side2 = -1; side2 <= 1; side2 += 2) {
             o2 = this._camO || (this._camO = new THREE.Vector3());
@@ -33142,41 +33176,32 @@ var Player = {
             h2 = World.rayBoxDistance(o2, dir, dist, ign);
             if (h2 >= 0 && (hitT < 0 || h2 < hitT)) { hitT = h2; }
         }
-        var blocked = hitT >= 0;
-        if (blocked) {
-            want.copy(pivot).add(dir.multiplyScalar(Math.max(0.3, hitT - 0.38)));
-        }
+        var safe = hitT >= 0 ? Math.max(0.3, hitT - 0.38) : dist;
+        if (this._snapCam || this._safeArm === undefined || safe < this._safeArm) { this._safeArm = safe; }
+        else { this._safeArm += (safe - this._safeArm) * ex(3.5); }
+        want.copy(pivot).addScaledVector(dir, Math.min(dist, this._safeArm));
         /* never below the floor under it (a step, a porch, the street) */
         var gy = (World.groundY ? World.groundY(want.x, want.z) : 0) + 0.32;
         if (want.y < gy) { want.y = gy; }
-
-        /* A follow camera eases; it never travels. When the film or a
-           cutscene hands over, or the player respawns or is moved, the
-           camera can be hundreds of metres away - and easing closed that
-           gap at 37% a frame streaked it across the city, through every
-           building in between, in a fifth of a second. Beyond 12m it
-           snaps. */
-        if (this._snapCam || this.camera.position.distanceTo(want) > 12) {
-            this.camera.position.copy(want);
-            this._snapCam = false;
-        } else if (blocked && want.distanceTo(pivot) < this.camera.position.distanceTo(pivot)) {
-            /* a wall cut in: go straight to the safe spot, ease back out later */
-            this.camera.position.copy(want);
-        } else {
-            this.camera.position.lerp(want, Math.min(dt * 22, 1));
-        }
+        this.camera.position.copy(want);
+        this._snapCam = false;
 
         /* look slightly ahead of the pivot so the crosshair sits on target */
         var lookAt = pivot.clone();
         lookAt.x += Math.sin(this.camYaw + Math.PI) * 6;
         lookAt.z += Math.cos(this.camYaw + Math.PI) * 6;
         lookAt.y += Math.sin(this.camPitch) * 6;
+        /* handheld: a slow breathing drift, more of it at a run, almost none down the sights */
+        var t = (SV.clock && SV.clock.elapsed) || 0, hh = (0.05 + pace * 0.11 + (this.sprinting ? 0.08 : 0)) * (1 - aim * 0.85);
+        lookAt.x += (Math.sin(t * 0.83) * 0.6 + Math.sin(t * 2.1 + 1.3) * 0.25) * hh;
+        lookAt.y += (Math.sin(t * 1.17 + 0.4) * 0.5 + Math.sin(t * 2.9) * 0.2 + Math.sin(t * 9.4) * pace * 0.35) * hh;
         this.camera.lookAt(lookAt);
+        this.camera.rotateZ(Math.sin(t * 0.61 + 2.0) * 0.004 * (1 - aim));
 
         if (this.shake > 0.001) {
-            this.camera.position.x += SV.util.rand(-1, 1) * this.shake * 0.16;
-            this.camera.position.y += SV.util.rand(-1, 1) * this.shake * 0.16;
-            this.camera.rotation.z += SV.util.rand(-1, 1) * this.shake * 0.03;
+            this.camera.position.x += U.rand(-1, 1) * this.shake * 0.16;
+            this.camera.position.y += U.rand(-1, 1) * this.shake * 0.16;
+            this.camera.rotation.z += U.rand(-1, 1) * this.shake * 0.03;
         }
     },
 
