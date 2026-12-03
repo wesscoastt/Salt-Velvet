@@ -33811,7 +33811,9 @@ var KyndPeople = {
        built, stays with the rig, so coming and going costs nothing after the first time. */
     /* measured on an Intel UHD iGPU: a body adds no GPU time we could see against the street,
        about 0.3ms of CPU and four draw calls (the face is 32k of its 62k triangles) */
-    NEAR: 20, FAR: 26, MAX: 8,
+    /* v124: PC-first - out to 45m and sixteen at once. At 20m/8 everyone across the street was
+       the light figure; measured on desktop, a body is ~0.1ms of CPU to pose and a few ms once to dress */
+    NEAR: 45, FAR: 52, MAX: 16,
     _show: function (rig, on) {
         var K = rig._kynd, i;
         if (!K || !K.av || K.on === on) { return; }
@@ -40514,7 +40516,7 @@ var Civilians = {
     /* the island is 1.5km across; a fixed cast spread over it would be
        invisible. Instead the population follows the player - anyone who
        falls too far behind is recycled onto a route near where he is now. */
-    STREAM_RADIUS: 150,
+    STREAM_RADIUS: 120,   /* crowd (v124): was 150 */
     active: true,
     trafficOn: true,
     barkCd: 0,
@@ -40665,7 +40667,7 @@ var Civilians = {
 
     spawnAll: function () {
         var i;
-        this.POP = this.quality === 'high' ? 40 : 24;
+        this.POP = this.quality === 'high' ? 72 : 30;   /* crowd (v124): was 40 */
         for (i = 0; i < this.POP; i++) {
             var c = new Civilian(i, this._routeNear(Player.pos, this.STREAM_RADIUS),
                                  this.scene, this.quality);
