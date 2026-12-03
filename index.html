@@ -34031,8 +34031,9 @@ var CarModel = {
         var C = this.C, B = [], G = [], H = [], T = [], sd, W = 1.78, cw = 1.16;
         var fa = [1.38, 0.44], ra = [-1.38, 0.44];
         /* the centre body: narrow, tall rounded hood, fastback */
-        var body = [[2.30, 0.40], [2.36, 0.70], [2.22, 0.94], [1.95, 1.0], [0.9, 1.02], [-0.95, 1.02],
-                    [-1.7, 0.92], [-2.25, 0.74], [-2.34, 0.50], [-2.28, 0.36], [2.24, 0.36]];
+        /* pre-war nose (v113): back behind the waterfall grille, rounded over; the fastback rounds off */
+        var body = [[2.22, 0.40], [2.25, 0.56], [2.24, 0.74], [2.17, 0.88], [2.06, 0.96], [1.9, 1.0], [0.9, 1.02], [-0.95, 1.02],
+                    [-1.45, 0.98], [-1.85, 0.89], [-2.14, 0.77], [-2.3, 0.63], [-2.35, 0.5], [-2.3, 0.38], [-2.24, 0.36], [2.18, 0.36]];
         var HULL = [body, cw, 0.08];
         /* pontoon fenders over each wheel, and running boards between */
         for (sd = -1; sd <= 1; sd += 2) {
@@ -34052,7 +34053,7 @@ var CarModel = {
             B.push([this._disc(0.07, 0.12, sd * 0.42, 0.44, 2.4, 1), C.chrome]);
         }
         var o = { W: cw, bottom: 0.36, belt: 1.02, cabW: cw * 0.94, seatZ: [-0.05, -0.75], dashZ: 0.72,
-                  plateF: [0.44, 2.43], plateR: [0.54, -2.37], doorZ: 0.3, arches: [],
+                  plateF: [0.44, 2.47], plateR: [0.54, -2.43], doorZ: 0.3, arches: [],
                   cab: { glass: [[0.9, 1.02], [0.56, 1.5], [-0.35, 1.54], [-1.28, 1.05], [-1.2, 1.02]],
                          roof: [[0.58, 1.48], [0.54, 1.56], [-0.36, 1.6], [-0.9, 1.44], [-0.86, 1.36]],
                          a: [0.9, 1.02, 0.56, 1.5], c: [-1.24, 1.03, -0.5, 1.52], cw: 0.3,
@@ -34061,9 +34062,10 @@ var CarModel = {
         o.hull = HULL;
         this._common(B, L, o);
         /* the waterfall grille and a slim bumper */
-        B.push([this._box(0.4, 0.46, 0.05, 0, 0.72, 2.33), C.grille]);
+        B.push([this._box(0.4, 0.4, 0.05, 0, 0.67, 2.33), C.grille]);
         var k;
-        for (k = -3; k <= 3; k++) { B.push([this._box(0.025, 0.44, 0.06, k * 0.055, 0.72, 2.34), C.chrome]); }
+        for (k = -3; k <= 3; k++) { B.push([this._box(0.025, 0.38, 0.06, k * 0.055, 0.67, 2.34), C.chrome]); }
+        B.push([this._box(0.44, 0.03, 0.06, 0, 0.875, 2.335), C.chrome]);
         B.push([this._box(1.5, 0.1, 0.12, 0, 0.44, 2.40), C.chrome]);
         B.push([this._box(1.46, 0.1, 0.1, 0, 0.44, -2.36), C.chrome]);
         B.push([this._box(0.05, 0.1, 0.3, 0, 1.06, 2.05), C.chrome]);
@@ -34293,12 +34295,14 @@ var CarModel = {
     _compact: function (L) {
         var C = this.C, B = [], G = [], H = [], T = [], W = 1.6, sd;
         var fa = [1.15, 0.36], ra = [-1.12, 0.36];
-        var body = [[1.88, 0.34], [1.93, 0.55], [1.8, 0.72], [0.7, 0.8], [-0.9, 0.82], [-1.72, 0.74],
-                    [-1.9, 0.55], [-1.86, 0.32], [-1.52, 0.28], { arc: [ra[0], 0.3, ra[1]] }, [-0.72, 0.28],
+        /* compact nose (v113): rounded nose, crowned hood, the tail rounding down - and all of it
+           behind the lamps and grille (the hull stands 0.08 proud of this line) */
+        var body = [[1.82, 0.34], [1.85, 0.46], [1.84, 0.56], [1.79, 0.66], [1.7, 0.74], [1.55, 0.78], [1.2, 0.795], [0.7, 0.8], [-0.9, 0.82],
+                    [-1.45, 0.805], [-1.68, 0.76], [-1.8, 0.68], [-1.83, 0.56], [-1.8, 0.32], [-1.52, 0.28], { arc: [ra[0], 0.3, ra[1]] }, [-0.72, 0.28],
                     [0.74, 0.28], { arc: [fa[0], 0.3, fa[1]] }, [1.55, 0.28]];
         var HULL = [body, W, 0.1];
         var o = { W: W, bottom: 0.28, belt: 0.8, cabW: W * 0.86, seatZ: [-0.2, -0.2], dashZ: 0.45,
-                  plateF: [0.4, 1.96], plateR: [0.52, -1.93], doorZ: 0.0, arches: [fa, ra],
+                  plateF: [0.4, 2.04], plateR: [0.52, -1.94], doorZ: 0.0, arches: [fa, ra],
                   cab: { glass: [[0.62, 0.8], [0.2, 1.3], [-0.7, 1.32], [-1.3, 0.82]],
                          roof: [[0.22, 1.28], [0.18, 1.36], [-0.72, 1.38], [-1.1, 1.18], [-1.05, 1.1]],
                          a: [0.62, 0.8, 0.2, 1.3], c: [-1.3, 0.82, -0.72, 1.32], cw: 0.18,
@@ -34308,11 +34312,15 @@ var CarModel = {
         this._common(B, L, o);
         for (sd = -1; sd <= 1; sd += 2) {
             if (L.paint2 !== L.paint) { B.push([this._box(0.02, 0.14, 2.9, sd * (W / 2 + 0.01), 0.55, 0), L.paint2]); }
-            H.push([this._disc(0.09, 0.04, sd * 0.6, 0.66, 1.9, 1), 0]);
-            B.push([this._disc(0.11, 0.04, sd * 0.6, 0.66, 1.88, 1), C.chrome]);
-            T.push([this._disc(0.05, 0.04, sd * 0.62, 0.62, -1.9, -1), 0]);
+            H.push([this._disc(0.09, 0.04, sd * 0.6, 0.66, 1.92, 1), 0]);
+            B.push([this._disc(0.11, 0.05, sd * 0.6, 0.66, 1.895, 1), C.chrome]);
+            T.push([this._disc(0.05, 0.04, sd * 0.62, 0.62, -1.93, -1), 0]);
+            B.push([this._disc(0.065, 0.04, sd * 0.62, 0.62, -1.91, -1), C.chrome]);
         }
-        B.push([this._box(0.6, 0.14, 0.05, 0, 0.5, 1.92), C.grille]);
+        B.push([this._box(0.86, 0.17, 0.05, 0, 0.5, 1.95), C.grille]);
+        B.push([this._box(0.92, 0.025, 0.05, 0, 0.595, 1.955), C.chrome]);
+        B.push([this._box(0.92, 0.025, 0.05, 0, 0.405, 1.955), C.chrome]);
+        B.push([this._box(0.03, 0.19, 0.05, 0, 0.5, 1.96), C.chrome]);
         B.push([this._box(1.5, 0.1, 0.1, 0, 0.38, 1.98), C.chrome]);
         B.push([this._box(1.5, 0.1, 0.1, 0, 0.38, -1.96), C.chrome]);
         /* the continental kit: the spare, standing up on the tail */
