@@ -8728,8 +8728,9 @@ function shirtsleevesOutfit(d       )       {
   const open = vOpen(1.44, 0.2);
   // The shirt stops under the belt: the trousers own everything below it (a shirt shell carried
   // down to the hips read as a rigid panel over the fly).
+  // v126: fine enough for the open neck to be a V (at 36 x 3.5cm it smeared into a T)
   shellMesh(d, torso, 1.555, 0.965, {
-    n: 36, step: 0.035, bellyOff: true,
+    n: 72, step: 0.02, bellyOff: true,
     paint: (th, y) => {
       const a = Math.abs(Math.atan2(Math.sin(th), Math.cos(th)));
       if (open(y) > 0 && a < open(y)) return { c: shade(C.skin, 0.96), kind: KIND.linen };
@@ -8739,7 +8740,10 @@ function shirtsleevesOutfit(d       )       {
     seams: [0.99],
     lining: shade(C.tunic, 0.6),
   });
-  collar(d, torso, 1.535, 1.575, { c: C.tunic, kind: KIND.linen }, { c: shade(C.tunic, 0.92), kind: KIND.linen });
+  // v126: an open-necked shirt collar, its points spread wide (no tie)
+  dressCollar(d, torso, 1.552, { c: C.tunic, kind: KIND.linen }, { ring: true, back: 0.04, front: 0.006, gap: 0.1, point: 0.03, sweep: 0.4, pointW: 0.4 });
+  // v126: the open front's edges turned back as facings: painted on the shell, the V stepped
+  lapels(d, torso, open, 1.44, 0.075, { c: C.tunic, kind: KIND.linen });
   buttons(d, torso, 1.02, 1.42, 5, 0.006);
   // Braces: front pair from the waistband over the shoulders.
   for (const s of [-1, 1]) strip(d, torso, { theta0: s * 0.42, halfW: 0.012, y0: 0.99, y1: 1.5, lift: 0.006, paint: { c: C.accent, kind: KIND.velvet }, step: 0.05 });
@@ -8762,9 +8766,12 @@ function workJacketOutfit(d       )       {
     if (a > 0.45 && a < 0.95 && y > 1.27 && y < 1.4) return { c: shade(C.tunic, 0.88), kind: KIND.wool };
     return { c: C.tunic, kind: KIND.wool };
   };
-  shellMesh(d, torso, 1.555, 0.93, { n: 36, step: 0.035, paint: pt, lining: shade(C.tunic, 0.55) });
+  shellMesh(d, torso, 1.555, 0.93, { n: 72, step: 0.02, paint: pt, lining: shade(C.tunic, 0.55) });   // v126: 72 x 2cm, the V reads as a V
   shellMesh(d, skirt, 1.0, 0.84, { n: 40, step: 0.04, skirt: true, paint: (th, y) => (y < 0.875 ? { c: shade(C.tunic, 0.82), kind: KIND.wool } : { c: C.tunic, kind: KIND.wool }), seams: [0.875], lining: shade(C.tunic, 0.5) });
-  collar(d, torso, 1.53, 1.585, { c: shade(C.tunic, 0.9), kind: KIND.wool }, { c: shade(C.tunic, 0.8), kind: KIND.wool });
+  // v126: the shirt's collar in the opening, and the jacket's broad turned-down collar over it
+  dressCollar(d, torso, 1.552, { c: C.linen, kind: KIND.linen }, { ring: true, back: 0.034, front: 0.01, gap: 0.06, point: 0.02, sweep: 0.25, pointW: 0.3 });
+  dressCollar(d, torso, 1.556, { c: shade(C.tunic, 0.9), kind: KIND.wool }, { back: 0.03, front: 0.006, gap: 0.2, point: 0.045, sweep: 0.3, len: 0.03, out: 0.009, pointW: 0.6 });
+  lapels(d, torso, open, 1.46, 0.1, { c: shade(C.tunic, 0.92), kind: KIND.wool });   // v126: a clean edge to the V
   strip(d, torso, { theta0: 0, halfW: 0.014, y0: 0.95, y1: 1.45, lift: 0.006, paint: { c: shade(C.tunic, 0.92), kind: KIND.wool }, step: 0.04 });
   buttons(d, torso, 0.98, 1.43, 5, 0.008);
   for (const s of [1, -1]         ) sleeve(d, s, { type: 'fitted', c: C.tunic, kind: KIND.wool, cuff: shade(C.tunic, 0.82), cuffKind: KIND.wool });
