@@ -29444,6 +29444,38 @@ var Landmarks = {
         g.computeVertexNormals();
         return g;
     },
+    _streetLines: function () {
+        if (typeof Roads === 'undefined' || !Roads.SEGMENTS) { return; }
+        var J = (typeof Signals !== 'undefined' && Signals.junctions) ? Signals.junctions : [], rnd = this._rng(5151);
+        var cells = {}, CELL = 200, n = 0, si, k;
+        var cell = function (x, z) {
+            var key = Math.floor(x / CELL) + ',' + Math.floor(z / CELL);
+            if (!cells[key]) { var g = new THREE.Group(); cells[key] = { g: g, K: City._kit(g) }; }
+            return cells[key];
+        };
+        var nearJ = function (x, z) {
+            var i; for (i = 0; i < J.length; i++) { var dx = J[i].x - x, dz = J[i].z - z; if (dx * dx + dz * dz < 121) { return true; } }
+            return false;
+        };
+        for (si = 0; si < Roads.SEGMENTS.length; si++) {
+            var sg = Roads.SEGMENTS[si];
+            if (sg[4] !== 'street') { continue; }
+            var x1 = sg[0], z1 = sg[1], x2 = sg[2], z2 = sg[3], L = Math.hypot(x2 - x1, z2 - z1);
+            if (L < 20) { continue; }
+            var dx = (x2 - x1) / L, dz = (z2 - z1) / L, t;
+            for (t = 4; t < L - 4; t += 9) {
+                var len = rnd() < 0.15 ? 1.6 + rnd() : 3, cx = x1 + dx * (t + len / 2), cz = z1 + dz * (t + len / 2);
+                if (nearJ(cx, cz)) { continue; }
+                if (typeof Water !== 'undefined' && Water.isWater && Water.isWater(cx, cz)) { continue; }
+                var gy = (World.groundY ? World.groundY(cx, cz) : 0);
+                var shade = 0xd8d4c4 - (rnd() < 0.3 ? 0x101008 : 0);
+                cell(cx, cz).K.box(Math.abs(dx) > 0.5 ? len : 0.12, 0.006, Math.abs(dx) > 0.5 ? 0.12 : len, cx, Math.max(0.125, gy + 0.008), cz, shade);
+                n++;
+            }
+        }
+        for (k in cells) { if (cells.hasOwnProperty(k)) { this._weld(cells[k].g, [], true); } }
+        this.lineCount = n;
+    },
     _townPoles: function () {
         if (typeof Roads === 'undefined' || !Roads.SEGMENTS) { return; }
         var self = this, rnd = this._rng(7031), cells = {}, CELL = 200, n = 0, si, k;
@@ -29784,6 +29816,7 @@ var Landmarks = {
         this.awningCount = aw; this.roofCount = rf;
         this._contactShade();
         this._townPoles();
+        this._streetLines();
     },
     /* an olive-drab Army truck (deuce-and-a-half) or a jeep, nose along yaw */
     _armyTruck: function (K, x, z, yaw, jeep) {
