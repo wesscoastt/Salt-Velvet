@@ -7439,7 +7439,9 @@ function sleeve(d       , s        , sp            )       {
     return r;
   };
   // The arm hangs a little away from the body below the shoulder.
-  const cx = (y        ) => x0 + s * smoothstep(SH_Y, EL_Y, y) * 0.008 - (tailored ? s * smoothstep(SH_Y - 0.04, top, y) * 0.014 : 0);
+  // v123: a tailored sleeve head leans in under the jacket's shoulder: its outside rounds over from
+  // the arm into the shoulder line instead of standing up beside it like a pad
+  const cx = (y        ) => x0 + s * smoothstep(SH_Y, EL_Y, y) * 0.008 - (tailored ? s * smoothstep(SH_Y - 0.09, top, y) * 0.042 : 0);
   const seams           = [];
   const cuffH = 0.035;
   if (sp.cuff && (sp.type === 'fitted' || sp.type === 'slashed')) seams.push(end + cuffH);
@@ -8579,7 +8581,8 @@ function suitOutfit(d       , police         )       {
   // made it a box; e 2.35 still clears the body at the diagonals) and taken in at the waist
   const torso = new Shell(torsoKeys(m, 0.019, 0.004).map((k) => Object.assign({}, k, { e: Math.min(k.e ?? 2.1, 2.35), rx: k.rx - (k.y > 1.0 && k.y < 1.25 ? 0.007 * Math.sin((k.y - 1.0) / 0.25 * Math.PI) : 0) })));
   // v121: the jacket hangs from the hips, not a cone flaring out from them
-  const skirt = skirtShell(d, 1.0, 0.72, 0.174, { folds: 6, amp: 0.008, fit: 0.97, hipsEase: 0.006 });
+  // v123: the hem at the knuckles (0.76), where a 1950s jacket ends; at 0.72 it hung like a car coat
+  const skirt = skirtShell(d, 1.0, 0.76, 0.174, { folds: 6, amp: 0.008, fit: 0.97, hipsEase: 0.006 });
   const open = vOpen(police ? 1.49 : 1.13, police ? 0.12 : 0.4);
   const lapel = 0.085;
   const paintTorso = (th        , y        )        => {
@@ -8591,7 +8594,7 @@ function suitOutfit(d       , police         )       {
     return { c: cloth, kind };
   };
   shellMesh(d, torso, 1.555, 0.93, { n: 40, step: 0.035, paint: paintTorso, lining: shade(cloth, 0.55) });
-  shellMesh(d, skirt, 1.0, 0.72, {
+  shellMesh(d, skirt, 1.0, 0.76, {
     n: 44, step: 0.04, skirt: true, seams: [0.86, 0.88],
     paint: (th, y) => {
       const a = Math.abs(Math.atan2(Math.sin(th), Math.cos(th)));
@@ -9440,6 +9443,11 @@ const _p = new THREE.Vector3();
 
 /** Append a parametric grid surface to a bucket. */
 function grid(b        , s          )       {
+  // v123: a textured surface that wraps all the way round closes on a duplicate of its first
+  // column (theta + 2pi), its normals welded. Closing on the first column itself ran the uv from
+  // +4 back to -4 across one strip of faces: the whole weave squeezed into a bright hairline
+  // down the centre back of every jacket and shirt.
+  if (s.wrapU && s.uv) s = Object.assign({}, s, { us: [...s.us, s.us[0] + Math.PI * 2], wrapU: false });
   const us = nudged(s.us);
   const vs = nudged(s.vs);
   const nu = us.length;
