@@ -8575,7 +8575,9 @@ function suitOutfit(d       , police         )       {
   const kind = KIND.wool;
   const cloth = C.tunic;
   trousers(d, C.legs, kind);
-  const torso = new Shell(torsoKeys(m, 0.019, 0.004));
+  // v122: a tailored jacket - rounder through the chest and shoulders (the body's squared section
+  // made it a box; e 2.35 still clears the body at the diagonals) and taken in at the waist
+  const torso = new Shell(torsoKeys(m, 0.019, 0.004).map((k) => Object.assign({}, k, { e: Math.min(k.e ?? 2.1, 2.35), rx: k.rx - (k.y > 1.0 && k.y < 1.25 ? 0.007 * Math.sin((k.y - 1.0) / 0.25 * Math.PI) : 0) })));
   // v121: the jacket hangs from the hips, not a cone flaring out from them
   const skirt = skirtShell(d, 1.0, 0.72, 0.174, { folds: 6, amp: 0.008, fit: 0.97, hipsEase: 0.006 });
   const open = vOpen(police ? 1.49 : 1.13, police ? 0.12 : 0.4);
@@ -14609,7 +14611,7 @@ var World = {
                         if (!vv._lodSmall) {
                             vv._lodSmall = [];
                             r.traverse(function (o) {
-                                if (!o.isMesh || o === vv.bodyMesh || o === vv.glassMesh || o === vv.driverMesh || o === vv.beam || o === vv.halo) { return; }
+                                if (!o.isMesh || o === vv.bodyMesh || o === vv.glassMesh || o === vv.driverMesh || o === vv.beam || o === vv.halo || o.userData.panel) { return; }
                                 var g = o.geometry, t = g.index ? g.index.count / 3 : g.attributes.position.count / 3;
                                 if (t <= 150) { vv._lodSmall.push(o); }
                             });
@@ -34052,7 +34054,226 @@ var CarModel = {
             this._archDark(out.body, o6);
             this._warpBody([out.body, out.glass, out.heads, out.tails], amt, out.frame.belt, out.roofY, out.frame.hw, o6.bottom || 0.3);
         }
+        try { this._panels(out, p, L); } catch (e) { if (window.console) { console.warn('car panels', p, e); } }
         return out;
+    },
+    /* panels cut from the shell (v122) ------------------------------------------------
+       A vertex is a flat array [px,py,pz, nx,ny,nz, r,g,b, m]. A triangle is cut by the six
+       planes of a box: what lies outside stays on the body; what lies inside goes to the panel
+       if pick() wants it (by its face normal, its centre and its material channel). */
+    _vtx: function (g, i) {
+        var P = g.attributes.position.array, N = g.attributes.normal.array, C = g.attributes.color ? g.attributes.color.array : null, M = g.attributes.aMat ? g.attributes.aMat.array : null;
+        return [P[i * 3], P[i * 3 + 1], P[i * 3 + 2], N[i * 3], N[i * 3 + 1], N[i * 3 + 2],
+                C ? C[i * 3] : 1, C ? C[i * 3 + 1] : 1, C ? C[i * 3 + 2] : 1, M ? M[i] : 0];
+    },
+    _lerpV: function (a, b, t) { var o = [], k; for (k = 0; k < a.length; k++) { o.push(a[k] + (b[k] - a[k]) * t); } return o; },
+    /* the part of polygon P on one side of the plane p[ax] = v (above: >= v) */
+    _clipP: function (P, ax, v, above) {
+        var out = [], i, a, b, da, db, n = P.length;
+        for (i = 0; i < n; i++) {
+            a = P[i]; b = P[(i + 1) % n];
+            da = above ? a[ax] - v : v - a[ax]; db = above ? b[ax] - v : v - b[ax];
+            if (da >= 0) { out.push(a); }
+            if ((da >= 0) !== (db >= 0)) { out.push(this._lerpV(a, b, da / (da - db))); }
+        }
+        return out;
+    },
+    _cut: function (g, box, pick) {
+        var n = g.attributes.position.count / 3, keep = [], take = [], t, k, j, planes = [];
+        var B = [box.x0, box.x1, box.y0, box.y1, box.z0, box.z1];
+        for (k = 0; k < 6; k++) { if (B[k] !== undefined && isFinite(B[k])) { planes.push([k >> 1, B[k], (k & 1) === 0]); } }
+        for (t = 0; t < n; t++) {
+            var tri = [this._vtx(g, t * 3), this._vtx(g, t * 3 + 1), this._vtx(g, t * 3 + 2)], out = false;
+            /* wholly outside one plane: it stays */
+            for (k = 0; k < planes.length && !out; k++) {
+                var pl = planes[k], c0 = 0;
+                for (j = 0; j < 3; j++) { if (pl[2] ? tri[j][pl[0]] < pl[1] : tri[j][pl[0]] > pl[1]) { c0++; } }
+                if (c0 === 3) { out = true; }
+            }
+            if (out) { keep.push(tri); continue; }
+            var cur = [tri], rest = [];
+            for (k = 0; k < planes.length; k++) {
+                var nx = [], q;
+                for (q = 0; q < cur.length; q++) {
+                    var a = this._clipP(cur[q], planes[k][0], planes[k][1], planes[k][2]);
+                    var b = this._clipP(cur[q], planes[k][0], planes[k][1], !planes[k][2]);
+                    if (a.length >= 3) { nx.push(a); }
+                    if (b.length >= 3) { rest.push(b); }
+                }
+                cur = nx;
+            }
+            /* the face normal and centre decide */
+            var e1 = [tri[1][0] - tri[0][0], tri[1][1] - tri[0][1], tri[1][2] - tri[0][2]], e2 = [tri[2][0] - tri[0][0], tri[2][1] - tri[0][1], tri[2][2] - tri[0][2]];
+            var fn = [e1[1] * e2[2] - e1[2] * e2[1], e1[2] * e2[0] - e1[0] * e2[2], e1[0] * e2[1] - e1[1] * e2[0]], fl = Math.sqrt(fn[0] * fn[0] + fn[1] * fn[1] + fn[2] * fn[2]) || 1;
+            fn = [fn[0] / fl, fn[1] / fl, fn[2] / fl];
+            var ctr = [(tri[0][0] + tri[1][0] + tri[2][0]) / 3, (tri[0][1] + tri[1][1] + tri[2][1]) / 3, (tri[0][2] + tri[1][2] + tri[2][2]) / 3];
+            var want = cur.length && pick(fn, ctr, Math.round(tri[0][9]));
+            for (q = 0; q < cur.length; q++) { (want ? take : keep).push(cur[q]); }
+            for (q = 0; q < rest.length; q++) { keep.push(rest[q]); }
+        }
+        return { keep: this._fromPolys(keep), take: take.length ? this._fromPolys(take) : null, takePolys: take };
+    },
+    _fromPolys: function (L) {
+        var P = [], N = [], C = [], M = [], i, k, p;
+        var put = function (v) { P.push(v[0], v[1], v[2]); var l = Math.sqrt(v[3] * v[3] + v[4] * v[4] + v[5] * v[5]) || 1; N.push(v[3] / l, v[4] / l, v[5] / l); C.push(v[6], v[7], v[8]); M.push(v[9]); };
+        for (i = 0; i < L.length; i++) { p = L[i]; for (k = 1; k < p.length - 1; k++) { put(p[0]); put(p[k]); put(p[k + 1]); } }
+        var g = new THREE.BufferGeometry();
+        g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+        g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+        g.setAttribute('aMat', new THREE.Float32BufferAttribute(M, 1));
+        return g;
+    },
+    /* a cut panel given its thickness: the skin, an inside face set back along the normals in
+       colour 'inner', and the cut edges joined between them; plus the jamb those edges leave in
+       the body, 'depth' deep, for the body's inner geometry. */
+    _slab: function (g, thick, inner, edge, depth, jamb, topY, box) {
+        var P = g.attributes.position.array, N = g.attributes.normal.array, n = P.length / 3, i, k;
+        var out = [], J = [], key = function (i) { return Math.round(P[i * 3] * 2000) + ',' + Math.round(P[i * 3 + 1] * 2000) + ',' + Math.round(P[i * 3 + 2] * 2000); };
+        var V = function (i, d, col, m) { return [P[i * 3] - N[i * 3] * d, P[i * 3 + 1] - N[i * 3 + 1] * d, P[i * 3 + 2] - N[i * 3 + 2] * d, -N[i * 3], -N[i * 3 + 1], -N[i * 3 + 2], col[0], col[1], col[2], m]; };
+        var cnt = {}, ed = [];
+        var MA = g.attributes.aMat.array;
+        for (i = 0; i < n; i += 3) {
+            /* chrome on the panel (handles, trim) is solid already: no inside face, no edges */
+            if (Math.round(MA[i]) === 2) { continue; }
+            for (k = 0; k < 3; k++) {
+                var a = i + k, b = i + (k + 1) % 3, ka = key(a), kb = key(b), e = ka < kb ? ka + '|' + kb : kb + '|' + ka;
+                if (ka === kb) { continue; }
+                cnt[e] = (cnt[e] || 0) + 1; ed.push([e, a, b]);
+            }
+            /* the inside face, wound the other way */
+            out.push([V(i, thick, inner, 0), V(i + 2, thick, inner, 0), V(i + 1, thick, inner, 0)]);
+        }
+        for (k = 0; k < ed.length; k++) {
+            if (cnt[ed[k][0]] !== 1) { continue; }
+            var A = ed[k][1], Bv = ed[k][2];
+            out.push([V(A, 0, edge, 1), V(Bv, 0, edge, 1), V(Bv, thick, edge, 1), V(A, thick, edge, 1)]);
+            /* along the top of an opening the jamb is the trim, in the inside colour, and shallow */
+            var top = topY !== undefined && P[A * 3 + 1] > topY && P[Bv * 3 + 1] > topY, jc = top ? inner : jamb, jd = top ? depth * 0.4 : depth;
+            /* a jamb only where the cut made the edge (v122): a shell's own open edge - the inner lip
+               of the deck at the belt - left one hanging in the cabin like a rail */
+            if (box && !(this._onBox(P, A, box) && this._onBox(P, Bv, box))) { continue; }
+            J.push([V(A, 0.004, jc, 0), V(Bv, 0.004, jc, 0), V(Bv, jd, jc, 0), V(A, jd, jc, 0)]);
+        }
+        var sk = [];
+        for (i = 0; i < n; i += 3) { sk.push([this._vtx(g, i), this._vtx(g, i + 1), this._vtx(g, i + 2)]); }
+        return { geo: this._fromPolys(sk.concat(out)), jamb: J };
+    },
+    _onBox: function (P, i, b) {
+        var y = P[i * 3 + 1], z = P[i * 3 + 2], e = 0.004;
+        return (b.z0 !== undefined && Math.abs(z - b.z0) < e) || (b.z1 !== undefined && Math.abs(z - b.z1) < e) ||
+               (b.y0 !== undefined && Math.abs(y - b.y0) < e) || (b.y1 !== undefined && Math.abs(y - b.y1) < e);
+    },
+    _boxPolys: function (w, h, d, x, y, z, hex, m) {
+        var c = new THREE.Color(hex), g = new THREE.BoxGeometry(w, h, d).toNonIndexed(), P = g.attributes.position.array, N = g.attributes.normal.array, L = [], i;
+        for (i = 0; i < P.length / 3; i += 3) {
+            var tri = [], k;
+            for (k = 0; k < 3; k++) { var j = i + k; tri.push([P[j * 3] + x, P[j * 3 + 1] + y, P[j * 3 + 2] + z, N[j * 3], N[j * 3 + 1], N[j * 3 + 2], c.r, c.g, c.b, m || 0]); }
+            L.push(tri);
+        }
+        return L;
+    },
+    _discPolys: function (r, h, x, y, z, hex, m, seg) {
+        var c = new THREE.Color(hex), g = new THREE.CylinderGeometry(r, r, h, seg || 14).toNonIndexed(), P = g.attributes.position.array, N = g.attributes.normal.array, L = [], i;
+        for (i = 0; i < P.length / 3; i += 3) {
+            var tri = [], k;
+            for (k = 0; k < 3; k++) { var j = i + k; tri.push([P[j * 3] + x, P[j * 3 + 1] + y, P[j * 3 + 2] + z, N[j * 3], N[j * 3 + 1], N[j * 3 + 2], c.r, c.g, c.b, m || 0]); }
+            L.push(tri);
+        }
+        return L;
+    },
+    _bbox: function (g) { g.computeBoundingBox(); return g.boundingBox; },
+    /* the cutting itself: after the shell is warped, before the build is cached */
+    _panels: function (out, p, L) {
+        var o = this._o, F = out.frame;
+        if (!o || !o.cab || !F || !out.body || p === 'truck' || p === 'van') { return; }
+        var hw = F.hw, dz = o.doorZ, belt = o.belt, self = this, inner = [], i;
+        var bb = this._bbox(out.body), gb = this._bbox(out.glass);
+        var seat = new THREE.Color(L.seat || 0x6a4a3a), paint = new THREE.Color(L.paint || 0x888888);
+        var card = [seat.r * 0.85, seat.g * 0.85, seat.b * 0.85], under = [paint.r * 0.5, paint.g * 0.5, paint.b * 0.5];
+        var edgeC = [paint.r * 0.62, paint.g * 0.62, paint.b * 0.62], jambC = [paint.r * 0.3 + 0.02, paint.g * 0.3 + 0.02, paint.b * 0.3 + 0.02];
+        var hinge = function (geo, sel, ax) {
+            var P = geo.attributes.position.array, best = null, k;
+            for (k = 0; k < P.length; k += 3) { if (sel(P[k], P[k + 1], P[k + 2]) && (best === null || P[k + ax] > best[ax])) { best = [P[k], P[k + 1], P[k + 2]]; } }
+            return best;
+        };
+        /* the driver's door: +x is the car's left, where he gets in */
+        /* a pickup's door stops at the back of its cab */
+        var dz0 = Math.max(dz - 1.12, gb.min.z + 0.02), dbox = { x0: 0.3, y0: 0.33, y1: (out.roofY || belt + 0.6) - 0.05, z0: dz0, z1: dz }, cut = this._cut(out.body, dbox, function (n, c, m) {
+            /* the whole door (v122, user): skin, the deck at the belt, and above it the window
+               frame and its posts up to the roof rail; the handle and mirror; not the running board */
+            if (m === 2) { return c[1] > 0.5; }
+            if (m !== 1) { return false; }
+            if (c[1] < belt + 0.14) { return n[0] > 0.3 || (n[1] > 0.5 && c[1] > belt - 0.14); }
+            return n[0] > 0.2;
+        });
+        if (cut.take) {
+            out.body = cut.keep;
+            var sl = this._slab(cut.take, 0.055, card, edgeC, 0.1, jambC, belt - 0.16, dbox);
+            Array.prototype.push.apply(inner, sl.jamb);
+            var gc = this._cut(out.glass, { x0: 0.25, y0: belt - 0.06, z0: dz0 + 0.02, z1: dz - 0.02 }, function (n) { return n[0] > 0.3; });
+            if (gc.take) { out.glass = gc.keep; }
+            var hg = hinge(sl.geo, function (x, y, z) { return z > dz - 0.06; }, 0) || [hw, 0, dz];
+            /* a frameless (hardtop) door: the bright channel along the top edge of its glass */
+            var dg = sl.geo, db = this._bbox(sl.geo);
+            if (gc.take && db.max.y < belt + 0.2) {
+                var GP = gc.take.attributes.position.array, gtb = this._bbox(gc.take), sx = 0, sn = 0, q;
+                for (q = 0; q < GP.length; q += 3) { if (GP[q + 1] > gtb.max.y - 0.03) { sx += GP[q]; sn++; } }
+                if (sn) {
+                    var dl = [];
+                    for (q = 0; q < dg.attributes.position.count; q += 3) { dl.push([this._vtx(dg, q), this._vtx(dg, q + 1), this._vtx(dg, q + 2)]); }
+                    dg = this._fromPolys(dl.concat(this._boxPolys(0.022, 0.018, gtb.max.z - gtb.min.z, sx / sn, gtb.max.y, (gtb.min.z + gtb.max.z) / 2, 0xd0d0d0, 2)));
+                }
+            }
+            out.door = { geo: dg, glass: gc.take, hinge: [hg[0], 0, dz], len: dz - dz0 };
+            /* behind it: the far door's card, so the open door shows the cabin, not the street */
+            Array.prototype.push.apply(inner, this._boxPolys(0.02, belt - 0.4, 1.06, -(hw - 0.1), (belt + 0.37) / 2, dz0 + 0.56, new THREE.Color(card[0], card[1], card[2]).getHex(), 0));
+        }
+        var lids = { prewar: 3, fifties: 3, flagship: 3, compact: 3, wagon: 1, pickup: 1 }[p] || 0;
+        /* between separate fenders (the '41, the pickup) the hood is the narrow centre body */
+        var lx = p === 'prewar' || p === 'pickup' ? Math.min(hw - 0.16, 0.42) : hw - 0.16;
+        var lidPick = function (n, c, m) { return (m === 2 && c[1] > belt - 0.2 && c[1] < belt + 0.12) || (m === 1 && n[1] > 0.42 && c[1] > belt - 0.25); };
+        if (lids & 1) {
+            var hz0 = gb.max.z + 0.1, hz1 = bb.max.z - 0.32;
+            if (hz1 - hz0 > 0.5) {
+                var hc = this._cut(out.body, { x0: -lx, x1: lx, y0: belt - 0.3, z0: hz0, z1: hz1 }, lidPick);
+                if (hc.take) {
+                    out.body = hc.keep;
+                    var hs = this._slab(hc.take, 0.035, under, edgeC, 0.08, jambC);
+                    Array.prototype.push.apply(inner, hs.jamb);
+                    var hb = this._bbox(hc.take), hh = hinge(hc.take, function (x, y, z) { return z < hz0 + 0.08; }, 1) || [0, belt, hz0];
+                    out.hood = { geo: hs.geo, hinge: [0, hh[1], hz0] };
+                    /* the engine bay and the engine in it */
+                    var fy = Math.max(0.45, hb.min.y - 0.42);
+                    Array.prototype.push.apply(inner, this._boxPolys(lx * 2 - 0.06, 0.04, hz1 - hz0 - 0.06, 0, fy, (hz0 + hz1) / 2, 0x1c1c1e, 0));
+                    var ey = Math.min(hb.min.y - 0.1, fy + 0.3);
+                    Array.prototype.push.apply(inner, this._boxPolys(Math.min(0.62, lx * 1.4), ey - fy, Math.min(0.8, hz1 - hz0 - 0.2), 0, (fy + ey) / 2, (hz0 + hz1) / 2, 0x3a3e40, 3));
+                    Array.prototype.push.apply(inner, this._discPolys(0.17, 0.07, 0, ey + 0.02, (hz0 + hz1) / 2 + 0.05, 0x9aa0a6, 2, 16));
+                    Array.prototype.push.apply(inner, this._boxPolys(lx * 1.6, 0.42, 0.06, 0, hb.min.y - 0.22, hz1 - 0.04, 0x26282a, 0));   /* the radiator */
+                }
+            }
+        }
+        if (lids & 2) {
+            var tz1 = gb.min.z - 0.1, tz0 = bb.min.z + 0.3;
+            if (tz1 - tz0 > 0.35) {
+                /* the flagship's fins stand either side of its deck: the lid is the deck */
+                var tlx = p === 'flagship' ? hw - 0.3 : lx;
+                var tc = this._cut(out.body, { x0: -tlx, x1: tlx, y0: belt - 0.3, z0: tz0, z1: tz1 }, lidPick);
+                if (tc.take) {
+                    out.body = tc.keep;
+                    var ts = this._slab(tc.take, 0.035, under, edgeC, 0.08, jambC);
+                    Array.prototype.push.apply(inner, ts.jamb);
+                    var tb = this._bbox(tc.take), th = hinge(tc.take, function (x, y, z) { return z > tz1 - 0.08; }, 1) || [0, belt, tz1];
+                    out.trunk = { geo: ts.geo, hinge: [0, th[1], tz1] };
+                    var ty = Math.max(0.42, tb.min.y - 0.4);
+                    Array.prototype.push.apply(inner, this._boxPolys(lx * 2 - 0.06, 0.04, tz1 - tz0 - 0.04, 0, ty, (tz0 + tz1) / 2, 0x2a2622, 0));
+                    var sp = this._discPolys(0.3, 0.17, 0.12, ty + 0.11, (tz0 + tz1) / 2, 0x1a1a1a, 3, 18);
+                    Array.prototype.push.apply(inner, sp);
+                }
+            }
+        }
+        out.inner = inner.length ? this._fromPolys(inner) : null;
+        out.body.computeBoundingSphere(); out.glass.computeBoundingSphere();
     },
     /* subdivide a non-indexed geometry until no edge is longer than its material's limit. Whether an edge splits
        depends only on its length, and its midpoint only on its two ends, so neighbours agree and
@@ -34983,9 +35204,40 @@ Vehicle.prototype._buildMesh = function (scene, quality) {
         this.root.add(this.driverMesh);
     }
 
+    /* the panels cut from the shell (v122): each on its hinge, in the car's own space (the mesh
+       is offset back from the pivot so the paint shader's seams and shading stay put) */
+    var self = this, hang = function (part, glassG) {
+        var pv = new THREE.Group(), H = part.hinge;
+        pv.position.set(H[0], H[1], H[2]);
+        var pm = new THREE.Mesh(part.geo, Vehicles.paintMat(CM.frame, true));
+        pm.position.set(-H[0], -H[1], -H[2]); pm.castShadow = cast;
+        pm.userData.part = 'body'; pm.userData.ownerId = self.id; pm.userData.material = 'metal'; pm.userData.panel = true;
+        pv.add(pm);
+        if (glassG) {
+            var pg = new THREE.Mesh(glassG, Vehicles.doorGlassMat());
+            pg.position.copy(pm.position); pg.renderOrder = 1;
+            pg.userData.part = 'body'; pg.userData.ownerId = self.id; pg.userData.material = 'glass'; pg.userData.panel = true;
+            pv.add(pg);
+        }
+        self.root.add(pv);
+        return pv;
+    };
+    if (CM.inner) {
+        var inm = new THREE.Mesh(CM.inner, Vehicles.paintMat(CM.frame, true));
+        inm.userData.part = 'body'; inm.userData.ownerId = this.id; inm.userData.panel = true;
+        this.root.add(inm);
+    }
+    if (CM.hood) { this.hoodPivot = hang(CM.hood); this.hoodOpen = 0; }
+    if (CM.trunk) { this.trunkPivot = hang(CM.trunk); this.trunkOpen = 0; }
+    if (CM.door && CM.drv) {
+        this.doorPivot = hang(CM.door, CM.door.glass);
+        this._realDoor = true;
+        this.doorHole = new THREE.Group();
+        this.doorOpen = 0; this._doorWant = 0;
+    }
     /* the driver's door, hinged at its front edge, and the dark doorway
        it leaves when it swings open */
-    if (CM.drv) {
+    if (CM.drv && !this._realDoor) {
         var dv = CM.drv, dw = s.halfWid - 0.03, zF = dv.z + 0.6, DL = 1.18, y0 = 0.3;
         var belt = dv.belt || 0.95, topY = Math.max(belt + 0.3, (CM.roofY || 1.4) - 0.12);
         var dpal = { paint: L.paint, chrome: 0x9aa0a6, dark: new THREE.Color(L.seat || 0x6a4a3a).multiplyScalar(0.8).getHex(), glass: 0x9ab4c0 };
@@ -35523,8 +35775,19 @@ Vehicle.prototype._updateVisual = function (dt, vF) {
         this.doorOpen += (dw2 - this.doorOpen) * Math.min(1, dt * (dw2 > this.doorOpen ? 7 : 9));
         if (Math.abs(this.doorOpen - dw2) < 0.002) { this.doorOpen = dw2; }
         var dvis = this.doorOpen > 0.015;
-        this.doorPivot.visible = dvis; this.doorHole.visible = dvis;
-        this.doorPivot.rotation.y = -this.doorOpen * 1.15;
+        if (!this._realDoor) { this.doorPivot.visible = dvis; this.doorHole.visible = dvis; }
+        this.doorPivot.rotation.y = -this.doorOpen * (this._realDoor ? 1.05 : 1.15);
+    }
+    /* the hood stands up on a dead engine; either lid opens when something asks (setLids) */
+    if (this.hoodPivot) {
+        var hwn = this._hoodWant !== undefined ? this._hoodWant : (this.engineDead ? 1 : 0);
+        this.hoodOpen += (hwn - this.hoodOpen) * Math.min(1, dt * (hwn > this.hoodOpen ? 2.2 : 4));
+        this.hoodPivot.rotation.x = -this.hoodOpen * 1.0;
+    }
+    if (this.trunkPivot) {
+        var twn = this._trunkWant || 0;
+        this.trunkOpen += (twn - this.trunkOpen) * Math.min(1, dt * (twn > this.trunkOpen ? 2.5 : 4));
+        this.trunkPivot.rotation.x = this.trunkOpen * 1.15;
     }
     if (this.driverMesh) {
         var who = this.dormant ? null : this.driver;
@@ -35619,6 +35882,10 @@ Vehicle.prototype.pushOut = function (pos, radius) {
     return true;
 };
 
+/* open (1) or shut (0) the hood and the trunk; undefined hands the hood back to the engine */
+Vehicle.prototype.setLids = function (hood, trunk) {
+    this._hoodWant = hood; if (trunk !== undefined) { this._trunkWant = trunk; }
+};
 Vehicle.prototype.doorPosition = function (out) {
     var f = this.forward(this._tmp);
     out.set(this.pos.x + f.z * 1.7, 0, this.pos.z - f.x * 1.7);
@@ -35830,11 +36097,12 @@ var Vehicles = {
         '  c = mix(c, uHor * 0.42, step(0.0, y) * step(y, bh) * 0.75);\n' +
         '  c += pow(max(dot(d, normalize(uSun)), 0.0), 220.0) * uSunC * 2.5;\n' +
         '  return c; }\n',
-    paintMat: function (F) {
-        var key = F ? (F.doorZ + '|' + F.belt + '|' + F.hw) : 'wheel';
+    paintMat: function (F, two) {
+        var key = (F ? (F.doorZ + '|' + F.belt + '|' + F.hw) : 'wheel') + (two ? '|2' : '');
         this._paintMats = this._paintMats || {};
         if (this._paintMats[key]) { return this._paintMats[key]; }
         var m = new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, shininess: 42, specular: 0x3a3a3a });
+        if (two) { m.side = THREE.DoubleSide; }
         var E = this._env(), self = this, fr = F || { doorZ: -99, belt: 0, hw: 99 };
         m.onBeforeCompile = function (sh) {
             var k; for (k in E) { sh.uniforms[k] = E[k]; }
@@ -35890,6 +36158,15 @@ var Vehicles = {
             E.uSun.value.copy(World.sun.position).normalize();
             E.uSunC.value.copy(World.sun.color).multiplyScalar(Math.min(1.2, World.sun.intensity || 1) * (World.sun.position.y > 0 ? 1 : 0));
         }
+    },
+    /* the door's own glass: both faces, so it is still there seen from the seat (v122) */
+    doorGlassMat: function () {
+        if (!this._doorGlassMat) {
+            var b = this.glassMat(), m = b.clone();
+            m.side = THREE.DoubleSide; m.onBeforeCompile = b.onBeforeCompile;
+            this._doorGlassMat = m;
+        }
+        return this._doorGlassMat;
     },
     glassMat: function () {
         if (!this._glassMat) {
