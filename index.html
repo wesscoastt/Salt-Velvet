@@ -17246,8 +17246,11 @@ var City = {
             else if (c === mid) { pw = 1.2; ph = 2.35; py = y; m = door; }
             else { pw = Math.min(1.3, bay * 0.45); ph = 1.3; py = y + 1.0;
                    m = this._rand(0, 1) < 0.42 ? this._winLit : this._winDark; }
-            if (F.ax === 'x') { World.addBox(pw, ph, 0.02, wx, py, wz, m, fo); }
-            else { World.addBox(0.02, ph, pw, wx, py, wz, m, fo); }
+            /* ground-floor surrounds (v117): the pane back to the glass line, the case on the wall */
+            var gz = this.WIN_FRAME.glassZ - 0.05;
+            if (F.ax === 'x') { World.addBox(pw, ph, 0.02, wx, py, wz + F.nz * gz, m, fo); }
+            else { World.addBox(0.02, ph, pw, wx + F.nx * gz, py, wz, m, fo); }
+            this._frame(pw, ph, wx - F.nx * 0.05, py + ph / 2, wz - F.nz * 0.05, F.nx, F.nz, shop ? 'shop' : (m === door ? 'door' : ''));
             n++;
         }
         /* painted fascia over the shop run: a real box, 14cm proud */
@@ -17268,6 +17271,58 @@ var City = {
        and every building read as a blank box. Street faces now get the
        full grid; side and back faces keep a sparse scatter. */
     WIN_BAY: 3.6,
+    /* window surround (v117): built facing +z, the glass centre at the origin, the back on the
+       wall plane (z = 0). Non-indexed position/normal/uv, merged by hand. */
+    WIN_FRAME: { depth: 0.1, side: 0.12, head: 0.13, foot: 0.07, sillOut: 0.17, sillH: 0.08, glassZ: 0.03 },
+    _frames: {},
+    _frameGeo: function (ww, wh, kind) {
+        var key = ww.toFixed(2) + 'x' + wh.toFixed(2) + (kind || '');
+        if (this._frames[key]) { return this._frames[key]; }
+        var F = this.WIN_FRAME, parts = [], P = [], N = [], U = [], i, j;
+        var ow = ww / 2 + F.side, oh0 = -wh / 2 - (kind === 'door' ? 0 : F.foot), oh1 = wh / 2 + F.head;
+        /* the frame: a rectangle with the glass opening as a hole, extruded off the wall */
+        var sh = new THREE.Shape();
+        sh.moveTo(-ow, oh0); sh.lineTo(ow, oh0); sh.lineTo(ow, oh1); sh.lineTo(-ow, oh1); sh.lineTo(-ow, oh0);
+        var hole = new THREE.Path();
+        hole.moveTo(-ww / 2, -wh / 2); hole.lineTo(-ww / 2, wh / 2); hole.lineTo(ww / 2, wh / 2); hole.lineTo(ww / 2, -wh / 2); hole.lineTo(-ww / 2, -wh / 2);
+        sh.holes.push(hole);
+        parts.push(new THREE.ExtrudeGeometry(sh, { depth: F.depth, bevelEnabled: false, steps: 1 }));
+        /* the sill, deeper than the frame, under it */
+        if (kind !== 'door') {
+            var sill = new THREE.BoxGeometry(ww + 2 * F.side + 0.1, F.sillH, F.sillOut);
+            sill.translate(0, oh0 - F.sillH / 2, F.sillOut / 2);
+            parts.push(sill);
+        }
+        /* the meeting rail of the sash, just in front of the glass */
+        if (!kind) {
+            var rail = new THREE.BoxGeometry(ww, 0.05, 0.03);
+            rail.translate(0, 0.06, F.glassZ + 0.015);
+            parts.push(rail);
+        }
+        for (i = 0; i < parts.length; i++) {
+            var g = parts[i].index ? parts[i].toNonIndexed() : parts[i];
+            var p = g.attributes.position.array, n = g.attributes.normal.array, u = g.attributes.uv ? g.attributes.uv.array : null;
+            for (j = 0; j < p.length; j++) { P.push(p[j]); N.push(n[j]); }
+            for (j = 0; j < p.length / 3; j++) { U.push(u ? u[j * 2] : 0, u ? u[j * 2 + 1] : 0); }
+        }
+        var out = new THREE.BufferGeometry();
+        out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        out.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+        out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+        out.computeBoundingBox();
+        return (this._frames[key] = out);
+    },
+    /* a surround on the wall at (wx, wz) facing (nx, nz), its glass centre at height cy */
+    _frame: function (ww, wh, wx, cy, wz, nx, nz, kind) {
+        var m = new THREE.Mesh(this._frameGeo(ww, wh, kind), this._winTrim);
+        m.position.set(wx, cy, wz);
+        m.rotation.y = nz > 0 ? 0 : nz < 0 ? Math.PI : (nx > 0 ? Math.PI / 2 : -Math.PI / 2);
+        m.castShadow = false; m.receiveShadow = true;
+        m.userData.part = 'world'; m.userData.material = 'concrete';
+        World.scene.add(m);
+        World._static.push(m);
+        return m;
+    },
     _windows: function (J, grid, lit, dark) {
         var w = J.w, h = J.h, d = J.d, x = J.x, y = J.y, z = J.z;
         if (h < 5.5 || (w < 6 && d < 6)) { return 0; }
@@ -17307,15 +17362,10 @@ var City = {
                     var mat = (this._rand(0, 1) < 0.3) ? lit : dark;
                     var fo = { solid: false, cast: false, hit: false,
                                face: { nx: F.nx, nz: F.nz } };
-                    if (F.ax === 'x') {
-                        World.addBox(ww, 1.4, 0.02, wx, wy, wz + F.nz * 0.05, mat, fo);
-                        World.addBox(ww + 0.24, 0.13, 0.02, wx, wy - 0.15, wz + F.nz * 0.05, this._winTrim, fo);
-                        World.addBox(ww + 0.12, 0.14, 0.02, wx, wy + 1.42, wz + F.nz * 0.05, this._winTrim, fo);
-                    } else {
-                        World.addBox(0.02, 1.4, ww, wx + F.nx * 0.05, wy, wz, mat, fo);
-                        World.addBox(0.02, 0.13, ww + 0.24, wx + F.nx * 0.05, wy - 0.15, wz, this._winTrim, fo);
-                        World.addBox(0.02, 0.14, ww + 0.12, wx + F.nx * 0.05, wy + 1.42, wz, this._winTrim, fo);
-                    }
+                    var gz = this.WIN_FRAME.glassZ;
+                    if (F.ax === 'x') { World.addBox(ww, 1.4, 0.02, wx, wy, wz + F.nz * gz, mat, fo); }
+                    else { World.addBox(0.02, 1.4, ww, wx + F.nx * gz, wy, wz, mat, fo); }
+                    this._frame(ww, 1.4, wx, wy + 0.7, wz, F.nx, F.nz);
                     made++;
                 }
             }
