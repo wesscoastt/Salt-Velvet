@@ -14089,8 +14089,8 @@ var Tex = {
                     '     float m8 = fract(sin(floor(uv.x * 0.125) * 91.7 + floor(vTxW.y / 9.6) * 17.3) * 43758.5453);\n' +
                     '     float prof = 1.0 - abs(fract(uv.x * 2.4) - 0.5) * 2.0;\n' +
                     '     float vs = smoothstep(0.1, 1.0, fract(vTxW.y / 3.2));\n' +
-                    '     float streak = step(0.6, r1) * smoothstep(0.0, 0.8, prof) * vs * (0.45 + 0.55 * r2) * step(0.3, m8);\n' +
-                    '     t *= 1.0 - streak * 0.4 * smoothstep(0.8, 3.2, vTxW.y);\n' +
+                    '     float streak = step(0.75, r1) * smoothstep(0.0, 1.0, prof) * smoothstep(0.0, 1.0, prof) * vs * (0.45 + 0.55 * r2) * step(0.45, m8);\n' +
+                    '     t *= 1.0 - streak * 0.18 * smoothstep(0.8, 3.2, vTxW.y);\n' +
                     '     float damp = 1.0 - smoothstep(0.1, 1.0, vTxW.y);\n' +
                     '     t = mix(t, t * vec3(0.72, 0.78, 0.64), damp * (0.45 + 0.35 * m8));\n' +
                     '   } else if (bld && vTxW.y > 2.6) {\n' +
@@ -17144,6 +17144,26 @@ var City = {
            drip moulding under that */
         World.addBox(w + 0.34, 0.42, d + 0.34, x, y + h - 0.44, z, light, o); n++;
         if (kind !== 'shed') { World.addBox(w + 0.2, 0.1, d + 0.2, x, y + h - 0.62, z, dark, o); n++; }
+        /* profile (v118): a bed moulding under the drip and a lip over the corona */
+        if (kind !== 'shed') {
+            World.addBox(w + 0.1, 0.1, d + 0.1, x, y + h - 0.78, z, trim, o); n++;
+            World.addBox(w + 0.48, 0.07, d + 0.48, x, y + h - 0.05, z, light, o); n++;
+        }
+        /* the parapet - sheds too (v118), plain, a dark coping */
+        if (kind === 'shed') { light = dark; }
+        /* the parapet: a wall round the roof in the building's own colour, a coping on top */
+        var ph = this._rand(0.6, 0.95), pt = 0.24, wall = this._mat(hex), py = y + h + 0.02;
+        var po = { solid: false, cast: true, surface: 'brick' };
+        World.addBox(w + 0.3, ph, pt, x, py, z + d / 2 + 0.15 - pt / 2, wall, po);
+        World.addBox(w + 0.3, ph, pt, x, py, z - d / 2 - 0.15 + pt / 2, wall, po);
+        World.addBox(pt, ph, d + 0.3 - 2 * pt, x + w / 2 + 0.15 - pt / 2, py, z, wall, po);
+        World.addBox(pt, ph, d + 0.3 - 2 * pt, x - w / 2 - 0.15 + pt / 2, py, z, wall, po);
+        var ct = pt + 0.1;
+        World.addBox(w + 0.4, 0.08, ct, x, py + ph, z + d / 2 + 0.15 - pt / 2, light, o);
+        World.addBox(w + 0.4, 0.08, ct, x, py + ph, z - d / 2 - 0.15 + pt / 2, light, o);
+        World.addBox(ct, 0.08, d + 0.4 - 2 * ct, x + w / 2 + 0.15 - pt / 2, py + ph, z, light, o);
+        World.addBox(ct, 0.08, d + 0.4 - 2 * ct, x - w / 2 - 0.15 + pt / 2, py + ph, z, light, o);
+        n += 8;
         return n;
     },
     _lift: function (hex, k) {
