@@ -14710,7 +14710,7 @@ var World = {
     /* --------------------------- north side: shopfronts, a bar, a boarding house */
     _buildBlockNorth: function () {
         var defs = [
-            { x: -52, w: 20, d: 18, h: 11, mat: this.MAT.brickWarm },
+            { x: -52, w: 20, d: 18, h: 11, mat: this.MAT.brickWarm, skip: true },   /* inside St. Vincent's (v119) */
             { x: -30, w: 18, d: 16, h: 8, mat: this.MAT.plaster },
             { x: -8, w: 22, d: 20, h: 14, mat: this.MAT.brickPale },
             { x: 18, w: 18, d: 16, h: 9, mat: this.MAT.brickWarm },
@@ -14726,6 +14726,7 @@ var World = {
         var i, b, z0 = 15.45;
         for (i = 0; i < defs.length; i++) {
             b = defs[i];
+            if (b.skip) { continue; }
             if (i === 3 && typeof Interiors !== 'undefined') {
                 /* Bruni & Sons: hollow, entered through the kit's door bay
                    at x=25.5 (its brick piers stand at 24.1 and 26.9) */
@@ -15090,7 +15091,7 @@ var World = {
                separate businesses rather than one shop repeated. */
         var ROW = [
             { x: -68, bays: 3, storeys: 1, pat: 'sds' },
-            { x: -52, bays: 4, storeys: 2, pat: 'ssds' },
+            { x: -52, bays: 4, storeys: 2, pat: 'ssds', skip: true },   /* St. Vincent's front (v119) */
             { x: -34, bays: 3, storeys: 1, pat: 'sss' },
             /* The Cinnamon's storefront is -14 .. -2, but the bar's interior
                shell behind it is 22m wide (-19.25 .. 3.25). These two
@@ -15104,6 +15105,7 @@ var World = {
             { x: 70,  bays: 2, storeys: 2, pat: 'sd' }
         ];
         for (i = 0; i < ROW.length; i++) {
+            if (ROW[i].skip) { continue; }
             FACADES.building(ROW[i].x, 14.5, 0, ROW[i].bays, ROW[i].storeys,
                              ROW[i].pat, i, ROW[i].open);
         }
@@ -15123,9 +15125,7 @@ var World = {
             this.addBox(1.9, 0.55, 0.12, benches[i], 0.45, 11.24, wood,
                         { solid: false, surface: 'wood' });
         }
-        this.addBox(1.9, 1.15, 0.95, -52, 0, 11.2, wood, { surface: 'wood' });
-        this.addBox(1.7, 0.8, 0.15, -52, 1.15, 11.5, signA, { solid: false, cast: false });
-        this.addBox(2.1, 0.12, 1.15, -52, 2.0, 11.2, awnA, { solid: false });
+
         var cans = [-24, 2, 34];
         for (i = 0; i < cans.length; i++) {
             this.addBox(0.5, 0.75, 0.5, cans[i], 0, 10.9, this.MAT.rust,
@@ -17445,6 +17445,7 @@ var City = {
         /* walk-in shops take their plots before the frontage pass fills the
            rest of the kerb */
         if (typeof Interiors !== 'undefined') { this.interiorCount = Interiors.generate(); }
+        this._forecourts();
         this._frontagePass();
         if (typeof Landmarks !== 'undefined') { Landmarks.build(); }
         this._placeWindows();
@@ -19734,6 +19735,31 @@ var City = {
        This pass walks both kerbs of every road and, wherever the frontage
        is empty, stands a row of lots hard against the pavement. */
     FRONT_SETBACK: 2.2,
+    /* the ground from each landmark's front to its street, kept open (v119) */
+    _forecourts: function () {
+        if (typeof Landmarks === 'undefined' || !Landmarks.SITES) { return 0; }
+        var S = Landmarks.SITES, k, s, n = 0;
+        for (k in S) {
+            if (!S.hasOwnProperty(k)) { continue; }
+            s = S[k];
+            if (!s || s.length < 4) { continue; }
+            var nr = Roads.nearest(s[0], s[1]);
+            if (!nr) { continue; }
+            var g = nr.seg, fc = Landmarks.face(s[0], s[1]), hx = s[2] / 2, hz = s[3] / 2, r;
+            if (fc[0]) {
+                var ex = fc[0] > 0 ? s[0] + hx : s[0] - hx, rx = g[0];
+                if (Math.abs(rx - ex) > 40 || (rx - ex) * fc[0] <= 0) { continue; }
+                r = { x0: Math.min(ex, rx), x1: Math.max(ex, rx), z0: s[1] - hz, z1: s[1] + hz };
+            } else {
+                var ez = fc[1] > 0 ? s[1] + hz : s[1] - hz, rz = g[1];
+                if (Math.abs(rz - ez) > 40 || (rz - ez) * fc[1] <= 0) { continue; }
+                r = { x0: s[0] - hx, x1: s[0] + hx, z0: Math.min(ez, rz), z1: Math.max(ez, rz) };
+            }
+            this.ROADS.push(r);
+            n++;
+        }
+        return (this.forecourtCount = n);
+    },
     _frontagePass: function () {
         var STEP = 8, BARE = 18, i, made = 0;
         for (i = 0; i < Roads.SEGMENTS.length; i++) {
@@ -26318,6 +26344,12 @@ var Nightlife = {
         for (i = 0; i < M.length; i++) {
             b = M[i];
             if (b.h < 4.5 || b.w < 5 || b.d < 5 || b.rotY || !b.solid || b.y > 1 || b.surface === 'glass') { continue; }
+            /* landmark lots carry no shop signs (v119): their fronts are their own */
+            if (typeof Landmarks !== 'undefined' && Landmarks.SITES) {
+                var LS = Landmarks.SITES, lk, ls, inLm = false;
+                for (lk in LS) { ls = LS[lk]; if (ls && ls.length >= 4 && Math.abs(b.x - ls[0]) < ls[2] / 2 + 1 && Math.abs(b.z - ls[1]) < ls[3] / 2 + 1) { inLm = true; break; } }
+                if (inLm) { continue; }
+            }
             var bx0 = b.x - b.w / 2, bx1 = b.x + b.w / 2, bz0 = b.z - b.d / 2, bz1 = b.z + b.d / 2;
             for (j = 0; j < S.length; j++) {
                 s = S[j]; c = Roads.cls(s);
@@ -30818,11 +30850,74 @@ var Landmarks = {
             Landmarks.deco(0.2, 2.4, 0.2, p[0], 42.4, p[1], 0xd8c890);
         });
         var rose = F.p(0, F.half - 0.95);
-        this.sign([' '], { x: rose[0], y: 12, z: rose[1], yaw: F.yaw, w: 3.6, h: 3.6, fg: '#e8b45c', bg: '#3a1e3a', noBack: true, day: 0.3,
-            draw: function (g, W, H) { var c = ['#c83a3a', '#3a6ac8', '#e8b45c', '#5ac87a']; for (var i = 0; i < 12; i++) { g.fillStyle = c[i % 4]; g.beginPath(); g.moveTo(W / 2, H / 2); g.arc(W / 2, H / 2, 60, i / 12 * 6.283, (i + 1) / 12 * 6.283); g.fill(); } } });
+        /* rose window disc (v119): the canvas maps onto a circle, so draw in a unit disc */
+        var roseM = this.sign([' '], { x: rose[0], y: 12, z: rose[1], yaw: F.yaw, w: 3.6, h: 3.6, fg: '#e8b45c', bg: '#8a8478', noBack: true, day: 0.14,
+            draw: function (g, W, H) {
+                var c = ['#6a1c22', '#1c2c5a', '#8a6a24', '#21452e'], i, a;
+                g.shadowBlur = 0; g.fillStyle = '#8a8478'; g.fillRect(0, 0, W, H);
+                g.save(); g.translate(W / 2, H / 2); g.scale(W / 2, H / 2);
+                for (i = 0; i < 12; i++) { g.fillStyle = c[i % 4]; g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 0.9, i / 12 * 6.283, (i + 1) / 12 * 6.283); g.fill(); }
+                g.strokeStyle = '#a8a090'; g.lineWidth = 0.06;
+                for (i = 0; i < 12; i++) { a = i / 12 * 6.283; g.beginPath(); g.moveTo(Math.cos(a) * 0.22, Math.sin(a) * 0.22); g.lineTo(Math.cos(a) * 0.9, Math.sin(a) * 0.9); g.stroke(); }
+                g.beginPath(); g.arc(0, 0, 0.56, 0, 6.283); g.stroke();
+                g.lineWidth = 0.05; g.beginPath(); g.arc(0, 0, 0.9, 0, 6.283); g.stroke();
+                g.fillStyle = '#d8ceb8'; g.beginPath(); g.arc(0, 0, 0.22, 0, 6.283); g.fill();
+                g.fillStyle = '#b08a2a'; g.beginPath(); g.arc(0, 0, 0.12, 0, 6.283); g.fill();
+                g.restore();
+                g.fillStyle = 'rgba(0,0,0,0)';
+            } });
+        roseM.geometry = new THREE.CircleGeometry(1.8, 48);
+        /* the canvas holds sRGB colours: decode them, so the glass is the deep colour drawn */
+        roseM.material.map.encoding = THREE.sRGBEncoding; roseM.material.needsUpdate = true;
+        var roseR = new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.16, 8, 48), this._m(0xb3aa98));
+        roseR.position.copy(roseM.position); roseR.rotation.y = F.yaw;
+        roseR.userData.part = 'world'; World.scene.add(roseR);
         F.d(3.4, 6, 0.3, 0, 0, F.half - 0.9, 0x3a2a1e);
         var gc = F.p(0, -4);
         City._gable(gc[0], 16, gc[1], Math.abs(F.nz) > 0.5 ? 15 : F.half * 2 - 7, Math.abs(F.nz) > 0.5 ? F.half * 2 - 7 : 15, 5, 0x5a5e62);
+        /* a front for St. Vincent (v119) */
+        var pale = 0xd8ceb8, glassB = 0x23345e, k2, sd, vv;
+        /* stone steps the width of the front, two risers up to the doors */
+        F.b(20, 0.17, 3.2, 0, 0, F.half + 0.2, pale, { solid: false, surface: 'stone' });
+        F.b(18, 0.34, 1.6, 0, 0, F.half - 0.3, pale, { solid: false, surface: 'stone' });
+        /* the portal: three orders stepping out from the door, each a frame of jambs and a head */
+        for (k2 = 0; k2 < 3; k2++) {
+            var ow = 3.4 + 0.9 * (k2 + 1), oh = 6 + 0.55 * (k2 + 1), ov = F.half - 0.85 + 0.22 * (k2 + 1);
+            F.d(0.45, oh, 0.3, -ow / 2 + 0.22, 0.34, ov, k2 % 2 ? stone : pale);
+            F.d(0.45, oh, 0.3, ow / 2 - 0.22, 0.34, ov, k2 % 2 ? stone : pale);
+            F.d(ow, 0.5, 0.3, 0, 0.34 + oh - 0.5, ov, k2 % 2 ? stone : pale);
+        }
+        /* a gabled hood over the portal */
+        var hood = F.p(0, F.half - 0.6);
+        City._gable(hood[0], 8.3, hood[1], along ? 5.6 : 5.8, along ? 5.8 : 5.6, 1.6, 0x8a8478);   /* ridge runs out from the wall: the gable faces the street */
+        F.d(6.8, 0.3, 1.2, 0, 8.0, F.half + 0.1, pale);
+        /* doors in the towers, and the belfry openings above */
+        [-6.5, 6.5].forEach(function (u) {
+            F.d(1.9, 3.6, 0.12, u, 0.34, F.half - 0.95, 0x3a2a1e);
+            F.d(2.5, 0.4, 0.3, u, 3.94, F.half - 0.9, pale);
+            F.d(1.5, 4.2, 0.12, u, 22.5, F.half - 0.95, 0x1c1e22);
+            F.d(2.0, 0.35, 0.3, u, 26.7, F.half - 0.9, pale);
+            F.d(2.0, 0.3, 0.4, u, 22.3, F.half - 0.85, pale);
+            /* string courses round the tower at the doors and the belfry */
+            F.d(6.5, 0.3, 6.5, u, 13.5, F.half - 4, pale);
+            F.d(6.5, 0.3, 6.5, u, 21.6, F.half - 4, pale);
+            /* pinnacles at the tower's corners */
+            for (sd = 0; sd < 4; sd++) {
+                var pp = F.p(u + (sd % 2 ? 2.7 : -2.7), F.half - 4 + (sd < 2 ? 2.7 : -2.7));
+                Landmarks.cone(0.45, 3.2, pp[0], 30.6, pp[1], stone, 4);
+            }
+        });
+        /* buttresses and lancets down both sides of the nave */
+        for (sd = -1; sd <= 1; sd += 2) {
+            for (vv = -18; vv <= 10; vv += 5.6) {
+                F.b(1.4, 11.5, 1.0, sd * 7.6, 0, vv, stone, { surface: 'stone' });
+                F.d(1.6, 0.4, 1.2, sd * 7.7, 11.5, vv, pale);
+                if (vv < 10) {
+                    F.d(0.14, 6.2, 2.0, sd * 7.07, 4.6, vv + 2.8, pale);
+                    F.d(0.06, 5.6, 1.4, sd * 7.16, 4.9, vv + 2.8, glassB);
+                }
+            }
+        }
         var steps = F.p(0, F.half + 1);
         this.group(steps[0], steps[1], 9, 3.2, [8, 12], 'talk', [6]);
         this.group(steps[0], steps[1], 3, 2, [7, 9], 'stand');
