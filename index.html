@@ -18812,7 +18812,18 @@ var City = {
                 /* flat-bottomed, like a real crown seen from under it */
                 p.setXYZ(i, x * f, (y < 0 ? y * 0.55 : y) * f, z * f);
             }
-            g.computeVertexNormals();
+            /* soft crowns (v109): the normal of the flattened ellipsoid each vertex sits on, not
+               the face's - the crowns had shaded like cut gems */
+            var nrm = new Float32Array(p.count * 3), q, ny2 = 1 / (0.55 * 0.55);
+            for (q = 0; q < p.count; q++) {
+                var vx = p.getX(q), vy = p.getY(q), vz = p.getZ(q);
+                var ex = vx, ey = vy < 0 ? vy * ny2 : vy, ez = vz, el = Math.sqrt(ex * ex + ey * ey + ez * ez) || 1;
+                var dl = Math.sqrt(vx * vx + vy * vy + vz * vz) || 1;
+                var mx = ex / el * 0.75 + vx / dl * 0.25, my = ey / el * 0.75 + vy / dl * 0.25, mz = ez / el * 0.75 + vz / dl * 0.25;
+                var ml = Math.sqrt(mx * mx + my * my + mz * mz) || 1;
+                nrm[q * 3] = mx / ml; nrm[q * 3 + 1] = my / ml; nrm[q * 3 + 2] = mz / ml;
+            }
+            g.setAttribute('normal', new THREE.BufferAttribute(nrm, 3));
             this._leafG[k] = g;
         }
         return this._leafG[k];
