@@ -8092,6 +8092,89 @@ function shirtCollar(d       , shell       , y        )       {
 }
 
 /**
+ * v125: a real collar - a stand that rises from the neckline higher at the back than the front, and
+ * a leaf turned down over it that lies on the stand round the back and runs out into points at the
+ * front. The old band was the same 2cm all round, so the chin sat on a flat white ring.
+ *   o.back / o.front: the stand's height at the back and at the front (m)
+ *   o.gap: where the leaf starts each side of the front (radians from the centre)
+ *   o.point: how much longer the leaf is at its front edge (the point), o.sweep how far it swings out
+ *   o.out: extra distance off the neck (a jacket collar sits outside the shirt's)
+ *   o.ring: also close the stand right round (a shirt's band, under the tie knot)
+ */
+function dressCollar(d       , shell       , y        , paint       , o     = {})       {
+  const y0 = y - 0.004;
+  const back = o.back ?? 0.04, front = o.front ?? 0.014, gap = o.gap ?? 0.07, out = o.out ?? 0;
+  const point = o.point ?? 0.026, sweep = o.sweep ?? 0.3, len0 = o.len ?? 0.024;
+  const standTop = (th        ) => y0 + lerp(front, back, (1 - Math.cos(th)) / 2);
+  const rStand = (yy        ) => neckRadius(d.head.s, yy) + 0.0045 + out + (yy - y0) * 0.03;
+  // the foot tucks just under the garment's surface: 3.5mm proud of it, it lay on the shoulders as a white ring
+  const foot = (th        ) => { shell.at(th, y0, -0.002, V); return Math.hypot(V.x, V.z); };
+  const onNeck = (th        , r        , yy        , t        , o2               ) =>
+    o2.set(Math.sin(th) * r, yy, lerp(Math.cos(th) * r, Math.cos(th) * r * 1.02 + neckZ(yy), t));
+  const wts = (p               ) => neckWeights(p, y0, y0 + back);
+  const uv = (th        , q        ) => [((th + Math.PI) / (Math.PI * 2)) * 10, q];
+  if (o.ring) {
+    const NS = 6;
+    grid(d.B.garment, {
+      us: around(56, -Math.PI),
+      vs: [...Array(NS + 1).keys()],
+      wrapU: true,
+      flip: true,
+      at: (th, i, o2) => {
+        const k = Math.round(i), inner = k === NS, top = standTop(th);
+        const yy = inner ? top - 0.012 : lerp(y0, top, k / (NS - 1));
+        const t = inner ? 1 : smoothstep(0, 0.35, k / (NS - 1));
+        return onNeck(th, lerp(foot(th), rStand(yy), t) - (inner ? 0.003 : 0), yy, t, o2);
+      },
+      paint: () => paint,
+      weights: wts,
+      uv: (th, i) => uv(th, Math.round(i) / NS),
+    });
+  }
+  // The leaf, each side: from its edge up over the fold, then down inside as the stand to the foot.
+  const NL = 5, NF = 3;
+  const vs = [...Array(NL + NF + 1).keys()];
+  for (const s of [-1, 1]) {
+    grid(d.B.garment, {
+      us: range(gap, Math.PI, 26),
+      vs,
+      flip: s > 0,
+      at: (ta, i, o2) => {
+        const k = Math.round(i), th = s * ta;
+        const fr = 1 - smoothstep(gap, gap + (o.pointW ?? 0.32), ta);
+        const top = standTop(th);
+        if (k > NL) {
+          // the stand under the leaf, from the fold down to the neckline
+          const q = (k - NL) / NF, yy = lerp(top - 0.002, y0, q);
+          return onNeck(th, lerp(rStand(yy), foot(th), smoothstep(0.6, 1, q)) - 0.002, yy, 1 - smoothstep(0.6, 1, q), o2);
+        }
+        const q = 1 - k / NL;                       // 1 at the edge, 0 at the fold
+        // round the back the leaf covers most of the stand (it never reaches past the garment's
+        // neckline there, where it would lie over the jacket); at the front it runs out into the point
+        const len = lerp((top - y0) * 0.85, len0 + point, fr), ye = top - len;
+        const thE = th + s * sweep * fr;
+        // the fold
+        const rf = rStand(top) + 0.002, F = new THREE.Vector3();
+        onNeck(th, rf, top, 1, F);
+        // the edge: on the stand, or past its foot lying on the garment
+        const E = new THREE.Vector3();
+        if (ye >= y0) onNeck(thE, rStand(ye) + 0.006, ye, 1, E);
+        else { shell.at(thE, ye, 0.006 + out * 0.5, E); }
+        const tq = Math.pow(q, 0.85);
+        o2.lerpVectors(F, E, tq);
+        // a little roll: the leaf stands off what it lies on
+        const bul = Math.sin(tq * Math.PI) * 0.003, a = Math.atan2(o2.x, o2.z);
+        o2.x += Math.sin(a) * bul; o2.z += Math.cos(a) * bul;
+        return o2;
+      },
+      paint: (_t, i) => (Math.round(i) > NL ? { c: shade(paint.c, 0.86), kind: paint.kind } : paint),
+      weights: wts,
+      uv: (ta, i) => uv(s * ta, Math.round(i) / (NL + NF)),
+    });
+  }
+}
+
+/**
  * A neck facing: a band that rises from a garment's top edge (at `y`, a hair above it) and closes
  * round the neck, with a turned-in inner face, so looking down on a Kynd from the camera there's
  * no dark gap between the neck and their clothes. Its foot moves with the garment, its top with
@@ -8605,7 +8688,12 @@ function suitOutfit(d       , police         )       {
     },
     lining: shade(cloth, 0.5),
   });
-  shirtCollar(d, torso, 1.552);
+  if (police) shirtCollar(d, torso, 1.552);
+  else {
+    // v125: the shirt's collar, and the jacket's own round the back of the neck under it
+    dressCollar(d, torso, 1.552, { c: C.linen, kind: KIND.linen }, { ring: true, back: 0.042, front: 0.012, gap: 0.07, point: 0.024, sweep: 0.2, pointW: 0.3 });
+    dressCollar(d, torso, 1.556, { c: cloth, kind }, { back: 0.03, front: 0.0, gap: 0.95, point: 0, sweep: 0, len: 0.02, out: 0.009, pointW: 0.4 });
+  }
   if (police) {
     collar(d, torso, 1.535, 1.585, { c: cloth, kind }, { c: shade(cloth, 0.8), kind });
     for (const s of [-1, 1]) {
@@ -33453,8 +33541,8 @@ var QHeads = {
         out.computeBoundingSphere();
         return (this._g[key] = out);
     },
-    NECK: [0.048, 0.053],
-    NECK_LIFT: 1.5,           /* the textured face reads lighter than its average texel: matched by eye */     /* the tube's half widths, just inside the column the skin keeps */
+    NECK: [0.0505, 0.0565],   /* v125: on the line the skin is trimmed to (0.05 x 0.056), not 2mm inside it - the step */
+    NECK_LIFT: 1.1,           /* v125: 1.5 read as a light patch behind the ear beside the trimmed skin; the textured face reads lighter than its average texel: matched by eye */     /* the tube's half widths, just inside the column the skin keeps */
     _neckMat: function (hex) {
         var key = 'neck' + hex;
         if (this._m[key]) { return this._m[key]; }
@@ -33481,7 +33569,7 @@ var QHeads = {
            Kynd neck is thinner and another tone, so a plain tube in the face's colour carries the
            head down into the collar (the Kynd neck is hidden with the head) */
         var nk = this._neckGeo || (this._neckGeo = (function () {
-            var c = new THREE.CylinderGeometry(1.25, 1, 0.34, 20, 1, true);   /* wider at the top, where it meets the head */
+            var c = new THREE.CylinderGeometry(1.03, 1, 0.34, 20, 1, true);   /* v125: all but straight - flared 1.25 at the top it stood 1cm out of the trimmed skin behind the ears, a flat lighter band (the neck step) */
             c.scale(this.NECK[0], 1, this.NECK[1]); c.translate(0, -0.07, -0.01);   /* up into the skull, down into the collar */
             return c;
         }).call(this));
