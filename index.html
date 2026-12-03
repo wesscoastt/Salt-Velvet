@@ -7406,7 +7406,9 @@ const ARM = new Profile([
 function sleeve(d       , s        , sp            )       {
   const w = d.m.w;
   const x0 = s * d.m.shX;
-  const top = SH_Y + 0.036;
+  // v121: a tailored sleeve head rounds into the shoulder; it stood 3.6cm proud of it, square
+  const tailored = sp.type === 'fitted';
+  const top = SH_Y + (tailored ? 0.02 : 0.036);
   const ease = 0.007;
   let end = WRIST_Y + 0.012;
   if (sp.type === 'rolled') end = EL_Y - 0.06;
@@ -7437,7 +7439,7 @@ function sleeve(d       , s        , sp            )       {
     return r;
   };
   // The arm hangs a little away from the body below the shoulder.
-  const cx = (y        ) => x0 + s * smoothstep(SH_Y, EL_Y, y) * 0.008;
+  const cx = (y        ) => x0 + s * smoothstep(SH_Y, EL_Y, y) * 0.008 - (tailored ? s * smoothstep(SH_Y - 0.04, top, y) * 0.014 : 0);
   const seams           = [];
   const cuffH = 0.035;
   if (sp.cuff && (sp.type === 'fitted' || sp.type === 'slashed')) seams.push(end + cuffH);
@@ -8574,7 +8576,8 @@ function suitOutfit(d       , police         )       {
   const cloth = C.tunic;
   trousers(d, C.legs, kind);
   const torso = new Shell(torsoKeys(m, 0.019, 0.004));
-  const skirt = skirtShell(d, 1.0, 0.72, 0.19, { folds: 6, amp: 0.012, fit: 0.97, hipsEase: 0.008 });
+  // v121: the jacket hangs from the hips, not a cone flaring out from them
+  const skirt = skirtShell(d, 1.0, 0.72, 0.174, { folds: 6, amp: 0.008, fit: 0.97, hipsEase: 0.006 });
   const open = vOpen(police ? 1.49 : 1.13, police ? 0.12 : 0.4);
   const lapel = 0.085;
   const paintTorso = (th        , y        )        => {
@@ -33247,6 +33250,97 @@ var Player = {
 
 SV.registerModule('player', Player);
 
+/* v121: a fedora that fits the modelled head. The Kynd hat was cut for the Kynd hair: a wide flat
+   crown sitting on top of the skull like a lid. This one is shaped the way a 1950s fedora is:
+   an oval crown that tapers, a teardrop crease down the top and a pinch either side of the front,
+   a grosgrain band, and a snap brim - down at the front, turned up at the back and sides.
+   It is built in the hat's own bind space (on the head bone, weight 1) and carries the same
+   attributes as the Kynd hat, so the skinning, the shader and the knocked-off hat all still work. */
+var Fedora = {
+    /* in metres, in the body's bind space */
+    P: { cx: 0, cz: 0.008, y0: 1.688, rx: 0.081, rz: 0.1, h: 0.104, taper: 0.9, crease: 0.026, pinch: 0.3,
+         brim: 0.046, brimF: 0.054, snapF: 0.014, curlB: 0.016, curlS: 0.011, band: 0.026, th: 0.006 },
+    /* the fitted fedora for a Kynd hat geometry, cached on it. Sizes were judged on Vinny, whose
+       Kynd hat is 0.314 m across with its underside at 1.739 m (1.711 seated); other heads scale */
+    _fit: {},
+    fit: function (src) {
+        if (src.userData.fedora) { return src; }
+        if (this._fit[src.uuid]) { return this._fit[src.uuid]; }
+        src.computeBoundingBox();
+        var b = src.boundingBox, k = (b.max.x - b.min.x) / 0.314, seated = src.userData.qhSeat ? 0.028 : 0;
+        var P = this.P, o = {};
+        ['rx', 'rz', 'h', 'brim', 'brimF', 'snapF', 'curlB', 'curlS', 'band', 'crease'].forEach(function (n) { o[n] = P[n] * k; });
+        o.cx = (b.min.x + b.max.x) / 2;
+        o.cz = (b.min.z + b.max.z) / 2 + 0.014 * k;
+        o.y0 = b.min.y + seated - 0.051 * k;
+        return (this._fit[src.uuid] = this.build(src, o));
+    },
+    /* geometry from the Kynd hat geometry `src` (copies its per-vertex extras), felt and band rows */
+    build: function (src, opts) {
+        var P = Object.assign({}, this.P, opts || {}), NA = 40, i, j;
+        var A = src.attributes, felt = 0, band = 0, k;
+        /* the Kynd hat has two colours: the felt and the (darker) band. Find a vertex of each */
+        var lum = function (n) { return A.color.getX(n) + A.color.getY(n) + A.color.getZ(n); };
+        for (k = 0; k < A.position.count; k++) { if (lum(k) > lum(felt)) { felt = k; } if (lum(k) < lum(band)) { band = k; } }
+        var extras = ['color', 'aKind', 'aCol2', 'skinIndex', 'skinWeight', 'uv'].filter(function (n) { return A[n]; });
+        var rows = [], pos = [], idx = [], src0 = [];
+        /* the profile, from the brim's outer edge underneath, round the edge, across the top of
+           the brim, up the crown and in over the top to its centre: [radius scale or offset, y, kind]
+           kind: 'b' brim (radius = crown + t*brim), 'c' crown side (radius scale), 't' top (radius scale) */
+        var prof = [
+            ['b', 1.0, -P.th, 0], ['b', 1.0, 0, 0], ['b', 0.55, 0.0015, 0], ['b', 0.0, 0.003, 0],
+            ['c', 1.0, 0.003, 1], ['c', 1.0, P.band, 1], ['c', 0.985, P.band + 0.002, 0],
+            ['c', 0.955, P.h * 0.55, 0], ['c', P.taper, P.h * 0.93, 0], ['t', P.taper * 0.86, P.h, 0],
+            ['t', P.taper * 0.55, P.h * 0.97, 0], ['t', P.taper * 0.2, P.h * 0.93, 0], ['t', 0.0, P.h * 0.92, 0]
+        ];
+        for (j = 0; j < prof.length; j++) {
+            var pr = prof[j];
+            for (i = 0; i <= NA; i++) {
+                var a = i / NA * Math.PI * 2, ca = Math.sin(a), sa = Math.cos(a);   /* x = sin, z = cos: a=0 is the front */
+                var x, y, z, fw = Math.max(0, sa), bk = Math.max(0, -sa), sd = Math.abs(ca);
+                if (pr[0] === 'b') {
+                    /* the brim: wider at the front, its edge snapped down in front and curled up behind and at the sides */
+                    var bw = P.brim + (P.brimF - P.brim) * fw;
+                    x = ca * (P.rx + bw * pr[1]); z = sa * (P.rz + bw * pr[1]);
+                    var lift = (-P.snapF * fw * fw + P.curlB * bk * bk + P.curlS * sd * sd * (1 - fw)) * pr[1] * pr[1];
+                    y = pr[2] + lift;
+                } else {
+                    var s = pr[1];
+                    /* the front pinch: the crown drawn in either side of the front, more toward the top */
+                    var up = pr[2] / P.h, pin = 1 - P.pinch * up * up * Math.pow(fw, 3) * sd * 2.2;
+                    x = ca * P.rx * s * pin; z = sa * P.rz * s;
+                    y = pr[2];
+                    /* the crease: a teardrop down the middle of the top, deepest toward the back */
+                    if (pr[0] === 't') { y -= P.crease * (1 - Math.min(1, Math.abs(x) / (P.rx * 0.45))) * (0.75 + 0.25 * (1 - sa)) * (1 - s / P.taper * 0.4); }
+                }
+                pos.push(P.cx + x, P.y0 + y, P.cz + z);
+                src0.push(pr[3] ? band : felt);
+            }
+            rows.push(j);
+        }
+        var W = NA + 1;
+        for (j = 0; j < prof.length - 1; j++) {
+            for (i = 0; i < NA; i++) {
+                var a0 = j * W + i, b0 = a0 + 1, c0 = a0 + W, d0 = c0 + 1;
+                idx.push(a0, c0, b0, b0, c0, d0);
+            }
+        }
+        var g = new THREE.BufferGeometry(), n = pos.length / 3;
+        g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        extras.forEach(function (name) {
+            var S = A[name], it = S.itemSize, arr = new (S.array.constructor)(n * it), v, c;
+            for (v = 0; v < n; v++) { for (c = 0; c < it; c++) { arr[v * it + c] = S.array[src0[v] * it + c]; } }
+            g.setAttribute(name, new THREE.BufferAttribute(arr, it, S.normalized));
+        });
+        g.setIndex(idx);
+        g.computeVertexNormals();
+        g.computeBoundingBox(); g.computeBoundingSphere();
+        g.userData.qhSeat = true; g.userData.fedora = true;
+        return g;
+    }
+};
+'Fedora';
+
 /* ==========================================================================
    MODELLED HEADS - a real modelled face (Quaternius' CC0 character kit, by way
    of game-character-kit) on the Kynd body. The Kynd head, eyes and hair are
@@ -33366,7 +33460,8 @@ var QHeads = {
         var D = this.DATA[sx], g = new THREE.Group(), hair, S = this._shape(look), self = this;
         var G = function (k, d) { return self._morph(k, self._geo(k, d), S); };
         if (sx === 'f') { hair = 'Hair_Long'; }
-        else { hair = look.hairStyle === 'cropped' ? 'Hair_Buzzed' : (look.hairStyle === 'bald' ? null : 'Hair_SimpleParted'); }
+        /* under a fedora, short back and sides: the parted hair stood up through the crown (v121) */
+        else { hair = look.hairStyle === 'cropped' || look.headwear === 'fedora' ? 'Hair_Buzzed' : (look.hairStyle === 'bald' ? null : 'Hair_SimpleParted'); }
         g.add(new THREE.Mesh(G(sx + 'skin', D.skin), this._skinMat(sx, look.skin || '#c09872')));
         g.add(new THREE.Mesh(G(sx + 'eyes', D.eyes), this._eyeMat()));
         var hc = look.hair || '#2a1d14';
@@ -33426,9 +33521,12 @@ var QHeads = {
             hb.getWorldScale(ws); av.root.getWorldScale(rs);
             head.scale.setScalar(this.SIZE / (ws.x / rs.x * (scale || 1)));
             hb.add(head);
-            /* the Kynd hat was cut for the Kynd hair: seat it down onto the modelled one */
+            /* the Kynd hat was cut for the Kynd hair: seat it down onto the modelled one; a fedora is
+               rebuilt as a fitted one (kynd-fedora.js, v121), sized from the Kynd hat it replaces */
             av.root.traverse(function (o) {
-                if (o.name !== 'hat' || !o.geometry || o.geometry.userData.qhSeat) { return; }
+                if (o.name !== 'hat' || !o.geometry) { return; }
+                if (look.headwear === 'fedora' && typeof Fedora !== 'undefined') { o.geometry = Fedora.fit(o.geometry); return; }
+                if (o.geometry.userData.qhSeat) { return; }
                 o.geometry.translate(0, -QHeads.HAT_DROP, 0); o.geometry.userData.qhSeat = true;
             });
             av.qhead = head;
