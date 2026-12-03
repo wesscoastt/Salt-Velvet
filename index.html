@@ -23643,10 +23643,12 @@ var Actor = {
         else if (opts.aiming) {
             /* both hands on the gun, arms level, following the pitch */
             var pt = opts.pitch || 0;
-            E(R.pivot.rotation, 'x', -1.52 + pt - lean, k); E(R.pivot.rotation, 'y', -0.36, k); E(R.pivot.rotation, 'z', 0, k);
-            E(R.fore.rotation, 'x', -0.04, k);
-            E(L.pivot.rotation, 'x', -1.40 + pt - lean, k); E(L.pivot.rotation, 'y', 0.62, k); E(L.pivot.rotation, 'z', 0, k);
-            E(L.fore.rotation, 'x', -0.30, k);
+            /* soft elbows (v107): the upper arm rises by what the elbow bends, so the gun still
+               points along -1.56; the support arm folds in to cup it */
+            E(R.pivot.rotation, 'x', -1.30 + pt - lean, k); E(R.pivot.rotation, 'y', -0.40, k); E(R.pivot.rotation, 'z', 0, k);
+            E(R.fore.rotation, 'x', -0.26, k);
+            E(L.pivot.rotation, 'x', -1.16 + pt - lean, k); E(L.pivot.rotation, 'y', 0.66, k); E(L.pivot.rotation, 'z', 0, k);
+            E(L.fore.rotation, 'x', -0.58, k);
             rig.gun.visible = true;
         } else if (cov && opts.drawn) {
             /* gun held up by the face, muzzle to the sky, off hand under it */
@@ -23680,6 +23682,11 @@ var Actor = {
                 /* crouched and unarmed: hands on the knees */
                 E(L.pivot.rotation, 'x', -0.9, kp); E(R.pivot.rotation, 'x', -0.9, kp);
                 E(L.fore.rotation, 'x', -0.6, kp); E(R.fore.rotation, 'x', -0.6, kp);
+            }
+            /* a handgun drawn, not aimed: the low ready, muzzle down and ahead (v107) */
+            if (opts.drawn && rig.gun && !rig._long) {
+                E(R.pivot.rotation, 'x', -0.22 - lean * 0.5, kp); E(R.pivot.rotation, 'y', -0.18, kp); E(R.pivot.rotation, 'z', -0.06, kp);
+                E(R.fore.rotation, 'x', -0.85, kp);
             }
             rig.gun.visible = !!opts.drawn;
         }
