@@ -21656,6 +21656,7 @@ var City = {
            the county's name cut in it, a pediment, broad steps down */
         World.addBox(32, 0.22, 7.0, 236, 0, 124.5, m(0xcfc8b8), { solid: false });
         World.addBox(30, 0.44, 5.6, 236, 0, 125.2, m(0xcfc8b8), { solid: false });
+        if (World._floors) { World._floors.push([236, 125.2, 15, 2.8, 0, 0.44]); World._floorIdx = null; }   /* v158: the upper tread is stood on */
         (function () {
             var g = new THREE.Group(), K = City._kit(g), k, stone = 0xe4dcc8, trim = 0xc8bca4;
             for (k = 0; k < 8; k++) {
@@ -32065,7 +32066,8 @@ var Landmarks = {
         this.venue(brd[0], brd[1], BF.nx, BF.nz, 'JAZZ');
 
         /* the courthouse steps: reporters and lawyers in office hours */
-        this.group(236, 176.5, 7, 2.4, [9, 17], 'talk', [0, 1, 2, 3, 4]);
+        this.group(226.0, 118.0, 6, 2.2, [9, 17], 'talk', [0, 1, 2, 3, 4]);   /* v158: out front - z 176 was behind the building since it moved */
+        this.group(246.5, 118.6, 4, 1.6, [9, 17], 'stand', [0, 1, 2, 3, 4]);
     },
 
     /* ----------------------------------------------------------- MAINLAND */
@@ -48273,7 +48275,7 @@ var Missions = {
             }, 500);
         })();
         /* ---------------- M24 THE GATE ---------------- */
-        var RS = [236, 112], RAT = this._clear(420, 40, 3), RATR = this._roadPt(RAT[0], RAT[1]);
+        var RS = [232.5, 117.4], RAT = this._clear(420, 40, 3), RATR = this._roadPt(RAT[0], RAT[1]);
         this.JOBS.m24_the_gate = {
             id: 'm24_the_gate', number: 24, chapter: 'CHAPTER SIX', name: 'THE GATE',
             giver: 'DETECTIVE THOMAS RILEY',
@@ -48282,17 +48284,17 @@ var Missions = {
             onStart: function () { self._morning(); },
             steps: [
                 { type: 'reach', text: 'BE ON THE COURTHOUSE STEPS AT NOON', sub: 'Get to {the courthouse steps}.', at: RS, radius: 10,
-                  scene: this._scene({
-                      card: 'CHAPTER SIX', sub: 'THE GATE',
-                      vinny: { at: [RS[0] - 1.6, RS[1] - 2], face: [RS[0] + 0.8, RS[1] + 1] },
-                      cast: [C('riley', RS[0] + 0.8, RS[1] + 1, RS[0] - 1.6, RS[1] - 2), C('ferrara', RS[0] + 2.8, RS[1] - 0.4, RS[0] - 1.6, RS[1] - 2)],
+                  scene: this._lifted(this._scene({   /* v158: on the steps */
+                      card: 'CHAPTER SIX', sub: 'THE GATE', establish: 2.75,
+                      vinny: { at: [231.0, 119.4], face: [232.6, 122.9] },
+                      cast: [C('riley', 232.6, 122.9, 231.0, 119.4), C('ferrara', 230.4, 121.7, 231.0, 119.4)],
                       lines: [
                           ['VITO FERRARA', 'You know what they serve in Texas City? Chili. Chili for breakfast.'],
                           ['DETECTIVE RILEY', 'Up the steps, Vito. You can complain to the stenographer.'],
                           ['VITO FERRARA', 'Moretti. For what it’s worth. Your old man was the only honest man I ever -']
                       ],
-                      outro: { from: [RS[0] - 6, 2.2, RS[1] - 8], to: [RS[0] - 5, 2.0, RS[1] - 7], look: [RS[0] + 2.8, 1.2, RS[1] - 0.4], hold: 3.0, who: 'DETECTIVE RILEY', line: 'Shooter! Across the square - Vito, get down! Get DOWN!' }
-                  }) },
+                      outro: { from: [230.5, 2.3, 110.5], to: [231.4, 2.1, 111.6], look: [230.4, 1.3, 121.7], hold: 3.0, who: 'DETECTIVE RILEY', line: 'Shooter! Across the square - Vito, get down! Get DOWN!' }
+                  })) },
                 { type: 'fight', text: 'BENNY’S CREW ON THE SQUARE', sub: 'Ferrara is down. {Return fire.}', at: RS, radius: 50,
                   spawns: [[RS[0] - 18, RS[1] - 12], [RS[0] + 18, RS[1] - 14], [RS[0] - 12, RS[1] - 22], [RS[0] + 14, RS[1] - 24]] },
                 { type: 'drive', text: 'BENNY RAN FOR THE RATLINE', sub: 'Get a car. Follow Benny to {the Ratline}.', at: RATR, radius: 26 },
