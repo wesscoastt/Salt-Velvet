@@ -34341,7 +34341,7 @@ var CarModel = {
         var out = this['_' + p](L);
         out.drv = this._drv;
         out.plates = this._plates;
-        out.frame = this._o ? { doorZ: this._o.doorZ, belt: this._o.belt, hw: this._o.W / 2 } : null;
+        out.frame = this._o ? { doorZ: this._o.doorZ, belt: this._o.belt, hw: this._o.W / 2, z0: this._o.doorBox && this._o.doorBox.z0 !== undefined ? this._o.doorBox.z0 : this._o.doorZ - 1.12 } : null;
         var amt = { prewar: 0.8, fifties: 1, flagship: 1, wagon: 0.9, compact: 0.9, pickup: 0.5, van: 0.3, truck: 0.2 }[p] || 0;
         if (amt && out.frame && out.roofY) {
             var o6 = this._o;
@@ -34875,7 +34875,8 @@ var CarModel = {
             var ms, hwd = o.W / 2;
             for (ms = -1; ms <= 1; ms += 2) {
                 /* door handles, and the mirror on the driver's door */
-                B.push([this._box(0.03, 0.03, 0.14, ms * (hwd + 0.015), o.belt - 0.08, (o.doorZ || 0.25) - 0.95), C.chrome]);
+                /* v140: one-door cabs carry the handle at their own door's rear edge */
+                B.push([this._box(0.03, 0.03, 0.14, ms * (hwd + 0.015), o.belt - 0.08, o.doorBox && o.doorBox.z0 !== undefined ? o.doorBox.z0 + 0.13 : (o.doorZ || 0.25) - 0.95), C.chrome]);
             }
             B.push([this._box(0.03, 0.03, 0.1, hwd + 0.06, o.belt + 0.08, o.dashZ - 0.1), C.chrome]);
             B.push([this._box(0.03, 0.09, 0.13, hwd + 0.12, o.belt + 0.14, o.dashZ - 0.1), C.chrome]);
@@ -34886,7 +34887,7 @@ var CarModel = {
         B.push([this._box(0.34, 0.13, 0.02, 0, o.plateF[0], o.plateF[1]), C.plate]);
         B.push([this._box(0.34, 0.13, 0.02, 0, o.plateR[0], o.plateR[1]), C.plate]);
         for (sd = -1; sd <= 1; sd += 2) {
-            B.push([this._box(0.03, 0.035, 0.16, sd * (o.W / 2 + 0.005), o.belt - 0.1, o.doorZ), C.chrome]);
+            if (!o.doorBox) { B.push([this._box(0.03, 0.035, 0.16, sd * (o.W / 2 + 0.005), o.belt - 0.1, o.doorZ), C.chrome]); }   /* the front door's handle: a one-door cab has none at its hinge */
             /* a black-and-white: the front doors are white */
             if (L.police) {
                 B.push([this._box(0.016, (o.belt - o.bottom) * 0.72, 1.1, sd * (o.W / 2 + 0.01),
@@ -35344,7 +35345,7 @@ var CarModel = {
         var fa = [2.35, 0.47], ra = [-2.0, 0.47];
         this._truckNose(B, H, L, W, 3.65, 1.75, fa[0], fa[1], 1.3);
         var o = { W: W, bottom: 0.45, belt: 1.32, cabW: W * 0.9, seatZ: [1.0, 1.0], dashZ: 1.5,
-                  plateF: [0.44, 3.84], plateR: [0.7, -3.68], doorZ: 1.1, arches: [fa] };
+                  plateF: [0.44, 3.84], plateR: [0.7, -3.68], doorZ: 1.1, arches: [fa], doorBox: { z0: 0.57 } };   /* v140: one door, 0.53m (the cab's own) */
         this._truckCab(B, G, L, W, 1.75, 0.55, 1.32, 2.12, o);
         this._common(B, L, o);
         /* the box, its doors, the chassis rails and the rear arches */
@@ -36404,7 +36405,7 @@ var Vehicles = {
         '  c += pow(max(dot(d, normalize(uSun)), 0.0), 220.0) * uSunC * 2.5;\n' +
         '  return c; }\n',
     paintMat: function (F, two) {
-        var key = (F ? (F.doorZ + '|' + F.belt + '|' + F.hw) : 'wheel') + (two ? '|2' : '');
+        var key = (F ? (F.doorZ + '|' + F.belt + '|' + F.hw + '|' + F.z0) : 'wheel') + (two ? '|2' : '');
         this._paintMats = this._paintMats || {};
         if (this._paintMats[key]) { return this._paintMats[key]; }
         var m = new THREE.MeshPhongMaterial({ color: 0xffffff, vertexColors: true, shininess: 42, specular: 0x3a3a3a });
@@ -36412,18 +36413,18 @@ var Vehicles = {
         var E = this._env(), self = this, fr = F || { doorZ: -99, belt: 0, hw: 99 };
         m.onBeforeCompile = function (sh) {
             var k; for (k in E) { sh.uniforms[k] = E[k]; }
-            sh.uniforms.uDoorZ = { value: fr.doorZ }; sh.uniforms.uBelt = { value: fr.belt }; sh.uniforms.uHW = { value: fr.hw };
+            sh.uniforms.uDoorZ = { value: fr.doorZ }; sh.uniforms.uDoorZ0 = { value: fr.z0 !== undefined ? fr.z0 : fr.doorZ - 1.12 }; sh.uniforms.uBelt = { value: fr.belt }; sh.uniforms.uHW = { value: fr.hw };
             sh.uniforms.uLampGlow = self._uni ? self._uni().uGlow : { value: 0 };
             sh.vertexShader = sh.vertexShader
                 .replace('#include <common>', '#include <common>\nattribute float aMat;\nvarying float vMat;\nvarying vec3 vObj;\n')
                 .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMat = aMat; vObj = transformed;\n');
             sh.fragmentShader = sh.fragmentShader
-                .replace('#include <common>', '#include <common>\nvarying float vMat;\nvarying vec3 vObj;\nuniform float uDoorZ; uniform float uBelt; uniform float uHW; uniform float uLampGlow;\n' + self.ENV_GLSL)
+                .replace('#include <common>', '#include <common>\nvarying float vMat;\nvarying vec3 vObj;\nuniform float uDoorZ; uniform float uDoorZ0; uniform float uBelt; uniform float uHW; uniform float uLampGlow;\n' + self.ENV_GLSL)
                 .replace('#include <color_fragment>', '#include <color_fragment>\n' +
                     'if (vMat > 0.5 && vMat < 1.5) {\n' +
                     '  float sd = step(uHW - 0.07, abs(vObj.x)) * step(0.33, vObj.y) * step(vObj.y, uBelt + 0.01);\n' +
                     '  float sm = 1.0 - smoothstep(0.003, 0.011, abs(vObj.z - uDoorZ));\n' +
-                    '  sm = max(sm, 1.0 - smoothstep(0.003, 0.011, abs(vObj.z - (uDoorZ - 1.12))));\n' +
+                    '  sm = max(sm, 1.0 - smoothstep(0.003, 0.011, abs(vObj.z - uDoorZ0)));\n' +
                     '  diffuseColor.rgb *= 1.0 - sd * sm * 0.75;\n' +
                     '  diffuseColor.rgb *= mix(0.74, 1.0, smoothstep(0.26, 0.62, vObj.y));\n' +
                     '}\n')
