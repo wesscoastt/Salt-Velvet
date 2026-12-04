@@ -14442,6 +14442,7 @@ var World = {
         this._wharfGate();          /* v152 */
         this._palmsGarden();        /* v153 */
         this._fontaineGym();        /* v155 */
+        this._ambroseHouse();       /* v164 */
         this._buildBar();
         this._buildProps();
         City.build();               /* the other thirteen districts */
@@ -15002,6 +15003,78 @@ var World = {
             var p2 = add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.09), gold), b[0] - Math.cos(b[2]) * 0.24, b[3] + 0.03, b[1] + Math.sin(b[2]) * 0.24, G); p2.rotation.y = b[2];
         });
         setInterval(function () { var A = typeof Missions !== 'undefined' && Missions.active; G.visible = !!(A && A.id === 'm25_the_gym' && Missions.step >= 1); }, 400);
+    },
+
+    /* v164: Ambrose House - the front of the green mansion on Strand Street (face x = -242.2, door z = 208) */
+    _ambroseHouse: function () {
+        var self = this;
+        function lam(hex, o) { var m = new THREE.MeshLambertMaterial({ color: hex }); if (o) { for (var k in o) { if (k === 'emissive') { m.emissive.setHex(o[k]); } else { m[k] = o[k]; } } } return m; }
+        function box(w, h, d, x, y, z, mat, o) { return self.addBox(w, h, d, x, y, z, typeof mat === 'number' ? lam(mat) : mat, o); }
+        function cvTex(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+        function mk(geo, mat, x, y, z, ry) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (ry) { m.rotation.y = ry; } m.raycast = function () {}; m.castShadow = true; m.receiveShadow = true; self.scene.add(m); return m; }
+        var FX = -242.2, DZ = 208.0, stone = lam(0xc9c0aa), stone2 = lam(0xb3aa94), iron = lam(0x17191a), brass = lam(0xc89a3a, { emissive: 0x2a1c04 });
+        /* steps and the landing: four treads up from the pavement (0.18) to 0.78 */
+        var T = [[-240.15, 0.33, 0.5], [-240.55, 0.48, 0.5], [-240.95, 0.63, 0.5], [-241.65, 0.78, 1.1]], i;
+        T.forEach(function (t) { box(t[2], t[1], 3.6, t[0], 0, DZ, stone, { solid: false, surface: 'concrete' }); box(t[2] + 0.04, 0.04, 3.64, t[0], t[1] - 0.04, DZ, stone2, { solid: false, cast: false }); });
+        T.forEach(function (t) { self._floors.push([t[0], DZ, t[2] / 2, 1.8, 0, t[1]]); });
+        self._floorIdx = null;
+        /* cheek walls either side of the steps */
+        [DZ - 1.95, DZ + 1.95].forEach(function (z) { box(1.9, 0.95, 0.3, -241.25, 0, z, stone2, { surface: 'concrete' }); box(1.96, 0.06, 0.36, -241.25, 0.95, z, stone, { solid: false }); });
+        /* the portico: two columns on plinths, an entablature, a shallow pediment */
+        var colG = new THREE.CylinderGeometry(0.17, 0.2, 3.1, 16), capG = new THREE.BoxGeometry(0.5, 0.16, 0.5), baseG = new THREE.BoxGeometry(0.5, 0.2, 0.5);
+        [DZ - 1.45, DZ + 1.45].forEach(function (z) {
+            box(0.12, 3.5, 0.12, -241.4, 0.78, z, stone, { surface: 'concrete' });   /* collider core */
+            mk(baseG, stone2, -241.4, 0.88, z); mk(colG, stone, -241.4, 2.53, z); mk(capG, stone2, -241.4, 4.16, z);
+        });
+        box(1.75, 0.42, 3.7, -241.32, 4.24, DZ, stone, { solid: false });
+        box(1.85, 0.08, 3.84, -241.3, 4.66, DZ, stone2, { solid: false });
+        var ped = new THREE.Shape(); ped.moveTo(-1.92, 0); ped.lineTo(1.92, 0); ped.lineTo(0, 0.72); ped.lineTo(-1.92, 0);
+        var pg = new THREE.ExtrudeGeometry(ped, { depth: 1.7, bevelEnabled: false }); pg.rotateY(Math.PI / 2);
+        mk(pg, stone, -242.15, 4.74, DZ);
+        /* the door: a lacquered double door in a stone architrave, a fanlight over it */
+        box(0.12, 3.05, 2.3, FX + 0.04, 0.78, DZ, stone2, { solid: false });
+        var leaf = cvTex(128, 256, function (g, w, h) { g.fillStyle = '#15261c'; g.fillRect(0, 0, w, h); g.strokeStyle = '#0a140e'; g.lineWidth = 6;
+            [[14, 16, 100, 90], [14, 122, 100, 120]].forEach(function (r) { g.strokeRect(r[0], r[1], r[2], r[3]); g.strokeStyle = '#2a4434'; g.lineWidth = 2; g.strokeRect(r[0] + 8, r[1] + 8, r[2] - 16, r[3] - 16); g.strokeStyle = '#0a140e'; g.lineWidth = 6; });
+            g.fillStyle = 'rgba(255,255,255,0.06)'; g.fillRect(0, 0, w, 6); });
+        var leafM = lam(0xffffff, { map: leaf });
+        [DZ - 0.45, DZ + 0.45].forEach(function (z) { box(0.07, 2.5, 0.88, FX + 0.12, 0.78, z, leafM, { solid: false, cast: false }); });
+        box(0.02, 2.5, 0.03, FX + 0.16, 0.78, DZ, iron, { solid: false, cast: false });
+        var fan = new THREE.Mesh(new THREE.CircleGeometry(0.88, 24, 0, Math.PI), new THREE.MeshBasicMaterial({ color: 0xe9cf92, side: THREE.DoubleSide }));
+        fan.rotation.y = Math.PI / 2; fan.position.set(FX + 0.11, 3.28, DZ); fan.raycast = function () {}; self.scene.add(fan);
+        for (i = 1; i < 6; i++) { var a = Math.PI * i / 6; var bar = mk(new THREE.BoxGeometry(0.02, 0.82, 0.03), iron, FX + 0.12, 3.28 + Math.sin(a) * 0.41, DZ - Math.cos(a) * 0.41); bar.rotation.x = -(Math.PI / 2 - a); bar.castShadow = false; }
+        /* brass: knob, knocker, letterbox, the plate */
+        mk(new THREE.SphereGeometry(0.04, 10, 8), brass, FX + 0.19, 1.82, DZ - 0.12); mk(new THREE.SphereGeometry(0.04, 10, 8), brass, FX + 0.19, 1.82, DZ + 0.12);
+        mk(new THREE.TorusGeometry(0.075, 0.014, 6, 16), brass, FX + 0.18, 2.32, DZ - 0.45, Math.PI / 2);
+        mk(new THREE.TorusGeometry(0.075, 0.014, 6, 16), brass, FX + 0.18, 2.32, DZ + 0.45, Math.PI / 2);
+        box(0.02, 0.06, 0.3, FX + 0.17, 1.6, DZ + 0.45, brass, { solid: false, cast: false });
+        var plateT = cvTex(256, 96, function (g, w, h) { var gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#f0cc78'); gr.addColorStop(1, '#a07a2a'); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+            g.strokeStyle = '#6a4c14'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12); g.fillStyle = '#3a2808'; g.textAlign = 'center'; g.font = 'bold 34px Georgia, serif'; g.fillText('AMBROSE', w / 2, 50); g.font = 'italic 18px Georgia, serif'; g.fillText('Eleven Strand Street', w / 2, 78); });
+        var pl = mk(new THREE.PlaneGeometry(0.42, 0.16), lam(0xffffff, { map: plateT, emissive: 0x1a1408 }), FX + 0.13, 1.75, DZ - 1.38, Math.PI / 2); pl.castShadow = false;
+        /* carriage lamps either side of the door */
+        var glass = lam(0xffe6a8, { emissive: 0xc89a40 });
+        [DZ - 1.12, DZ + 1.12].forEach(function (z) { mk(new THREE.BoxGeometry(0.22, 0.34, 0.22), glass, FX + 0.34, 2.75, z); mk(new THREE.ConeGeometry(0.2, 0.16, 4), iron, FX + 0.34, 3.0, z, Math.PI / 4); box(0.26, 0.04, 0.04, FX + 0.14, 2.62, z, iron, { solid: false, cast: false }); });
+        /* the iron railing along the pavement, stone piers at the gate, the gates open */
+        var RX = -239.05, RZ0 = 199.6, RZ1 = 210.6, G0 = DZ - 1.45, G1 = DZ + 1.45;
+        var bars = [], z;
+        [[RZ0, G0 - 0.3], [G1 + 0.3, RZ1]].forEach(function (run) {
+            box(0.06, 1.3, run[1] - run[0], RX, 0.18, (run[0] + run[1]) / 2, lam(0x000000, { transparent: true, opacity: 0, depthWrite: false, colorWrite: false }), { solid: true, surface: 'metal', cast: false, hit: false });   /* the collider only - never drawn */
+            box(0.08, 0.05, run[1] - run[0], RX, 1.38, (run[0] + run[1]) / 2, iron, { solid: false });
+            box(0.08, 0.05, run[1] - run[0], RX, 0.35, (run[0] + run[1]) / 2, iron, { solid: false });
+            box(0.32, 0.22, run[1] - run[0], RX, 0.0, (run[0] + run[1]) / 2, stone2, { solid: false, surface: 'concrete' });
+            for (z = run[0] + 0.07; z < run[1]; z += 0.14) { bars.push(z); }
+        });
+        var barG = new THREE.CylinderGeometry(0.012, 0.012, 1.18, 5), tipG = new THREE.ConeGeometry(0.03, 0.12, 4);
+        var ib = new THREE.InstancedMesh(barG, iron, bars.length), it = new THREE.InstancedMesh(tipG, iron, bars.length), M4 = new THREE.Matrix4();
+        bars.forEach(function (bz, j) { M4.makeTranslation(RX, 0.22 + 0.59 + 0.18, bz); ib.setMatrixAt(j, M4); M4.makeTranslation(RX, 1.48 + 0.18, bz); it.setMatrixAt(j, M4); });
+        ib.castShadow = true; it.castShadow = false; ib.raycast = function () {}; it.raycast = function () {}; self.scene.add(ib); self.scene.add(it);
+        [G0 - 0.15, G1 + 0.15].forEach(function (z) { box(0.42, 1.75, 0.42, RX, 0.18, z, stone, { surface: 'concrete' }); box(0.5, 0.08, 0.5, RX, 1.93, z, stone2, { solid: false }); mk(new THREE.SphereGeometry(0.15, 12, 8), stone, RX, 2.15, z); });
+        /* the gates, swung all the way back flat against the inside of the railing */
+        var gt = new THREE.InstancedMesh(new THREE.BoxGeometry(0.03, 1.15, 0.03), iron, 18), gk = 0;
+        [[G0 - 0.36, -1], [G1 + 0.36, 1]].forEach(function (g) { var gx = RX - 0.12, cz = g[0] + g[1] * 0.69; box(0.04, 0.04, 1.38, gx, 1.3, cz, iron, { solid: false }); box(0.04, 0.04, 1.38, gx, 0.32, cz, iron, { solid: false });
+            for (var q = 0; q < 9; q++) { M4.makeTranslation(gx, 0.87, g[0] + g[1] * (0.06 + q * 0.155)); gt.setMatrixAt(gk++, M4); } });
+        gt.raycast = function () {}; gt.castShadow = true; self.scene.add(gt);
+        /* a path of stone flags from the gate to the steps */
+        box(0.95, 0.2, 2.9, -239.5, 0, DZ, stone2, { solid: false, surface: 'concrete' });
     },
 
     /* v153: the Palms' garden room on its south lawn (building x -1215..-1187, south wall z=-1803; next door's wall z=-1814) */
@@ -49085,7 +49158,8 @@ var Missions = {
 
         /* ---------------- M37 THE WARRANT ---------------- */
         var AH = this._clear(-232, 192, 3), AHR = this._roadPt(AH[0], AH[1]);
-        var ahV = [AH[0] + 1.4, AH[1] + 1.8], ahM = [AH[0] - 0.6, AH[1] - 0.4];
+        var AD = [-239.7, 208.0];   /* v164: the foot of Ambrose's front steps (World._ambroseHouse) */
+        var ahV = [AD[0], AD[1] - 0.45], ahM = [-241.55, 208.05];
         var rsV = [RS[0] - 1.6, RS[1] - 2], rsR = [RS[0] + 0.8, RS[1] + 1], rsC = [RS[0] + 2.8, RS[1] - 0.2];
         var warrantLines = function (bennyAlive) {
             return [
@@ -49118,10 +49192,10 @@ var Missions = {
                 { type: 'drive', text: 'DRIVE TO AMBROSE’S HOUSE', sub: 'Drive to {Marco Ambrose’s house} on Silk Row.', at: AHR, radius: 24 },
                 { type: 'fight', text: 'AMBROSE’S PRIVATE GUARDS', sub: 'His guards won’t let the warrant through the gate. {Clear them.}', at: AH, radius: 45,
                   spawns: [[AH[0] - 12, AH[1] - 8], [AH[0] + 12, AH[1] - 10], [AH[0] - 16, AH[1] + 6], [AH[0] + 16, AH[1] + 4], [AH[0], AH[1] - 18]] },
-                { type: 'reach', text: 'AT THE FRONT DOOR', sub: 'Go up to {the front door}.', at: AH, radius: 5,
+                { type: 'reach', text: 'AT THE FRONT DOOR', sub: 'Go up to {the front door}.', at: AD, radius: 3,
                   scene: this._scene({
                       vinny: { at: ahV, face: ahM },
-                      cast: [C('maid', ahM[0], ahM[1], ahV[0], ahV[1]), C('riley', ahV[0] + 2.2, ahV[1] + 0.6, ahM[0], ahM[1])],
+                      cast: [C('maid', ahM[0], ahM[1], ahV[0], ahV[1]), C('riley', AD[0] + 0.15, AD[1] + 0.95, ahM[0], ahM[1])],
                       lines: [
                           ['MRS. DELACROIX', 'Mr. Ambrose isn’t at home. He left an hour ago, with two suitcases and the dog.'],
                           ['DETECTIVE RILEY', 'Where’s he going, ma’am?'],
