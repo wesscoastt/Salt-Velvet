@@ -7435,6 +7435,11 @@ function sleeve(d       , s        , sp            )       {
       r += puff + (k > 0.08 && k < 0.92 ? slash * Math.sin(k * Math.PI) : 0);
     }
     if (sp.type === 'rolled' && y < EL_Y + 0.02) r += 0.008;
+    // v130: a tailored sleeve creases across the inside of the elbow, where the cloth bunches
+    if (tailored && y > EL_Y - 0.05 && y < EL_Y + 0.07) {
+      const f = Math.pow(Math.max(0, Math.cos(theta)), 2) * Math.sin(Math.PI * (y - EL_Y + 0.05) / 0.12);
+      r -= 0.0028 * f * (0.5 + 0.5 * Math.cos((y - EL_Y) * Math.PI * 2 / 0.028 + theta * 1.3));
+    }
     if (sp.type === 'bell' && y < EL_Y) r += Math.pow(smoothstep(EL_Y, end, y), 1.6) * 0.07;
     if (sp.type === 'wide') r += Math.pow(smoothstep(SH_Y, end, y), 1.4) * 0.05;
     return r;
@@ -7447,7 +7452,7 @@ function sleeve(d       , s        , sp            )       {
   const cuffH = 0.035;
   if (sp.cuff && (sp.type === 'fitted' || sp.type === 'slashed')) seams.push(end + cuffH);
   if (sp.type === 'slashed') seams.push(EL_Y + 0.02);
-  const base = [...range(SH_Y - 0.02, top, 4), ...range(EL_Y + 0.05, SH_Y - 0.02, 4), ...range(EL_Y - 0.05, EL_Y + 0.05, 4), ...range(end, EL_Y - 0.05, Math.max(2, Math.round((EL_Y - 0.05 - end) / 0.05)))];
+  const base = [...range(SH_Y - 0.02, top, 4), ...range(EL_Y + 0.05, SH_Y - 0.02, 4), ...range(EL_Y - 0.05, EL_Y + 0.07, tailored ? 16 : 4), ...range(end, EL_Y - 0.05, Math.max(2, Math.round((EL_Y - 0.05 - end) / 0.05)))];
   const uniq = [...new Set(base.map((y) => Math.round(y * 1e5) / 1e5))].filter((y) => y >= end && y <= top).sort((a, b) => a - b);
   const ys = withSeams(uniq, seams.filter((y) => y > end && y < top));
   const outer = [...ys].reverse();
@@ -8682,12 +8687,12 @@ function suitOutfit(d       , police         )       {
   const paintTorso = (th        , y        )        => {
     const a = Math.abs(Math.atan2(Math.sin(th), Math.cos(th)));
     const o = open(y);
-    if (o > 0 && a < o + (police ? 0 : lapel * 0.5)) return { c: C.linen, kind: KIND.linen };
+    if (o > 0 && a < o + (police ? 0 : lapel * 0.22)) return { c: C.linen, kind: KIND.linen };   // v130: at 0.5 the shirt showed past the lapels' outer edges
     // breast pocket and its folded square, on the wearer's left
     if (th > 0.5 && th < 0.82 && y > 1.33 && y < 1.36) return { c: shade(cloth, 0.78), kind };
     return { c: cloth, kind };
   };
-  shellMesh(d, torso, 1.555, 0.93, { n: 40, step: 0.035, paint: paintTorso, lining: shade(cloth, 0.55) });
+  shellMesh(d, torso, 1.555, 0.93, { n: 72, step: 0.02, paint: paintTorso, lining: shade(cloth, 0.55) });   // v130: 72 x 2cm, as the other jackets
   shellMesh(d, skirt, 1.0, 0.76, {
     n: 44, step: 0.04, skirt: true, seams: [0.86, 0.88],
     paint: (th, y) => {
