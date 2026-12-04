@@ -8859,7 +8859,7 @@ function pencilSuitOutfit(d       )       {
     n: 72, step: 0.02,   // v128: the blouse V reads as a V, not a staircase
     paint: (th, y) => {
       const a = Math.abs(Math.atan2(Math.sin(th), Math.cos(th)));
-      if (open(y) > 0 && a < open(y) + 0.008) return { c: C.linen, kind: KIND.linen };   // v132: +0.035 showed in steps past the lapels
+      if (open(y) > 0 && a < open(y) - 0.09) return { c: C.linen, kind: KIND.linen };   // v142: the white is the insert's now; the shell's own fades out under it
       return { c: C.tunic, kind };
     },
     lining: shade(C.tunic, 0.55),
@@ -8868,6 +8868,16 @@ function pencilSuitOutfit(d       )       {
   neckFacing(d, torso, 1.548, { c: C.linen, kind: KIND.linen });
   dressCollar(d, torso, 1.552, { c: C.linen, kind: KIND.linen }, { ring: true, back: 0.028, front: 0.006, gap: 0.14, point: 0, sweep: 0, len: 0.016, pointW: 0.5 });   // v128: the blouse's soft collar (v132: its points stood out over the lapels)
   buttons(d, torso, 1.05, 1.27, 3, 0.009);
+  // v142: the blouse in the V is its own panel just off the jacket, its edges under the lapels: painted
+  // on the 72-column shell the white blurred a column (5 degrees) out past the narrow lower lapels
+  grid(d.B.garment, {
+    us: range(-1, 1, 18),
+    vs: rows(1.536, 1.3, 0.01),
+    at: (u, y, out) => torso.at(u * (Math.max(0, open(y)) + 0.014), y, 0.0016, out),
+    paint: () => ({ c: C.linen, kind: KIND.linen }),
+    weights: (p) => trunkWeights(p, d.m, { belly: false }),
+    uv: (u, y) => [u * 0.4, y * 6],
+  });
   lapels(d, torso, open, 1.3, 0.07, { c: C.tunic, kind });
   for (const s of [1, -1]         ) sleeve(d, s, { type: 'fitted', c: C.tunic, kind, cuff: shade(C.tunic, 0.85), cuffKind: kind });
 }
