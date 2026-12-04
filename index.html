@@ -14445,6 +14445,7 @@ var World = {
         this._ambroseHouse();       /* v164 */
         this._widowPorch();         /* v167 */
         this._deadMullet();         /* v168 */
+        this._bayardYard();         /* v169 */
         this._buildBar();
         this._buildProps();
         City.build();               /* the other thirteen districts */
@@ -15005,6 +15006,64 @@ var World = {
             var p2 = add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.09), gold), b[0] - Math.cos(b[2]) * 0.24, b[3] + 0.03, b[1] + Math.sin(b[2]) * 0.24, G); p2.rotation.y = b[2];
         });
         setInterval(function () { var A = typeof Missions !== 'undefined' && Missions.active; G.visible = !!(A && A.id === 'm25_the_gym' && Missions.step >= 1); }, 400);
+    },
+
+    /* v169: Bayard Salvage - the yard round Bayard's scene */
+    _bayardYard: function () {
+        var self = this, r = 9137, k;
+        function rnd() { r = (r * 16807) % 2147483647; return r / 2147483647; }
+        function lam(hex) { return new THREE.MeshLambertMaterial({ color: hex }); }
+        function mk(geo, mat, x, y, z, rx, ry, rz, par) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); m.raycast = function () {}; m.castShadow = true; m.receiveShadow = true; (par || self.scene).add(m); return m; }
+        var RUST = [lam(0x6a3a22), lam(0x7a4a2a), lam(0x4a3a30), lam(0x5a5048), lam(0x8a5a32)], bronze = lam(0xa07a3a), brass = lam(0xc49a40), iron = lam(0x2a2826);
+        /* the scrap mound: plate and beams heaped up, a ventilator cowl on top */
+        var MX = 256, MZ = -566;
+        for (k = 0; k < 44; k++) {
+            var a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 3.4, h = Math.max(0.1, 2.9 - d * 0.8) * (0.65 + rnd() * 0.45), beam = k % 4 === 0;
+            mk(new THREE.BoxGeometry(beam ? 0.3 : 1.2 + rnd() * 1.6, beam ? 0.3 : 0.05 + rnd() * 0.04, beam ? 2.2 + rnd() * 2 : 0.8 + rnd() * 1.2), RUST[k % 5],
+               MX + Math.cos(a) * d, h, MZ + Math.sin(a) * d, (rnd() - 0.5) * 0.9, rnd() * Math.PI, (rnd() - 0.5) * 0.9);
+        }
+        mk(new THREE.ConeGeometry(3.2, 2.5, 9), RUST[2], MX, 1.2, MZ, 0, 0.3, 0);
+        mk(new THREE.CylinderGeometry(0.32, 0.36, 1.0, 14), lam(0xb8b0a0), MX + 0.3, 2.9, MZ - 0.2, 0.15, 0, 0.1);
+        mk(new THREE.SphereGeometry(0.5, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), lam(0xb8b0a0), MX + 0.32, 3.45, MZ - 0.1, -1.2, 0, 0);
+        mk(new THREE.CircleGeometry(0.42, 14), lam(0x1a1a1a), MX + 0.33, 3.65, MZ + 0.35, 0.37, 0, 0);
+        self.colliders.push({ box: new THREE.Box3(new THREE.Vector3(MX - 2.6, 0, MZ - 2.6), new THREE.Vector3(MX + 2.6, 2.8, MZ + 2.6)), tall: true });
+        /* a bronze propeller leaning on the heap */
+        var pr = new THREE.Group(); pr.position.set(259.4, 1.25, -569.8); pr.rotation.set(0, -0.9, 0.25); self.scene.add(pr);
+        mk(new THREE.CylinderGeometry(0.26, 0.3, 0.5, 14), bronze, 0, 0, 0, Math.PI / 2, 0, 0, pr);
+        for (k = 0; k < 4; k++) { var bl = new THREE.SphereGeometry(1, 12, 8); bl.scale(0.38, 0.95, 0.07); bl.translate(0, 0.95, 0); var bm = mk(bl, bronze, 0, 0, 0, 0, 0, k * Math.PI / 2, pr); bm.rotation.y = 0.35; bm.rotation.order = 'ZYX'; }
+        /* a stockless anchor, lying, and its chain run out across the sand toward the heap */
+        var an = new THREE.Group(); an.position.set(250.6, 0.18, -571.2); an.rotation.y = 0.7; self.scene.add(an);
+        mk(new THREE.BoxGeometry(0.26, 0.22, 2.4), iron, 0, 0, 0.3, 0, 0, 0, an);
+        mk(new THREE.BoxGeometry(1.5, 0.3, 0.5), iron, 0, 0.02, -0.95, 0, 0, 0, an);
+        mk(new THREE.BoxGeometry(0.5, 0.14, 0.75), iron, -0.62, 0.05, -0.62, 0, 0.35, 0.1, an); mk(new THREE.BoxGeometry(0.5, 0.14, 0.75), iron, 0.62, 0.05, -0.62, 0, -0.35, -0.1, an);
+        mk(new THREE.TorusGeometry(0.17, 0.05, 6, 12), iron, 0, 0.02, 1.62, Math.PI / 2, 0, 0, an);
+        var link = new THREE.TorusGeometry(0.12, 0.035, 5, 10); link.scale(1.45, 1, 1);
+        var ch = new THREE.InstancedMesh(link, iron, 34), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
+        var c0 = [251.6, -570.1], c1 = [254.2, -567.6];
+        for (k = 0; k < 34; k++) { var t = k / 33, wob = Math.sin(t * 7) * 0.35; P.set(c0[0] + (c1[0] - c0[0]) * t + wob * 0.6, 0.05 + (t > 0.82 ? (t - 0.82) * 4 : 0), c0[1] + (c1[1] - c0[1]) * t - wob * 0.4);
+            E.set(k % 2 ? Math.PI / 2 : 0, -Math.atan2(c1[1] - c0[1], c1[0] - c0[0]), 0, 'YXZ'); E.x = k % 2 ? 0 : Math.PI / 2; Q.setFromEuler(E); M4.compose(P, Q, S1); ch.setMatrixAt(k, M4); }
+        ch.castShadow = true; ch.raycast = function () {}; self.scene.add(ch);
+        /* the cutting-torch cart: two bottles on a hand truck, hoses to the torch, laid on a plate */
+        var tc = new THREE.Group(); tc.position.set(249.4, 0, -579.0); tc.rotation.y = 2.4; self.scene.add(tc);
+        mk(new THREE.BoxGeometry(0.62, 0.04, 0.34), iron, 0, 0.06, 0, 0, 0, 0, tc);
+        mk(new THREE.BoxGeometry(0.03, 1.25, 0.03), iron, -0.3, 0.68, -0.15, 0, 0, 0, tc); mk(new THREE.BoxGeometry(0.03, 1.25, 0.03), iron, 0.3, 0.68, -0.15, 0, 0, 0, tc);
+        mk(new THREE.BoxGeometry(0.64, 0.03, 0.03), iron, 0, 1.28, -0.15, 0, 0, 0, tc);
+        [[-0.15, 0x2a5a3a, 1.35], [0.15, 0x6a1e1e, 1.1]].forEach(function (b) { mk(new THREE.CylinderGeometry(0.11, 0.11, b[2], 14), lam(b[1]), b[0], 0.08 + b[2] / 2, 0, 0, 0, 0, tc);
+            mk(new THREE.SphereGeometry(0.11, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), lam(b[1]), b[0], 0.08 + b[2], 0, 0, 0, 0, tc); mk(new THREE.CylinderGeometry(0.035, 0.035, 0.12, 8), brass, b[0], 0.2 + b[2], 0, 0, 0, 0, tc); });
+        mk(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 12), iron, -0.3, 0.13, 0.12, 0, 0, Math.PI / 2, tc); mk(new THREE.CylinderGeometry(0.13, 0.13, 0.05, 12), iron, 0.3, 0.13, 0.12, 0, 0, Math.PI / 2, tc);
+        mk(new THREE.BoxGeometry(1.3, 0.04, 0.9), RUST[1], 248.3, 0.02, -577.6, 0, 0.3, 0);
+        mk(new THREE.CylinderGeometry(0.02, 0.02, 0.5, 6), brass, 248.2, 0.07, -577.6, 0, 0.6, Math.PI / 2);
+        [[0x2a5a3a, 0.05], [0x6a1e1e, -0.05]].forEach(function (hz) { var crv = new THREE.CatmullRomCurve3([new THREE.Vector3(249.35 + hz[1], 1.3, -579.0), new THREE.Vector3(249.0, 0.6, -578.4), new THREE.Vector3(248.9, 0.03, -578.0 + hz[1]), new THREE.Vector3(248.45, 0.06, -577.65)]);
+            mk(new THREE.TubeGeometry(crv, 16, 0.014, 5, false), lam(hz[0]), 0, 0, 0); });
+        /* salvaged portholes on a pallet */
+        mk(new THREE.BoxGeometry(1.1, 0.14, 1.1), lam(0x7a6040), 252.6, 0.07, -576.6, 0, 0.2, 0);
+        for (k = 0; k < 5; k++) { mk(new THREE.TorusGeometry(0.2, 0.045, 6, 16), brass, 252.35 + (k % 3) * 0.26, 0.18 + Math.floor(k / 3) * 0.06, -576.75 + (k % 2) * 0.32, Math.PI / 2, 0, 0);
+            mk(new THREE.CircleGeometry(0.17, 14), lam(0x9ab0b4), 252.35 + (k % 3) * 0.26, 0.2 + Math.floor(k / 3) * 0.06, -576.75 + (k % 2) * 0.32, -Math.PI / 2, 0, 0); }
+        /* oil drums */
+        var drum = new THREE.CylinderGeometry(0.29, 0.29, 0.88, 14);
+        [[239.6, -588.4, 0, 0x7a3a22], [240.2, -588.9, 0, 0x2a3a4a], [239.9, -587.8, 0, 0x5a4a30], [241.1, -587.6, 1, 0x6a3a22]].forEach(function (d, j) {
+            if (d[2]) { mk(drum, lam(d[3]), d[0], 0.29, d[1], Math.PI / 2, 0.8, 0); } else { mk(drum, lam(d[3]), d[0], 0.44, d[1]); } });
+        self.colliders.push({ box: new THREE.Box3(new THREE.Vector3(239.2, 0, -589.3), new THREE.Vector3(240.6, 0.9, -587.4)), tall: false });
     },
 
     /* v168: the Dead Mullet's front - the honky-tonk at x 2691..2709, front wall z = -800.67, facing the highway */
