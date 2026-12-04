@@ -47819,7 +47819,7 @@ var Missions = {
                 { type: 'reach', text: 'FIND TITO', sub: 'Find {Tito} by the dock gate.', at: YD, radius: 6,
                   scene: this._scene({
                       vinny: { at: tv, face: tt },
-                      cast: [C('tito', tt[0], tt[1], tv[0], tv[1], { pose: 'seated' })],
+                      cast: [C('tito', tt[0], tt[1], tv[0], tv[1], { pose: 'seated', seat: 'crate' })],
                       lines: [
                           ['TITO FONTAINE', 'Took you long enough. I been looking at that crane for two days. I know every rivet.'],
                           ['VINCENT MORETTI', 'Can you walk?'],
@@ -48150,7 +48150,7 @@ var Missions = {
                 { type: 'reach', text: 'CHECK ON JOE BATISTE', sub: 'Check on {Joe} by the gate.', at: SK, radius: 6,
                   scene: this._scene({
                       vinny: { at: [61.5, -211.1], face: skJ2 },
-                      cast: [C('docker', skJ2[0], skJ2[1], 61.5, -211.1, { pose: 'seated' })],
+                      cast: [C('docker', skJ2[0], skJ2[1], 61.5, -211.1, { pose: 'seated', seat: 'crate' })],
                       lines: [
                           ['JOE BATISTE', 'You know what you just did? The Don’s going to have your hide for a hat.'],
                           ['VINCENT MORETTI', 'He said he wanted to know how Ferrara handles things. Now he knows.'],
@@ -49323,7 +49323,7 @@ var Missions = {
                 { type: 'reach', text: 'FIND THE DON', sub: 'Find {the Don} at the end of the pier.', at: HEAD, radius: 5,
                   scene: this._scene({
                       vinny: { at: hdV, face: hdD },
-                      cast: [C('salvatore', hdD[0], hdD[1], hdV[0], hdV[1], { pose: 'seated' })],
+                      cast: [C('salvatore', hdD[0], hdD[1], hdV[0], hdV[1], { pose: 'seated', seat: 'bollard' })],
                       lines: [
                           ['DON SALVATORE', 'Vincenzo. Jack is a terrible shot. He has always been a terrible shot. It took him four tries.'],
                           ['DON SALVATORE', 'I told him I had come to talk. He laughed. Then I knocked over the bourbon and lit a cigar. He stopped laughing.'],
@@ -53086,6 +53086,20 @@ var Cinema = {
                         ].map(function (p) { return [p[0], new THREE.MeshLambertMaterial({ color: p[1] })]; });
                     }
                     this._caseGeo.forEach(function (p) { rig.root.add(new THREE.Mesh(p[0], p[1])); });
+                } else if (c.seat === 'crate' || c.seat === 'bollard') {   /* v160 */
+                    if (!this._seatKit) {
+                        var lm = function (hex) { return new THREE.MeshLambertMaterial({ color: hex }); };
+                        var bod = new THREE.CylinderGeometry(0.16, 0.19, 0.4, 14); bod.translate(0, 0.24, -0.02);
+                        var cap = new THREE.CylinderGeometry(0.23, 0.2, 0.07, 14); cap.translate(0, 0.475, -0.02);
+                        var foot = new THREE.CylinderGeometry(0.26, 0.28, 0.05, 14); foot.translate(0, 0.025, -0.02);
+                        this._seatKit = {
+                            crate: [[Actor._merge([[0.62, 0.44, 0.5, 0, 0.22, -0.02]]), lm(0x8a6a42)],
+                                    [Actor._merge([[0.64, 0.035, 0.52, 0, 0.08, -0.02], [0.64, 0.035, 0.52, 0, 0.36, -0.02], [0.64, 0.012, 0.012, 0, 0.22, 0.24], [0.64, 0.012, 0.012, 0, 0.15, 0.24], [0.64, 0.012, 0.012, 0, 0.29, 0.24]]), lm(0x4a3a2a)],
+                                    [Actor._merge([[0.6, 0.02, 0.48, 0, 0.45, -0.02]]), lm(0x9a7a50)]],
+                            bollard: [[bod, lm(0x2c2e30)], [cap, lm(0x34373a)], [foot, lm(0x262828)]]
+                        };
+                    }
+                    this._seatKit[c.seat].forEach(function (p) { rig.root.add(new THREE.Mesh(p[0], p[1])); });
                 } else {
                 rig.root.add(new THREE.Mesh(this._chairGeo, this._chairMat));
                 }
