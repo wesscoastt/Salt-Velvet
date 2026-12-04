@@ -47000,17 +47000,17 @@ var Missions = {
     CAST: {
         salvatore: { name: 'DON SALVATORE', pal: { coat: 0x26262a, trousers: 0x26262a, hat: 0x18181a, hair: 0x9a9a98, skin: 0xc09872, tie: 0x5b2330, shirt: 0xe8e2d4 } },
         saljr: { name: 'SAL BEVILACQUA JR', pal: { coat: 0x5a4a38, trousers: 0x4a3c2e, hat: 0x3a3028, hair: 0x1a1410, skin: 0xc09872, tie: 0xc8342a } },
-        rosalie: { name: 'ROSALIE BEVILACQUA', pal: { dress: true, coat: 0x2a3a5a, shirt: 0xf0ece0, hair: 0x1a1410, skin: 0xd4a57c, noHat: true, band: 0x1c1c1e } },
+        rosalie: { name: 'ROSALIE BEVILACQUA', pal: { dress: true, sleeves: true, coat: 0x2a3a5a, shirt: 0xf0ece0, hair: 0x1a1410, skin: 0xd4a57c, noHat: true, band: 0x1c1c1e } },
         maldera: { name: 'JACK MALDERA', pal: { coat: 0xd8d0c0, trousers: 0xcfc6b2, hat: 0xe0d0a0, kit: 'straw', tie: 0x1a1e3a, hair: 0x4a3522, skin: 0xd4a57c } },
         benny: { name: 'BENNY CORTESE', pal: { coat: 0x2e3038, trousers: 0x2a2c32, noHat: true, kit: 'pomp', hair: 0x1a1410, skin: 0xc09872, tie: 0x6a1a1a } },
         riley: { name: 'DETECTIVE RILEY', pal: { coat: 0x7a6a52, trousers: 0x4a4238, hat: 0x4a3c2e, tie: 0x2a3a5a, hair: 0x8a6a42, skin: 0xe0b894 } },
         fontaine: { name: 'FONTAINE', pal: { shirtsleeves: true, coat: 0xe8e4da, trousers: 0x3a3a42, noHat: true, skin: 0x5a4030, hair: 0x1a1410, kit: 'heavy' } },
-        lena: { name: 'LENA MORETTI', pal: { dress: true, coat: 0x4a3a4a, shirt: 0xe8e2d4, kit: 'shawl', shawl: 0x7a6a7a, hair: 0x8c8c88, skin: 0xd4a57c, noHat: true } },
+        lena: { name: 'LENA MORETTI', pal: { dress: true, sleeves: true, coat: 0x4a3a4a, shirt: 0xe8e2d4, kit: 'shawl', shawl: 0x7a6a7a, hair: 0x8c8c88, skin: 0xd4a57c, noHat: true } },
         heavy: { name: '', pal: { coat: 0x2a2a2e, trousers: 0x2a2a2e, hat: 0x1c1c1e, skin: 0xb98d67, kit: 'heavy' } },
         bayard: { name: 'HAROLD BAYARD', pal: { shirtsleeves: true, coat: 0x6a5a48, trousers: 0x3a3a42, hat: 0x4a3c2e, skin: 0xe0b894, hair: 0x8c8c88, kit: 'heavy' } },
-        mae: { name: 'MAE PETTIBONE', pal: { dress: true, coat: 0x8a3a2a, shirt: 0xf0ece0, hair: 0xb5956a, skin: 0xe0b894, noHat: true } },
+        mae: { name: 'MAE PETTIBONE', pal: { dress: true, sleeves: true, coat: 0x8a3a2a, shirt: 0xf0ece0, hair: 0xb5956a, skin: 0xe0b894, noHat: true } },
         walt: { name: 'WALT KOVAC', pal: { shirtsleeves: true, coat: 0xd8ccb0, trousers: 0x3a4a5a, hat: 0xd8c890, kit: 'straw', skin: 0xd4a57c, hair: 0x6b4a2c } },
-        pruitt: { name: 'ADELINE PRUITT', pal: { dress: true, coat: 0x3a2a3a, shirt: 0xe8e2d4, kit: 'shawl', shawl: 0x6a5a6a, hair: 0xc8c8c4, skin: 0xe0b894, noHat: true } }
+        pruitt: { name: 'ADELINE PRUITT', pal: { dress: true, sleeves: true, coat: 0x3a2a3a, shirt: 0xe8e2d4, kit: 'shawl', shawl: 0x6a5a6a, hair: 0xc8c8c4, skin: 0xe0b894, noHat: true } }
     },
     _castAt: function (key, x, z, fx, fz, extra) {
         var C = this.CAST[key], o = { name: C.name, pal: C.pal, at: [x, z], face: [fx, fz] }, k;
@@ -47471,7 +47471,7 @@ var Missions = {
         this.CAST.hollis = { name: 'COUNCILMAN HOLLIS', pal: { coat: 0x2a3448, trousers: 0x2a3448, hat: 0x2a2a2e, tie: 0x8a2a2a, skin: 0xe0b48c, hair: 0x8a7a6a } };
         this.CAST.dolores = { name: 'DOLORES', pal: { dress: true, coat: 0xc83a4a, shirt: 0xf0e0d0, hair: 0xd8b060, skin: 0xe8c09a, noHat: true } };
         this.CAST.photog = { name: 'MICKEY DUNN', pal: { coat: 0x6a6052, trousers: 0x4a4438, hat: 0x5a5040, kit: 'cap', skin: 0xd8a882 } };
-        this.CAST.pruitt = { name: 'EARL PRUITT', pal: { shirtsleeves: true, coat: 0xe8e0c8, trousers: 0x5a5a4a, noHat: true, skin: 0xd8a882, hair: 0x9a9a8a } };
+        this.CAST.earl = { name: 'EARL PRUITT', pal: { shirtsleeves: true, coat: 0xe8e0c8, trousers: 0x5a5a4a, noHat: true, skin: 0xd8a882, hair: 0x9a9a8a } };
 
         if (typeof Phones !== 'undefined') {
             Phones.CALLS.m09_calypso = [['JACK MALDERA', 'Mr. Moretti. Jack Maldera. Don’t hang up, it would only hurt my feelings.'],
@@ -47614,7 +47614,7 @@ var Missions = {
                   scene: this._scene({
                       card: 'CHAPTER THREE', sub: 'BENNY’S WAY',
                       vinny: { at: moV, face: moE },
-                      cast: [C('benny', moB[0], moB[1], moE[0], moE[1]), C('pruitt', moE[0], moE[1], moB[0], moB[1])],
+                      cast: [C('benny', moB[0], moB[1], moE[0], moE[1]), C('earl', moE[0], moE[1], moB[0], moB[1])],
                       lines: [
                           ['EARL PRUITT', 'I told the other fella. Season don’t start till June. I got four rooms let and a pool full of leaves.'],
                           ['BENNY CORTESE', 'Earl. Earl. Look at the sign. What’s it say?'],
@@ -47630,7 +47630,7 @@ var Missions = {
                 { type: 'reach', text: 'BACK TO BENNY', sub: 'Get back to {Benny} at the office.', at: [MO.x, MO.z], radius: 7,
                   scene: this._scene({
                       vinny: { at: moV, face: moB },
-                      cast: [C('benny', moB[0], moB[1], moV[0], moV[1]), C('pruitt', moE[0], moE[1], moB[0], moB[1], { pose: 'seated' })],
+                      cast: [C('benny', moB[0], moB[1], moV[0], moV[1]), C('earl', moE[0], moE[1], moB[0], moB[1], { pose: 'seated' })],
                       lines: [
                           ['BENNY CORTESE', 'Two hundred, and Earl’s going to paint the pool. Right, Earl? Everybody wins.'],
                           ['VINCENT MORETTI', 'Those were his kids, Benny.'],
@@ -48433,7 +48433,7 @@ var Missions = {
        ---------------------------------------------------------------------- */
     _defineChapterSeven: function () {
         var self = this, C = function (k, x, z, fx, fz, e) { return self._castAt(k, x, z, fx, fz, e); };
-        this.CAST.harriet = { name: 'HARRIET LOWE', pal: { dress: true, coat: 0x3a3a42, shirt: 0xe8e4da, hair: 0x8a8a84, skin: 0xe0b896, noHat: true } };
+        this.CAST.harriet = { name: 'HARRIET LOWE', pal: { dress: true, sleeves: true, coat: 0x3a3a42, shirt: 0xe8e4da, hair: 0x8a8a84, skin: 0xe0b896, noHat: true } };
 
         if (typeof Phones !== 'undefined') {
             Phones.CALLS.m25_the_gym = [['TITO FONTAINE', 'Moretti - the gym, man, the gym’s on fire! Uncle Fontaine went back in for the belts!'],
@@ -50416,7 +50416,7 @@ var OddJobs = {
         var free = !running && !Missions.talking && !(typeof Cinema !== 'undefined' && Cinema.playing) && !Player.driving && !Player.isDead();
         for (i = 0; i < this.list.length; i++) {
             var o = this.list[i], done = Missions.completed.indexOf(o.id) >= 0;
-            o.m.visible = !done && !running;
+            o.m.visible = !done && !running && !(typeof Cinema !== 'undefined' && Cinema.playing);   /* v166 */
             o.m.position.y = 1.1 + Math.sin(this._t * 2 + i) * 0.12;
             if (done || !free) { continue; }
             var dx = P.x - o.job.marker[0], dz = P.z - o.job.marker[1];
