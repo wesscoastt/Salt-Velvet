@@ -14444,6 +14444,7 @@ var World = {
         this._fontaineGym();        /* v155 */
         this._ambroseHouse();       /* v164 */
         this._widowPorch();         /* v167 */
+        this._deadMullet();         /* v168 */
         this._buildBar();
         this._buildProps();
         City.build();               /* the other thirteen districts */
@@ -15004,6 +15005,50 @@ var World = {
             var p2 = add(new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.02, 0.09), gold), b[0] - Math.cos(b[2]) * 0.24, b[3] + 0.03, b[1] + Math.sin(b[2]) * 0.24, G); p2.rotation.y = b[2];
         });
         setInterval(function () { var A = typeof Missions !== 'undefined' && Missions.active; G.visible = !!(A && A.id === 'm25_the_gym' && Missions.step >= 1); }, 400);
+    },
+
+    /* v168: the Dead Mullet's front - the honky-tonk at x 2691..2709, front wall z = -800.67, facing the highway */
+    _deadMullet: function () {
+        var self = this, FZ = -800.67, CX = 2700;
+        function lam(hex) { return new THREE.MeshLambertMaterial({ color: hex }); }
+        function cvTex(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+        function mk(geo, mat, x, y, z, rx, ry, rz, par) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); m.raycast = function () {}; m.castShadow = true; m.receiveShadow = true; (par || self.scene).add(m); return m; }
+        var plank = lam(0x6e5236), dark = lam(0x3e2e20), trim = lam(0xd8ccb0);
+        /* the porch: a plank deck, a step, posts, a lean-to roof */
+        self.addBox(18.4, 0.3, 2.3, CX, 0, FZ + 1.15, plank, { solid: false, surface: 'wood' });
+        self.addBox(2.6, 0.15, 0.55, CX, 0, FZ + 2.57, dark, { solid: false, surface: 'wood' });
+        [2691.3, 2696.4, 2703.6, 2708.7].forEach(function (x) { self.addBox(0.16, 2.95, 0.16, x, 0.3, FZ + 2.15, dark, { surface: 'wood' }); });
+        mk(new THREE.BoxGeometry(18.9, 0.1, 2.9), lam(0x4a4e52), CX, 3.32, FZ + 1.35, 0.12, 0, 0);
+        mk(new THREE.BoxGeometry(18.6, 0.16, 0.08), dark, CX, 3.18, FZ + 2.27);
+        /* the screen door in a white frame */
+        var scr = cvTex(128, 256, function (g, w, h) { g.fillStyle = '#5a4630'; g.fillRect(0, 0, w, h); g.fillStyle = '#1a1c1e'; g.fillRect(12, 12, w - 24, 104); g.fillRect(12, 132, w - 24, h - 144);
+            g.strokeStyle = 'rgba(120,130,130,0.35)'; g.lineWidth = 1; for (var i = 12; i < w - 12; i += 3) { g.beginPath(); g.moveTo(i, 12); g.lineTo(i, h - 12); g.stroke(); } for (i = 12; i < h - 12; i += 3) { g.beginPath(); g.moveTo(12, i); g.lineTo(w - 12, i); g.stroke(); }
+            g.fillStyle = '#c8b070'; g.font = 'bold 15px Arial'; g.textAlign = 'center'; g.fillText('PUSH', w / 2, 128); });
+        mk(new THREE.BoxGeometry(1.5, 2.45, 0.08), trim, CX, 0.3 + 1.225, FZ + 0.02);
+        mk(new THREE.PlaneGeometry(1.24, 2.3), new THREE.MeshLambertMaterial({ map: scr }), CX, 0.3 + 1.15, FZ + 0.07).castShadow = false;
+        /* windows, three with neon in them */
+        function neon(lines, col) { return cvTex(256, 128, function (g, w, h) { g.fillStyle = '#0c0e10'; g.fillRect(0, 0, w, h); g.textAlign = 'center'; g.shadowColor = col; g.shadowBlur = 14; g.fillStyle = col;
+            lines.forEach(function (l, i) { g.font = (i ? 'italic bold 26px' : 'bold 40px') + ' Georgia, serif'; g.fillText(l, w / 2, lines.length > 1 ? 56 + i * 40 : 78); }); }); }
+        [[2693.6, ['COLD', 'BEER'], '#ff4a5a'], [2697.6, ['DANCING'], '#6affe0'], [2702.4, ['LONE GULL', 'on tap'], '#ffb03a'], [2706.4, null]].forEach(function (wn) {
+            mk(new THREE.BoxGeometry(1.75, 1.25, 0.08), trim, wn[0], 1.95, FZ + 0.02);
+            var mat = wn[1] ? new THREE.MeshBasicMaterial({ map: neon(wn[1], wn[2]) }) : lam(0x1a2026);
+            mk(new THREE.PlaneGeometry(1.55, 1.05), mat, wn[0], 1.95, FZ + 0.07).castShadow = false;
+        });
+        /* the jukebox they broke, out on the porch: the glass cracked, half its tubes dead */
+        var jf = cvTex(128, 192, function (g, w, h) { g.fillStyle = '#2a1a12'; g.fillRect(0, 0, w, h);
+            var gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, '#ff6a2a'); gr.addColorStop(0.5, '#ffd84a'); gr.addColorStop(1, '#ff6a2a');
+            g.strokeStyle = gr; g.lineWidth = 9; g.beginPath(); g.arc(w / 2, 70, 50, Math.PI, 0); g.stroke();
+            g.strokeStyle = '#3a2a22'; g.beginPath(); g.arc(w / 2, 70, 38, Math.PI, 0); g.stroke();
+            g.fillStyle = '#c8d8e0'; g.fillRect(28, 70, w - 56, 40); g.strokeStyle = '#1a1a1a'; g.lineWidth = 2; g.beginPath(); g.moveTo(40, 72); g.lineTo(70, 92); g.lineTo(62, 108); g.moveTo(70, 92); g.lineTo(96, 84); g.stroke();
+            g.fillStyle = '#5a1a12'; g.fillRect(18, 122, w - 36, 52); g.fillStyle = '#c8a03a'; for (var i = 0; i < 5; i++) { g.fillRect(26 + i * 17, 130, 10, 36); } });
+        var jb = new THREE.Group(); jb.position.set(2705.3, 0.3, FZ + 0.75); jb.rotation.y = -0.25; self.scene.add(jb);
+        mk(new THREE.BoxGeometry(0.86, 1.25, 0.6), lam(0x6a3a22), 0, 0.625, 0, 0, 0, 0, jb);
+        mk(new THREE.CylinderGeometry(0.43, 0.43, 0.6, 16, 1, false, -Math.PI / 2, Math.PI), lam(0x6a3a22), 0, 1.25, 0, Math.PI / 2, 0, 0, jb);
+        mk(new THREE.PlaneGeometry(0.76, 1.3), new THREE.MeshLambertMaterial({ map: jf, emissive: 0x3a2010, emissiveMap: jf }), 0, 0.95, 0.305, 0, 0, 0, jb).castShadow = false;
+        /* beer crates by the door, a bench under the first window */
+        var crate = lam(0x8a6a3a);
+        [[2698.2, 0.3, -800.2], [2698.75, 0.3, -800.25], [2698.45, 0.62, -800.22], [2701.9, 0.3, -800.2]].forEach(function (p, k) { mk(new THREE.BoxGeometry(0.5, 0.32, 0.36), k % 2 ? crate : lam(0x7a5a32), p[0], p[1] + 0.16, p[2], 0, k * 0.2, 0); });
+        mk(new THREE.BoxGeometry(2.0, 0.07, 0.4), plank, 2693.6, 0.78, FZ + 0.45); mk(new THREE.BoxGeometry(0.08, 0.45, 0.36), dark, 2692.75, 0.52, FZ + 0.45); mk(new THREE.BoxGeometry(0.08, 0.45, 0.36), dark, 2694.45, 0.52, FZ + 0.45);
     },
 
     /* v167: Mrs. Pruitt's burnt porch on Avenue L */
@@ -47178,7 +47223,7 @@ var Missions = {
         var ring = function (c, r) { var o = [], k; for (k = 0; k < 5; k++) { var a = k / 5 * Math.PI * 2 + 0.4; o.push(self._clear(c[0] + Math.cos(a) * r, c[1] + Math.sin(a) * r, 1.2)); } return o; };
 
         /* -- SCRAP VALUE: Pelican Island -- */
-        var BY = this._clear(252, -552, 2), BF = this._clear(640, -728, 2.5);
+        var BY = [243.5, -579.5], BYV = [247.2, -575.8], BF = this._clear(640, -728, 2.5);   /* v168: in his yard, the wreck behind him */
         this.JOBS.x_scrap_value = {
             id: 'x_scrap_value', number: 0, chapter: 'ODD JOB \u00b7 PELICAN ISLAND', name: 'SCRAP VALUE', odd: true,
             giver: 'HAROLD BAYARD', marker: [BY[0] + 3, BY[1]],
@@ -47189,7 +47234,7 @@ var Missions = {
                 ['VINCENT MORETTI', 'Which things?'],
                 ['HAROLD BAYARD', 'The Navy sold me three of those dead ships for scrap. Then the other Navy said I couldn\u2019t touch \u2019em. Then Maldera\u2019s boys touched \u2019em.'],
                 ['HAROLD BAYARD', 'Eighty pounds of bridge brass, stacked on the beach by the fleet sign, waiting on a truck. Go explain the free market.']
-            ], 'ODD JOB', 'SCRAP VALUE'),
+            ], 'ODD JOB', 'SCRAP VALUE', BYV),
             steps: [
                 { type: 'fight', text: 'MALDERA\u2019S SCRAPPERS ON THE BEACH', sub: 'Clear {the beach} by the reserve fleet sign.', at: BF, radius: 45, spawns: ring(BF, 16) },
                 { type: 'reach', text: 'BRING THE BRASS TO BAYARD', sub: 'Take the brass back to {Bayard\u2019s yard}.', at: BY, radius: 7,
@@ -47197,12 +47242,12 @@ var Missions = {
                       ['HAROLD BAYARD', 'Look at that. Pure Navy brass. You know what the government paid for it?'],
                       ['VINCENT MORETTI', 'No.'],
                       ['HAROLD BAYARD', 'Neither does the government. Nobody kept the receipt. Three hundred - and you never saw my yard.']
-                  ]) }
+                  ], undefined, undefined, BYV) }
             ]
         };
 
         /* -- LAST CALL: the Dead Mullet, Bolivar -- */
-        var MU = this._clear(2700, -795, 2), MF = this._clear(2700, -818, 2.5);
+        var MU = [2699.1, -797.6], MUV = [2701.2, -795.3], MF = this._clear(2700, -818, 2.5);   /* v168: at the foot of the Dead Mullet's porch */
         this.JOBS.x_last_call = {
             id: 'x_last_call', number: 0, chapter: 'ODD JOB \u00b7 BOLIVAR', name: 'LAST CALL', odd: true,
             giver: 'MAE PETTIBONE', marker: [MU[0] + 3, MU[1]],
@@ -47213,14 +47258,14 @@ var Missions = {
                 ['MAE PETTIBONE', 'Three roughnecks from Bayport drank my bar dry, broke my jukebox, and said they\u2019d be back for the waitress.'],
                 ['VINCENT MORETTI', 'Call the sheriff.'],
                 ['MAE PETTIBONE', 'Honey, the sheriff is one of the three. That\u2019s them pulling in now.']
-            ], 'ODD JOB', 'LAST CALL'),
+            ], 'ODD JOB', 'LAST CALL', MUV),
             steps: [
                 { type: 'fight', text: 'THE BAYPORT BOYS ARE BACK', sub: 'Run {the roughnecks} out of the Dead Mullet.', at: MF, radius: 45, spawns: ring(MF, 15) },
                 { type: 'reach', text: 'SEE MAE', sub: 'Go back to {Mae} at the door.', at: MU, radius: 7,
                   scene: meet('mae', MU, [
                       ['MAE PETTIBONE', 'Jukebox is still broke, but the room\u2019s a lot quieter.'],
                       ['MAE PETTIBONE', 'Drinks are on the house. The house is very cheap. Here\u2019s two-fifty, and a free beer you should not drink.']
-                  ]) }
+                  ], undefined, undefined, MUV) }
             ]
         };
 
