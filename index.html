@@ -14439,6 +14439,7 @@ var World = {
         this._malderaDock();        /* v149 */
         this._cathedralSteps();     /* v150 */
         this._morettiGrave();       /* v151 */
+        this._wharfGate();          /* v152 */
         this._buildBar();
         this._buildProps();
         City.build();               /* the other thirteen districts */
@@ -14953,6 +14954,106 @@ var World = {
 
     /* ---------------------------------------- south side: the Pier 9 warehouse */
     /* v145: the Pier 9 office, in the back corner of the Wharf 9 warehouse (the ledger in Riley's mission) */
+    /* v152: the Wharf 9 gate on the wharf side of Wharf Road (gate line z=-214.2, opening x 56..66), and m21's picket in front of it */
+    _wharfGate: function () {
+        var self = this, sh = this.shift || { dx: 0, dz: 0 };
+        function lam(hex, o) { var m = new THREE.MeshLambertMaterial({ color: hex }); if (o) { for (var k in o) { m[k] = o[k]; } } return m; }
+        function box(w, h, d, x, y, z, hex, o) { return self.addBox(w, h, d, x, y, z, typeof hex === 'number' ? lam(hex) : hex, o); }
+        function cvTex(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+        function mk(geo, mat, x, y, z, grp) { var m = new THREE.Mesh(geo, mat); m.position.set(x + sh.dx, y, z + sh.dz); m.raycast = function () {}; m.castShadow = true; m.receiveShadow = true; (grp || self.scene).add(m); return m; }
+        var GZ = -214.2, X0 = 56, X1 = 66, k;
+        /* -- the gate, always there -- */
+        box(0.7, 2.9, 0.7, X0 - 0.35, 0, GZ, 0x7a3e2c, { surface: 'brick' }); box(0.7, 2.9, 0.7, X1 + 0.35, 0, GZ, 0x7a3e2c, { surface: 'brick' });
+        box(0.84, 0.14, 0.84, X0 - 0.35, 2.9, GZ, 0x9a948a, { solid: false }); box(0.84, 0.14, 0.84, X1 + 0.35, 2.9, GZ, 0x9a948a, { solid: false });
+        var mesh = cvTex(64, 64, function (g, w, h) { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(150,156,160,0.95)'; g.lineWidth = 2; for (var i = -64; i < 128; i += 12) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.stroke(); g.beginPath(); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke(); } });
+        mesh.wrapS = mesh.wrapT = THREE.RepeatWrapping;
+        function fence(xa, xb, grp) { var L = xb - xa, t = mesh.clone(); t.needsUpdate = true; t.repeat.set(L / 0.6, 3.6); var pm = new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
+            mk(new THREE.PlaneGeometry(L, 2.2), pm, (xa + xb) / 2, 0.2 + 1.1, GZ, grp).castShadow = false;
+            mk(new THREE.CylinderGeometry(0.025, 0.025, L, 6), lam(0x8a9094), (xa + xb) / 2, 2.4, GZ, grp).rotation.z = Math.PI / 2;
+            for (var p = 0; p <= Math.round(L / 3); p++) { mk(new THREE.CylinderGeometry(0.035, 0.035, 2.45, 6), lam(0x7a8084), xa + p * L / Math.round(L / 3), 0.2 + 1.22, GZ, grp); } }
+        fence(X0 - 7.5, X0 - 0.7); fence(X1 + 0.7, X1 + 7.5);
+        /* the header: a steel lattice beam between the piers with the port's name */
+        box(X1 - X0 + 1.4, 0.12, 0.14, (X0 + X1) / 2, 4.3, GZ, 0x3a4a52, { solid: false, surface: 'metal' }); box(X1 - X0 + 1.4, 0.12, 0.14, (X0 + X1) / 2, 3.55, GZ, 0x3a4a52, { solid: false, surface: 'metal' });
+        box(0.12, 1.55, 0.14, X0 - 0.35, 2.9, GZ, 0x3a4a52, { solid: false }); box(0.12, 1.55, 0.14, X1 + 0.35, 2.9, GZ, 0x3a4a52, { solid: false });
+        var hdr = cvTex(512, 64, function (g, w, h) { g.fillStyle = '#e6dfcc'; g.fillRect(0, 0, w, h); g.fillStyle = '#23384a'; g.fillRect(0, 0, w, 6); g.fillRect(0, h - 6, w, 6); g.font = 'bold 30px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('PORT OF HALCYON  \u00b7  WHARF 9', w / 2, h / 2 + 1); });
+        var hm = lam(0xffffff, { map: hdr, side: THREE.DoubleSide });
+        mk(new THREE.PlaneGeometry(7.6, 0.6), hm, (X0 + X1) / 2, 3.97, GZ - 0.08).rotation.y = Math.PI;
+        mk(new THREE.PlaneGeometry(7.6, 0.6), hm, (X0 + X1) / 2, 3.97, GZ + 0.08);
+        /* the gatehouse inside the east wing: a timber booth, a window to the road */
+        box(2.0, 2.5, 2.2, X1 + 2.0, 0.2, GZ - 2.0, 0x8a8070, { surface: 'wood' });
+        box(2.3, 0.1, 2.5, X1 + 2.0, 2.7, GZ - 2.0, 0x4a4440, { solid: false });
+        box(1.2, 0.7, 0.04, X1 + 2.0, 1.3, GZ - 0.88, lam(0x2a3640), { solid: false, cast: false });
+        /* -- the strike: only while m21 is on -- */
+        var G = new THREE.Group(); G.visible = false; self.scene.add(G);
+        var chain = lam(0x6a6a66);
+        /* the gates, chained shut */
+        [X0, X1].forEach(function (xh, i) { var L = (X1 - X0) / 2 - 0.05, xc = xh + (i ? -L / 2 - 0.02 : L / 2 + 0.02);
+            var t = mesh.clone(); t.needsUpdate = true; t.repeat.set(L / 0.6, 3.3); var pm = new THREE.MeshLambertMaterial({ map: t, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
+            mk(new THREE.PlaneGeometry(L, 2.0), pm, xc, 0.3 + 1.0, GZ, G).castShadow = false;
+            var fr = lam(0x5a6064); mk(new THREE.BoxGeometry(L, 0.05, 0.05), fr, xc, 2.3, GZ, G); mk(new THREE.BoxGeometry(L, 0.05, 0.05), fr, xc, 0.3, GZ, G);
+            mk(new THREE.BoxGeometry(0.05, 2.05, 0.05), fr, xh + (i ? -0.04 : 0.04), 1.3, GZ, G); mk(new THREE.BoxGeometry(0.05, 2.05, 0.05), fr, xh + (i ? -L : L), 1.3, GZ, G); });
+        for (k = 0; k < 7; k++) { var lk = mk(new THREE.TorusGeometry(0.035, 0.008, 5, 10), chain, (X0 + X1) / 2 + (k - 3) * 0.05, 1.25 - Math.abs(k - 3) * 0.02, GZ - 0.04, G); lk.rotation.y = (k % 2) * Math.PI / 2; }
+        mk(new THREE.BoxGeometry(0.07, 0.09, 0.03), lam(0x8a7a3a), (X0 + X1) / 2, 1.13, GZ - 0.06, G);
+        /* the banner on the west wing */
+        var ban = cvTex(512, 96, function (g, w, h) { g.fillStyle = '#ece4cc'; g.fillRect(0, 0, w, h); g.fillStyle = '#9a1e1a'; g.font = 'bold 40px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ON STRIKE', w / 2, 34);
+            g.fillStyle = '#1e2a4a'; g.font = 'bold 20px Arial, sans-serif'; g.fillText('I.L.A. LOCAL 1459  \u00b7  40\u00a2 LIKE GALVESTON', w / 2, 74); });
+        var bn = mk(new THREE.PlaneGeometry(5.0, 0.95, 8, 1), lam(0xffffff, { map: ban, side: THREE.DoubleSide }), X0 - 4.0, 1.55, GZ + 0.06, G); bn.castShadow = false;
+        var bp = bn.geometry.attributes.position; for (k = 0; k < bp.count; k++) { bp.setZ(k, Math.sin(bp.getX(k) * 1.3) * 0.05); } bp.needsUpdate = true; bn.geometry.computeVertexNormals();
+        /* placards: on sticks, in hands and leant on the fence */
+        var SAYS = [['ON STRIKE', 'LOCAL 1459'], ['40\u00a2', 'LIKE GALVESTON'], ['UNFAIR', 'TO LABOR'], ['WE LOAD', 'THE SAME SACKS'], ['NO SCABS', 'ON WHARF 9'], ['ON STRIKE', 'I.L.A.']];
+        var pTex = SAYS.map(function (sy) { return cvTex(128, 96, function (g, w, h) { g.fillStyle = '#efe8d4'; g.fillRect(0, 0, w, h); g.strokeStyle = '#333'; g.lineWidth = 3; g.strokeRect(2, 2, w - 4, h - 4);
+            g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = sy[0] === 'UNFAIR' || sy[0] === 'NO SCABS' ? '#9a1e1a' : '#1c1c1c'; g.font = 'bold 28px Arial Black, Arial, sans-serif'; g.fillText(sy[0], w / 2, 36); g.font = 'bold 14px Arial, sans-serif'; g.fillStyle = '#1c1c1c'; g.fillText(sy[1], w / 2, 72); }); });
+        var stickM = lam(0x8a6a44);
+        function placard(i, parent, x, y, z, ry, rz) { var P = new THREE.Group(); P.position.set(x, y, z); P.rotation.set(0, ry || 0, rz || 0);
+            var st = new THREE.Mesh(new THREE.BoxGeometry(0.03, 1.3, 0.03), stickM); st.position.y = 0.65; P.add(st);
+            var bd = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.46, 0.015), lam(0xffffff, { map: pTex[i % pTex.length] })); bd.position.set(0, 1.28, 0.02); P.add(bd);
+            var bk = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.46), lam(0xffffff, { map: pTex[(i + 3) % pTex.length] })); bk.position.set(0, 1.28, 0.0); bk.rotation.y = Math.PI; P.add(bk);
+            P.traverse(function (o) { o.raycast = function () {}; if (o.isMesh) { o.castShadow = true; } }); parent.add(P); return P; }
+        placard(4, G, X0 - 1.4 + sh.dx, 0.2, GZ - 0.12 + sh.dz, 0, 0.12); placard(5, G, X0 - 2.1 + sh.dx, 0.2, GZ - 0.12 + sh.dz, 0, -0.1);
+        /* the oil drum with a fire in it, and its light on the pavement and the fence */
+        var DX = 53.9, DZ = -212.3;
+        mk(new THREE.CylinderGeometry(0.29, 0.29, 0.88, 16, 1, true), lam(0x5a3020, { side: THREE.DoubleSide }), DX, 0.18 + 0.44, DZ, G);
+        mk(new THREE.CylinderGeometry(0.27, 0.27, 0.05, 12), lam(0x1a1210), DX, 0.18 + 0.72, DZ, G);
+        var fireM = new THREE.MeshBasicMaterial({ color: 0xffa040, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false });
+        var fireM2 = new THREE.MeshBasicMaterial({ color: 0xff6020, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false });
+        var flames = []; for (k = 0; k < 5; k++) { var f = mk(new THREE.ConeGeometry(0.09 + (k % 2) * 0.04, 0.5, 7, 1, true), k % 2 ? fireM2 : fireM, DX + Math.cos(k * 1.3) * 0.11, 0.18 + 0.98, DZ + Math.sin(k * 1.3) * 0.11, G); f.castShadow = false; flames.push(f); }
+        var glowT = cvTex(64, 64, function (g) { var gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,170,80,1)'); gr.addColorStop(0.4, 'rgba(255,120,40,0.35)'); gr.addColorStop(1, 'rgba(255,100,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+        var glM = new THREE.MeshBasicMaterial({ map: glowT, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false });
+        var gp = mk(new THREE.PlaneGeometry(6, 6), glM, DX, 0.2, DZ, G); gp.rotation.x = -Math.PI / 2; gp.castShadow = false; gp.receiveShadow = false;
+        var gw = mk(new THREE.PlaneGeometry(4.5, 3.2), glM.clone(), DX, 1.3, GZ + 0.12, G); gw.material.opacity = 0.22; gw.castShadow = false; gw.receiveShadow = false;
+        var gs = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowT, color: 0xffb060, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })); gs.scale.set(1.3, 1.3, 1); gs.position.set(DX + sh.dx, 1.25, DZ + sh.dz); gs.raycast = function () {}; G.add(gs);
+        flames[0].onBeforeRender = function () { var t = performance.now() / 1000; for (var i = 0; i < flames.length; i++) { var a = 0.75 + 0.35 * Math.sin(t * (7 + i * 1.7) + i * 2.1) + 0.15 * Math.sin(t * 13.3 + i); flames[i].scale.set(1, a, 1); flames[i].position.y = 0.18 + 0.72 + 0.25 * a; flames[i].rotation.y = t * (0.8 + i * 0.3); } gs.material.opacity = 0.45 + 0.12 * Math.sin(t * 9.1); gp.material.opacity = 0.3 + 0.06 * Math.sin(t * 7.3); };
+        /* Joe's crate, a sugar crate that lives by the gate (a floor: whoever stands on it stands on it) */
+        var crT = cvTex(64, 64, function (g, w, h) { g.fillStyle = '#8a6a44'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(40,24,10,0.5)'; for (var i = 0; i < 4; i++) { g.fillRect(0, i * 16, w, 2); } g.fillStyle = 'rgba(30,20,10,0.75)'; g.font = 'bold 11px Courier New, monospace'; g.textAlign = 'center'; g.fillText('CANE SUGAR', w / 2, 36); });
+        var CRX = 61.0, CRZ = -212.6;
+        box(0.75, 0.42, 0.62, CRX, 0.18, CRZ, lam(0xffffff, { map: crT }), { solid: false, surface: 'wood' }); self._floors.push([CRX + sh.dx, CRZ + sh.dz, 0.375, 0.31, 0, 0.6]); self._floorIdx = null;   /* left by the gate: Joe speaks from it */
+        /* the dockers on the picket: posed rigs, out of the world when the strike isn't on */
+        var PAL = [{ shirtsleeves: true, coat: 0x7a8a9a, trousers: 0x3a3a42, kit: 'cap', hat: 0x3a3a3a, skin: 0x8a5a3a, hair: 0x1a1410 },
+                   { shirtsleeves: true, coat: 0xc8c0a8, trousers: 0x4a4438, kit: 'cap', hat: 0x5a5040, skin: 0xd8a882, hair: 0x5a4030 },
+                   { coat: 0x4a4a3e, trousers: 0x3a3a34, kit: 'cap', hat: 0x2a2a2a, skin: 0xc09872, hair: 0x2a2018 },
+                   { shirtsleeves: true, coat: 0x9a6a4a, trousers: 0x3a3e4a, noHat: true, skin: 0x6a4430, hair: 0x141010 },
+                   { coat: 0x5a6a5a, trousers: 0x2e3238, kit: 'cap', hat: 0x4a3a2a, skin: 0xe0b48c, hair: 0x8a6a4a },
+                   { shirtsleeves: true, coat: 0xe0d8c8, trousers: 0x5a5a4a, kit: 'cap', hat: 0x6a6a60, skin: 0xb08060, hair: 0x2a2018 },
+                   { coat: 0x3e4652, trousers: 0x2a2a30, noHat: true, skin: 0x8a5a3a, hair: 0x2a2018 }];
+        /* [x, z, yaw, pose, placard] - the line across the gate, two warming hands at the drum */
+        var MEN = [[57.2, -213.0, 0.15, 'sign', 0], [58.7, -213.35, -0.1, 'arms', -1], [63.6, -213.3, 0.1, 'sign', 1], [65.1, -212.8, -0.25, 'sign', 2],
+                   [66.7, -212.1, -0.55, 'arms', -1], [54.7, -211.7, 2.3, 'warm', -1], [53.2, -211.6, 2.0 + Math.PI / 2, 'warm', -1]];
+        var rigs = [];
+        MEN.forEach(function (m, i) {
+            var r = Actor.build(PAL[i % PAL.length], 'picket', 'low'); r.gun.visible = false;
+            if (m[3] === 'arms') { Tableau.POSES.guard(r); }
+            else if (m[3] === 'sign') { r.armR.pivot.rotation.x = -0.75; r.armR.fore.rotation.x = -1.0; r.armL.pivot.rotation.x = -0.6; r.armL.fore.rotation.x = -1.2; r.armL.pivot.rotation.z = 0.25;
+                placard(m[4] < 0 ? i : m[4], r.root, 0.08, 0.45, 0.36, 0, 0); }
+            else if (m[3] === 'warm') { r.armL.pivot.rotation.x = r.armR.pivot.rotation.x = -0.9; r.armL.fore.rotation.x = r.armR.fore.rotation.x = -0.7; r.armL.pivot.rotation.z = 0.2; r.armR.pivot.rotation.z = -0.2; }
+            r.root.position.set(m[0] + sh.dx, 0, m[1] + sh.dz); r.root.rotation.set(0, m[2], 0); r.root.visible = false; self.scene.add(r.root); rigs.push(r); });
+        /* on while the strike is: m21, before the strikebreakers (the picket is gone after the fight; the gate stays chained) */
+        var was = null;
+        setInterval(function () {
+            var A = (typeof Missions !== 'undefined') ? Missions.active : null, on = !!(A && A.id === 'm21_the_strike'), men = on && Missions.step <= 1;
+            var key = (on ? 1 : 0) + (men ? 2 : 0); if (key === was) { return; } was = key;
+            G.visible = on; rigs.forEach(function (r) { r.root.visible = men; });
+        }, 400);
+    },
     /* v151: Tommaso Moretti's grave, Magnolia Cemetery row nine (m18). Headstone at (-65.8, 144.5) facing +z, the bed to +z. */
     _morettiGrave: function () {
         var self = this, sh = this.shift || { dx: 0, dz: 0 };
@@ -47854,8 +47955,8 @@ var Missions = {
         }
 
         /* ---------------- M21 THE STRIKE ---------------- */
-        var SK = this._clear(60, -200, 3), SKR = this._roadPt(SK[0], SK[1] + 10);
-        var skV = [SK[0] + 1.6, SK[1] + 2.2], skF = [SK[0] - 0.6, SK[1] - 0.8], skJ = [SK[0] + 3.4, SK[1] - 1.4];
+        var SK = [61.0, -210.4], SKR = this._roadPt(61, -203);   /* v152: the Wharf 9 gate (World._wharfGate) - was _clear() onto the north pavement */
+        var skV = [62.7, -208.7], skF = [60.1, -209.6], skJ = [61.0, -212.6], skJ2 = [62.4, -212.9];
         this.JOBS.m21_the_strike = {
             id: 'm21_the_strike', number: 21, chapter: 'CHAPTER SIX', name: 'THE STRIKE',
             giver: 'DON SALVATORE BEVILACQUA',
@@ -47864,7 +47965,8 @@ var Missions = {
             steps: [
                 { type: 'drive', text: 'DRIVE TO WHARF 9', sub: 'Drive to {the picket line} on Wharf Road.', at: SKR, radius: 26 },
                 { type: 'reach', text: 'FIND FERRARA AT THE PICKET LINE', sub: 'Find {Vito Ferrara} at the picket line.', at: SK, radius: 8,
-                  scene: this._scene({
+                  scene: this._lifted(this._scene({
+                      establish: 3.6,
                       card: 'CHAPTER SIX', sub: 'THE RATLINE',
                       vinny: { at: skV, face: skF },
                       cast: [C('ferrara', skF[0], skF[1], skJ[0], skJ[1]), C('docker', skJ[0], skJ[1], skF[0], skF[1]),
@@ -47877,13 +47979,13 @@ var Missions = {
                           ['VITO FERRARA', 'And look how that turned out. Boys - the pick handles.'],
                           ['VINCENT MORETTI', 'Vito. Not today.']
                       ]
-                  }) },
+                  })) },
                 { type: 'fight', text: 'FERRARA’S STRIKEBREAKERS', sub: 'Stop {Ferrara’s men} before they kill somebody.', at: SK, radius: 45,
                   spawns: [[SK[0] + 12, SK[1] + 4], [SK[0] - 12, SK[1] + 6], [SK[0] + 8, SK[1] - 10], [SK[0] - 10, SK[1] - 8], [SK[0], SK[1] + 16]] },
                 { type: 'reach', text: 'CHECK ON JOE BATISTE', sub: 'Check on {Joe} by the gate.', at: SK, radius: 6,
                   scene: this._scene({
-                      vinny: { at: skV, face: skJ },
-                      cast: [C('docker', skJ[0], skJ[1], skV[0], skV[1], { pose: 'seated' })],
+                      vinny: { at: [61.5, -211.1], face: skJ2 },
+                      cast: [C('docker', skJ2[0], skJ2[1], 61.5, -211.1, { pose: 'seated' })],
                       lines: [
                           ['JOE BATISTE', 'You know what you just did? The Don’s going to have your hide for a hat.'],
                           ['VINCENT MORETTI', 'He said he wanted to know how Ferrara handles things. Now he knows.'],
