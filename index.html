@@ -47188,8 +47188,8 @@ var Missions = {
             },
             opening: this._scene({
                 card: 'CHAPTER TWO', sub: 'HONEST WORK',
-                vinny: { at: [GYM[0] - 2.5, GYM[1] + 2.5], face: GYM },
-                cast: [C('fontaine', GYM[0], GYM[1], GYM[0] - 2.5, GYM[1] + 2.5)],
+                vinny: { at: [GYM[0] - 1.9, GYM[1] + 2.4], face: [GYM[0] - 1.3, GYM[1]] },   /* v156: gym pavement */
+                cast: [C('fontaine', GYM[0] - 1.3, GYM[1], GYM[0] - 1.9, GYM[1] + 2.4)],
                 lines: [
                     ['FONTAINE', 'Look at you. Last time you were in this gym you had a jaw like a glass ashtray.'],
                     ['VINCENT MORETTI', 'You said I could come by if I ever wanted work.'],
@@ -47205,8 +47205,8 @@ var Missions = {
                 {
                     type: 'reach', text: 'BRING THE VAN BACK TO FONTAINE', sub: 'Bring the van back to {Fontaine’s gym}.', at: VAN, radius: 14,
                     scene: this._scene({
-                        vinny: { at: [GYM[0] - 2.5, GYM[1] + 2.5], face: GYM },
-                        cast: [C('fontaine', GYM[0], GYM[1], GYM[0] - 2.5, GYM[1] + 2.5), C('saljr', GYM[0] - 6, GYM[1] + 5, GYM[0] - 2.5, GYM[1] + 2.5)],
+                        vinny: { at: [GYM[0] - 1.9, GYM[1] + 2.4], face: [GYM[0] - 1.3, GYM[1]] },   /* v156: gym pavement */
+                        cast: [C('fontaine', GYM[0] - 1.3, GYM[1], GYM[0] - 1.9, GYM[1] + 2.4), C('saljr', GYM[0] - 2.5, GYM[1] + 4.8, GYM[0] - 1.6, GYM[1] + 1.2)],
                         lines: [
                             ['FONTAINE', 'A hundred and fifty. Honest money spends the same, it just sleeps better.'],
                             ['SAL BEVILACQUA JR', 'Ice deliveries. Pop’s war hero is driving a milk truck.'],
@@ -47625,8 +47625,8 @@ var Missions = {
             pay: 200, requires: 'm12_rosalie',
             opening: this._scene({
                 card: 'CHAPTER FOUR', sub: 'SALT',
-                vinny: { at: [GYM[0] - 2.5, GYM[1] + 2.5], face: GYM },
-                cast: [C('fontaine', GYM[0], GYM[1], GYM[0] - 2.5, GYM[1] + 2.5)],
+                vinny: { at: [GYM[0] - 1.9, GYM[1] + 2.4], face: [GYM[0] - 1.3, GYM[1]] },   /* v156: gym pavement */
+                cast: [C('fontaine', GYM[0] - 1.3, GYM[1], GYM[0] - 1.9, GYM[1] + 2.4)],
                 lines: [
                     ['FONTAINE', 'Tito’s twenty-two. He’s got a girl in La Marque and a jab like a screen door. He comes home.'],
                     ['VINCENT MORETTI', 'Who’d he work for?'],
@@ -47694,8 +47694,8 @@ var Missions = {
                 { type: 'escape', text: 'THEY’RE ON YOU - LOSE THEM', sub: 'Get in a car and {lose the trucks}.', tails: 2, loseDist: 170, loseTime: 6, at: null },
                 { type: 'reach', text: 'BACK TO FONTAINE’S GYM', sub: 'Get back to {Fontaine} at the gym.', at: GYM, radius: 10,
                   scene: this._scene({
-                      vinny: { at: [GYM[0] - 2.5, GYM[1] + 2.5], face: GYM },
-                      cast: [C('fontaine', GYM[0], GYM[1], GYM[0] - 2.5, GYM[1] + 2.5)],
+                      vinny: { at: [GYM[0] - 1.9, GYM[1] + 2.4], face: [GYM[0] - 1.3, GYM[1]] },   /* v156: gym pavement */
+                      cast: [C('fontaine', GYM[0] - 1.3, GYM[1], GYM[0] - 1.9, GYM[1] + 2.4)],
                       lines: [
                           ['FONTAINE', 'Rifles. In salt.'],
                           ['VINCENT MORETTI', 'Navy rifles. From the war. Somebody has been sitting on a warehouse full of them since forty-three.'],
@@ -52804,6 +52804,43 @@ var Cinema = {
         for (i = 0; i < H.length; i++) { var dx = p.x - H[i][0], dz = p.z - H[i][1]; if (dx * dx + dz * dz < 7) { return true; } }
         return false;
     },
+    /* v156: a camera that starts inside a wall, or has one between it and its subject, is moved: out through the face toward the subject, else swung round the subject, else dollied in */
+    _unwall: function (scene) {
+        if (typeof World === 'undefined' || !World.colliders || !scene.shots) { return 0; }
+        var x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9, i, moved = 0;
+        scene.shots.forEach(function (sh) { [sh.from, sh.to, sh.look, sh.lookTo].forEach(function (v) { if (v) { x0 = Math.min(x0, v[0]); x1 = Math.max(x1, v[0]); z0 = Math.min(z0, v[2]); z1 = Math.max(z1, v[2]); } }); });
+        var cols = [];
+        for (i = 0; i < World.colliders.length; i++) { var c = World.colliders[i], b = c.box; if (!b || !b.min || c.vehicleId || c.veh) { continue; } if (b.max.x < x0 - 8 || b.min.x > x1 + 8 || b.max.z < z0 - 8 || b.min.z > z1 + 8) { continue; } cols.push(b); }
+        if (!cols.length) { return 0; }
+        function inside(p, M) { for (var j = 0; j < cols.length; j++) { var b = cols[j]; if (p[0] > b.min.x - M && p[0] < b.max.x + M && p[2] > b.min.z - M && p[2] < b.max.z + M && p[1] > b.min.y - 0.05 && p[1] < b.max.y + 0.05) { return b; } } return null; }
+        function sees(p, L) { var dx = L[0] - p[0], dy = L[1] - p[1], dz = L[2] - p[2], d = Math.sqrt(dx * dx + dz * dz), n = Math.ceil(Math.max(0, d - 0.6) / 0.2), k;
+            for (k = 0; k <= n; k++) { var t = Math.min(k * 0.2, Math.max(0, d - 0.6)) / (d || 1); if (inside([p[0] + dx * t, p[1] + dy * t, p[2] + dz * t], 0.04)) { return false; } } return true; }
+        function ok(p, L) { return !inside(p, 0.22) && sees(p, L); }
+        function push(p, L) { var q = p.slice(), it, b, best, bd, cand, j, M = 0.25;
+            for (it = 0; it < 4; it++) { b = inside(q, M); if (!b) { break; }
+                cand = [[0, b.min.x - M - 0.06 - q[0], L[0] <= b.min.x], [0, b.max.x + M + 0.06 - q[0], L[0] >= b.max.x], [2, b.min.z - M - 0.06 - q[2], L[2] <= b.min.z], [2, b.max.z + M + 0.06 - q[2], L[2] >= b.max.z]];
+                best = null; bd = 1e9; for (j = 0; j < 4; j++) { if (cand[j][2] && Math.abs(cand[j][1]) < bd) { bd = Math.abs(cand[j][1]); best = cand[j]; } }
+                if (!best) { for (j = 0; j < 4; j++) { if (Math.abs(cand[j][1]) < bd) { bd = Math.abs(cand[j][1]); best = cand[j]; } } }
+                if (bd > 6) { break; } q[best[0]] += best[1]; }
+            return q; }
+        function rot(p, L, a) { var dx = p[0] - L[0], dz = p[2] - L[2], c = Math.cos(a), s = Math.sin(a); return [L[0] + dx * c - dz * s, p[1], L[2] + dx * s + dz * c]; }
+        var ANG = [20, -20, 40, -40, 60, -60, 90, -90, 120, -120].map(function (d) { return d * Math.PI / 180; });
+        scene.shots.forEach(function (sh) {
+            if (sh._est || !sh.from || !sh.look) { return; }
+            var F = sh.from, T = sh.to || sh.from, LF = sh.look, LT = sh.lookTo || sh.look, nf = null, nt = null, a, j;
+            if (ok(F, LF) && ok(T, LT)) { return; }
+            var pf = push(F, LF), pt = push(T, LT);
+            if (ok(pf, LF) && ok(pt, LT)) { nf = pf; nt = pt; }
+            for (j = 0; !nf && j < ANG.length; j++) { a = ANG[j]; var rf = rot(F, LF, a), rt = rot(T, LT, a); if (ok(rf, LF) && ok(rt, LT)) { nf = rf; nt = rt; } }
+            if (!nf) {   /* dolly in along the line to the subject, to the last clear spot */
+                var dx = F[0] - LF[0], dz = F[2] - LF[2], d = Math.sqrt(dx * dx + dz * dz) || 1, s, best = null;
+                for (s = 1.0; s <= d; s += 0.2) { var q = [LF[0] + dx / d * s, F[1], LF[2] + dz / d * s]; if (ok(q, LF)) { best = q; } else if (best) { break; } }
+                if (best) { nf = best; nt = [best[0] + (T[0] - F[0]), T[1], best[2] + (T[2] - F[2])]; if (!ok(nt, LT)) { nt = best.slice(); } }
+            }
+            if (nf) { sh.from = nf; if (sh.to) { sh.to = nt; } moved++; }
+        });
+        return moved;
+    },
     play: function (scene, done) {
         if (!this.camera || !scene || !scene.shots || !scene.shots.length) {
             if (done) { done(); }
@@ -52814,6 +52851,7 @@ var Cinema = {
             scene._lifted = true;
             scene.shots.forEach(function (sh) { ['from', 'to', 'look', 'lookTo'].forEach(function (k) { var v = sh[k]; if (v) { sh[k] = [v[0], v[1] + World.groundY(v[0], v[2]), v[2]]; } }); });
         }
+        try { this._unwall(scene); } catch (e) { }   /* v156 */
         /* the marks: every cast position and Vinny's; extras standing on them walk off */
         var H = this.hold, ci;
         H.length = 0;
