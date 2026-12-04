@@ -33600,7 +33600,11 @@ var QHeads = {
                     ' float nkw = max(smoothstep(0.03, -0.05, vQ.y) * smoothstep(0.02, -0.03, vQ.z), smoothstep(-0.07, -0.1, vQ.y));\n' +
                     ' diffuseColor.rgb = mix(diffuseColor.rgb, ' + neckC + ', nkw * 0.9);');
         };
-        m.customProgramCacheKey = function () { return 'qh_skin8_' + tint; };
+        var obc = m.onBeforeCompile;   /* v144: nfade - the normal map's UV seam under the ear shaded as a hard step; fade the map out on the back and sides of the neck */
+        m.onBeforeCompile = function (sh, rn) { obc.call(this, sh, rn);
+            sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', 'vec3 nB0 = normal;\n#include <normal_fragment_maps>\n normal = normalize(mix(normal, nB0, smoothstep(0.075, 0.045, vQ.y) * smoothstep(0.06, 0.025, vQ.z)));');
+        };
+        m.customProgramCacheKey = function () { return 'qh_skin9_' + tint; };
         return (this._m[key] = m);
     },
     _hairMat: function (tex, hex) {
