@@ -29258,7 +29258,7 @@ var Landmarks = {
                 g.fillText(lines[1], W / 2, 98, W - 40);
             }
         }
-        var tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+        var tex = new THREE.CanvasTexture(cv); tex.anisotropy = 16;   /* v170: was 4 - long signs went black at a slant */
         var mat = new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: 0x000000 });
         var mesh = new THREE.Mesh(new THREE.PlaneGeometry(o.w || 6, o.h || (o.vertical ? 6 : 1.5)), mat);
         mesh.position.set(o.x + Math.sin(o.yaw || 0) * 0.12, o.y, o.z + Math.cos(o.yaw || 0) * 0.12);
@@ -47695,7 +47695,10 @@ var Missions = {
             steps: [
                 { type: 'drive', text: 'DRIVE TO THE MAJESTIC', sub: 'Drive to {the Majestic} on the Strand.', at: this._roadPt(MJ.x, MJ.z), radius: 24 },
                 { type: 'reach', text: 'FIND COUNCILMAN HOLLIS UNDER THE MARQUEE', sub: 'Find {Councilman Hollis} under the marquee.', at: [MJ.x, MJ.z], radius: 8,
-                  scene: this._scene({
+                  scene: (function (sc) {   /* v170: the Majestic from across the street */
+                      sc.shots.forEach(function (sh) { if (sh._est) { delete sh._est; sh.from = [MJ.x + MJ.nx * 12.5 - MJ.rx * 6.5, 2.3, MJ.z + MJ.nz * 12.5 - MJ.rz * 6.5]; sh.to = [MJ.x + MJ.nx * 11.8 - MJ.rx * 5.6, 2.45, MJ.z + MJ.nz * 11.8 - MJ.rz * 5.6]; sh.look = [MJ.x + MJ.rx * 1.2, 3.1, MJ.z + MJ.rz * 1.2]; delete sh.lookTo; } });
+                      return sc;
+                  })(this._scene({
                       card: 'CHAPTER THREE', sub: 'THE MAJESTIC',
                       vinny: { at: mjVinny, face: mjHol },
                       cast: [C('hollis', mjHol[0], mjHol[1], mjVinny[0], mjVinny[1]), C('dolores', mjDol[0], mjDol[1], mjHol[0], mjHol[1]),
@@ -47708,7 +47711,7 @@ var Missions = {
                           ['MICKEY DUNN', 'Councilman! Over here! Give the Chronicle a smile!'],
                           ['COUNCILMAN HOLLIS', 'Oh, Christ. That’s my wife’s newspaper. Get the film. Get the film!']
                       ]
-                  }) },
+                  })) },
                 { type: 'chase', text: 'THE PHOTOGRAPHER - GET HIS FILM', at: mjPh, radius: 30, actor: 'photog', actorName: 'MICKEY DUNN', actorCast: 'photog',
                   catchRadius: 2.8, spookRadius: 60, headStart: 18,
                   scene: { letterbox: false, shots: [{ from: [0, 2, 0], to: [0, 2, 0], look: [0, 1.6, 0], hold: 0.1 }] },
