@@ -14662,7 +14662,7 @@ var World = {
         this.sun = sun;
 
         /* bounce light off the water to the south */
-        var fill = new THREE.DirectionalLight(0x86a8c4, 0.22);
+        var fill = new THREE.DirectionalLight(0x86a8c4, 0.13);   /* v157: was 0.22 */
         fill.position.set(-30, 18, -40);
         scene.add(fill);
     },
@@ -22630,7 +22630,7 @@ var Sky = {
                so the sea faded into a dark band and the skyline sat on top
                of it like a picture on a shelf - floating. Air in the
                distance is the colour of the sky behind it. */
-            var hz = 0.78;
+            var hz = 0.62;   /* v157: was 0.78 - less of the pale horizon in the haze */
             World.scene.fog.color.setRGB(
                 (stop.fog[0] + (stop.horizon[0] - stop.fog[0]) * hz) * w.sky,
                 (stop.fog[1] + (stop.horizon[1] - stop.fog[1]) * hz) * w.sky,
@@ -22639,7 +22639,7 @@ var Sky = {
                 ? Game.GAMEPLAY_FAR : 420;
             /* the haze starts further out: from 130m the whole middle
                distance went milky by day */
-            World.scene.fog.near = 240 / w.fog;
+            World.scene.fog.near = 320 / w.fog;   /* v157: was 240 */
             World.scene.fog.far = Math.min(baseFar, 760 / w.fog);
             World.scene.background = World.scene.fog.color;
             if (U) {
@@ -22664,7 +22664,7 @@ var Sky = {
             World.sun.color.setRGB(1.0, 0.92 - 0.25 * lw, 0.80 - 0.4 * lw);
             if (World.hemi) {
                 /* less flat fill, so the sun actually models things */
-                World.hemi.intensity = (0.24 + Math.max(0, alt) * 0.11) * w.sky;      /* v100: less flat fill */
+                World.hemi.intensity = (0.18 + Math.max(0, alt) * 0.08) * w.sky;      /* v100: less flat fill; v157: less again, shadows read as shade */
             }
         }
 
@@ -36407,6 +36407,10 @@ Vehicle.prototype._sink = function (dt) {
 
 Vehicle.prototype.update = function (dt) {
     if (this._sinking) { this._sink(dt); return; }
+    if (this._storyRun && !this.driver && typeof Combat !== 'undefined' && Combat.burst) {   /* v157: left running */
+        this._puffT = (this._puffT || 0) - dt;
+        if (this._puffT <= 0) { this._puffT = 0.28; var pf = this.forward(this._tmp2), hl = (this.spec.halfLen || 2.3) + 0.1; Combat.burst((this._puffV || (this._puffV = new THREE.Vector3())).set(this.pos.x - pf.x * hl + pf.z * 0.45, 0.3, this.pos.z - pf.z * hl - pf.x * 0.45), 0xb4b0a8, 1, 0.22); }
+    }
     var s = this.spec;
     var f = this.forward(this._tmp);
     var rX = f.z, rZ = -f.x;                       /* right vector            */
@@ -36695,7 +36699,7 @@ Vehicle.prototype._updateVisual = function (dt, vF) {
     if (this.beam) {
         /* headlights: AUTO (on after dark), ON, HIGH BEAM, OFF */
         var lm = this.lightMode || 0;
-        var lit = !this.dormant && !!this.driver && !this.engineDead &&
+        var lit = !this.dormant && (!!this.driver || !!this._storyRun) && !this.engineDead &&
                   (lm === 1 || lm === 2 || (lm === 0 && Vehicles._night > 0.04));
         this.beam.visible = lit;
         this.halo.visible = lit;
@@ -38048,6 +38052,37 @@ var Vehicles = {
         this._slots = out;
         return out;
     },
+    /* v157: a particular car in a particular place for the story - borrowed from the parked pool, kept there until released.
+       o: { running: engine on, lamps lit, exhaust; door: driver's door hanging open; prop: function (v) adding meshes to v.root (pushed to v._storyProps) } */
+    storyCar: function (spec, x, z, yaw, o) {
+        o = o || {};
+        var S = this.SPECS[spec], best = null, bs = -1, i, v;
+        for (i = 0; i < this.list.length; i++) {
+            v = this.list[i];
+            if (!v.parkPool || v._story || this.active === v) { continue; }
+            var sc = (v.spec === S ? 2 : 0) + (v.dormant ? 1 : 0);
+            if (sc > bs) { bs = sc; best = v; }
+        }
+        if (!best) { return null; }
+        v = best;
+        v._story = true; v._claimed = true;
+        v.pos.set(x, 0, z); v.yaw = yaw;
+        v.repair(); v.cold = true; v.driver = null; v.abandoned = false;
+        v.throttle = 0; v.brake = 0; v.steer = 0; v.vel.set(0, 0, 0);
+        v.dormant = false; v.root.visible = true;
+        v._storyRun = !!o.running;
+        if (o.door) { v._doorWant = 1; v.doorOpen = 1; }
+        v._storyProps = [];
+        if (o.prop) { try { o.prop(v); } catch (e) { } }
+        v._updateVisual(0.016, 0); v._updateColliderBox();
+        if (typeof Combat !== 'undefined') { Combat._dirty = true; }
+        return v;
+    },
+    releaseStory: function (v) {
+        if (!v) { return; }
+        v._story = false; v._storyRun = false; v._claimed = false; v._doorWant = 0;
+        if (v._storyProps) { v._storyProps.forEach(function (m) { if (m.parent) { m.parent.remove(m); } }); v._storyProps = null; }
+    },
     _parkPool: function (dt) {
         this._pkT = (this._pkT || 0) - dt;
         if (this._pkT > 0) { return; }
@@ -38066,6 +38101,7 @@ var Vehicles = {
         for (i = 0; i < this.list.length; i++) {
             v = this.list[i];
             if (!v.parkPool) { continue; }
+            if (v._story) { continue; }   /* v157 */
             if (this.active === v) { v._claimed = true; continue; }
             var dx = v.pos.x - P.x, dz = v.pos.z - P.z, d2 = dx * dx + dz * dz;
             if (!v.dormant && d2 < 130 * 130) { continue; }
@@ -48215,6 +48251,27 @@ var Missions = {
             }
         };
 
+        /* v157: Riley's car at the shore end of the slip (all of m23); Benny's, dumped at the Ratline kerb running with the door open (m24 from his run) */
+        (function () {
+            var rc = null, bc = null;
+            function lighter(v) {
+                var d = Vehicles._seatOf(v), g = new THREE.Group();
+                var steel = new THREE.MeshStandardMaterial({ color: 0xd8dade, metalness: 0.9, roughness: 0.22 });
+                var body = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.075, 0.018), steel); body.rotation.x = -Math.PI / 2 + 0.08; g.add(body);
+                var lid = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.024, 0.018), steel); lid.position.set(0, 0.0, -0.05); lid.rotation.x = -Math.PI / 2 + 0.08; g.add(lid);
+                g.position.set(0.1, 1.07, 0.2); g.rotation.y = 0.7;   /* on the bench cushion (top ~1.05 at the driver's place) */
+                v.root.add(g); v._storyProps.push(g);
+            }
+            setInterval(function () {
+                if (typeof Vehicles === 'undefined' || !Vehicles.storyCar || !Vehicles.list.length) { return; }
+                var A = Missions.active, id = A && A.id, st = Missions.step;
+                var wantR = id === 'm23_suitcases', wantB = id === 'm24_the_gate' && st >= 2;
+                if (wantR && !rc) { rc = Vehicles.storyCar('brenner', -547.0, -1268.6, Math.PI, {}); }
+                if (!wantR && rc) { Vehicles.releaseStory(rc); rc = null; }
+                if (wantB && !bc) { bc = Vehicles.storyCar('marchetti', 423.4, 40.6, 0.22, { running: true, door: true, prop: lighter }); }
+                if (!wantB && bc) { Vehicles.releaseStory(bc); bc = null; }
+            }, 500);
+        })();
         /* ---------------- M24 THE GATE ---------------- */
         var RS = [236, 112], RAT = this._clear(420, 40, 3), RATR = this._roadPt(RAT[0], RAT[1]);
         this.JOBS.m24_the_gate = {
@@ -48240,10 +48297,10 @@ var Missions = {
                   spawns: [[RS[0] - 18, RS[1] - 12], [RS[0] + 18, RS[1] - 14], [RS[0] - 12, RS[1] - 22], [RS[0] + 14, RS[1] - 24]] },
                 { type: 'drive', text: 'BENNY RAN FOR THE RATLINE', sub: 'Get a car. Follow Benny to {the Ratline}.', at: RATR, radius: 26 },
                 { type: 'reach', text: 'FIND BENNY’S CAR', sub: 'Find {Benny’s car} in the Ratline.', at: RAT, radius: 6,
-                  scene: { letterbox: true, vinny: { at: [RAT[0] - 1.4, RAT[1] - 1.2], face: RAT }, shots: [
-                      { from: [RAT[0] + 3, 1.6, RAT[1] + 2.6], to: [RAT[0] + 2.4, 1.55, RAT[1] + 2.1], look: [RAT[0], 1.0, RAT[1]], hold: 4.0, who: 'VINCENT MORETTI', line: 'Engine still running. Door open. He went over the fences.' },
-                      { from: [RAT[0] - 1.6, 1.3, RAT[1] + 1.6], to: [RAT[0] - 1.2, 1.25, RAT[1] + 1.2], look: [RAT[0], 0.8, RAT[1]], hold: 4.4, who: 'VINCENT MORETTI', line: 'A lighter on the seat. Silver. Engraved.' },
-                      { from: [RAT[0] + 0.6, 1.1, RAT[1] - 1.4], to: [RAT[0] + 0.5, 1.05, RAT[1] - 1.1], look: [RAT[0], 0.8, RAT[1]], hold: 5.0, who: 'VINCENT MORETTI', line: '"B.C. - Wharf 9 - 4.17.43. With thanks, J.M." He kept it. Sixteen years, he kept it.' }
+                  scene: { letterbox: true, vinny: { at: [425.3, 39.4], face: [423.6, 40.7] }, shots: [   /* v157: on Benny's car (Vehicles.storyCar at 423.4, 40.6) */
+                      { from: [428.6, 1.75, 46.2], to: [428.0, 1.7, 45.4], look: [423.8, 0.9, 40.2], hold: 4.0, who: 'VINCENT MORETTI', line: 'Engine still running. Door open. He went over the fences.' },
+                      { from: [426.7, 1.78, 38.3], to: [426.4, 1.74, 38.6], look: [423.6, 1.0, 40.7], hold: 4.4, who: 'VINCENT MORETTI', line: 'A lighter on the seat. Silver. Engraved.' },
+                      { from: [426.5, 1.62, 41.5], to: [426.3, 1.6, 41.2], look: [425.3, 1.58, 39.4], hold: 5.0, who: 'VINCENT MORETTI', line: '"B.C. - Wharf 9 - 4.17.43. With thanks, J.M." He kept it. Sixteen years, he kept it.' }
                   ] } }
             ],
             closing: this._scene({
@@ -53574,18 +53631,19 @@ var Game = {
                 'vec3 CustomToneMapping( vec3 color ) { /* svGrade */\n' +
                 '  vec3 c = clamp(ACESFilmicToneMapping(color), 0.0, 1.0);\n' +
                 '  vec3 d = pow(c, vec3(1.0 / 2.2));\n' +
+                '  d = max(d - 0.025, 0.0) / 0.975;   /* v157 grade: a black point */\n' +
                 '  float l = dot(d, vec3(0.2126, 0.7152, 0.0722));\n' +
                 '  vec3 sc = d * d * (3.0 - 2.0 * d);\n' +
-                '  d = mix(d, sc, 0.42 * smoothstep(0.12, 0.42, l));\n' +
+                '  d = mix(d, sc, 0.55 * smoothstep(0.06, 0.34, l));\n' +
                 '  float l2 = dot(d, vec3(0.2126, 0.7152, 0.0722));\n' +
-                '  d = mix(vec3(l2), d, 1.14);\n' +
+                '  d = mix(vec3(l2), d, 1.26);\n' +
                 '  return pow(clamp(d, 0.0, 1.0), vec3(2.2));\n' +
                 '}');
             this.renderer.toneMapping = THREE.CustomToneMapping;
         } else {
             this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
         }
-        this.renderer.toneMappingExposure = 1.06;
+        this.renderer.toneMappingExposure = 0.95;   /* v157: was 1.06 - the day was washed out */
         /* real-time shadows only on 'high' now - desktop, or ?q=high on a
            phone that specifically wants them. 'med' relies on the hemisphere
            and fill lights plus baseline AO-ish darkening in materials for
