@@ -47192,6 +47192,17 @@ var Missions = {
         sh._estScore = best;
     },
     _lifted: function (sc) { sc.lift = true; return sc; },   /* v150 */
+    /* v171: replace chosen shots' cameras - pick(shot, n) gives [from, to, look] or nothing */
+    _recam: function (sc, pick) {
+        if (!sc || !sc.shots) { return sc; }
+        var n = 0;
+        sc.shots.forEach(function (sh) {
+            if (sh._est || sh.card || !sh.from || !sh.look) { return; }
+            var p = pick(sh, n); if (!p) { return; }
+            n++; sh.from = p[0]; sh.to = p[1]; sh.look = p[2]; sh.lookTo = p[2];
+        });
+        return sc;
+    },
     /* v162: Lena's kitchen - in-room cameras for a scene with someone seated at (297.8, 162.3) and Vinny at (299.6, 163.4) */
     _kitchenCams: function (sc) {
         if (!sc || !sc.shots) { return sc; }
@@ -48168,6 +48179,10 @@ var Missions = {
             }
         };
 
+        (function (st) {   /* v171: the Don's lines were shot from inside the portal - now over Vinny's shoulder, from the foot of the flight */
+            var A = [[-48.9, 1.62, 13.24], [-48.97, 1.6, 13.31], [-50.4, 1.55, 14.75]], B = [[-49.06, 1.6, 13.49], [-49.11, 1.58, 13.55], [-50.4, 1.55, 14.75]];
+            self._recam(st.scene, function (sh, n) { return (sh.who === 'DON SALVATORE' && sh.from[2] > 15.9 && (sh.from[0] < -51.3 || sh.from[0] > -48.5)) ? (n % 2 ? B : A) : null; });
+        })(this.JOBS.m17_sunday_best.steps[3]);
         /* ---------------- M18 CONFESSION ---------------- */
         var CM = this._front('cemetery', 2), CMS = Landmarks.SITES.cemetery, CMR = this._roadPt(CM.x, CM.z);
         var HS = [-65.8, 144.5], GRAVE = [-65.8, 145.6];   /* v151: Tommaso's headstone and the middle of his bed (World._morettiGrave) - was _clear() by a stranger's tomb */
@@ -48216,6 +48231,10 @@ var Missions = {
             }
         };
 
+        (function (st) {   /* v171: Vinny's last line was shot from behind the portal's left orders - now over O'Malley's shoulder, from the landing */
+            var A = [[-48.07, 1.45, 15.87], [-48.13, 1.44, 15.8], [-49.9, 1.55, 13.92]];
+            self._recam(st.scene, function (sh) { return (sh.who === 'VINCENT MORETTI' && sh.from[2] > 15.9 && (sh.from[0] < -51.3 || sh.from[0] > -48.5)) ? A : null; });
+        })(this.JOBS.m18_confession.steps[0]);
         /* ---------------- M19 THE PALMS ---------------- */
         var PL = this._front('palms', 3), PLR = this._roadPt(PL.x, PL.z);
         var PG = [-1204.0, -1808.4];   /* v153: the Palms' garden room (World._palmsGarden) - was the pavement out front */
@@ -49776,6 +49795,10 @@ var Missions = {
             onComplete: function () { Story.characters.lena.at = 'bayou-row'; Story.closeThread('who told Ferrara where Vinny would be'); }
         };
 
+        (function (st) {   /* v171: two shots from behind the open door leaf - Rosalie square on from Vinny's side, O'Malley past Rosalie's shoulder */
+            var R = [[-49.05, 1.5, 12.3], [-49.1, 1.5, 12.36], [-50.6, 1.5, 13.0]], O = [[-49.9, 1.55, 13.55], [-49.96, 1.55, 13.5], [-52.6, 1.55, 13.0]];
+            self._recam(st.scene, function (sh) { if (sh.from[2] < 15.9) { return null; } return sh.who === 'ROSALIE' ? R : (sh.who === 'FATHER O’MALLEY' ? O : null); });
+        })(this.JOBS.m45_last_envelope.steps[0]);
         /* ---------------- M46 THE WHEEL ---------------- */
         var PA = [City.PIER.x, City.PIER.z0 - 4], WB = (typeof Wheel !== 'undefined' && Wheel._booth) ? Wheel._booth() : { x: 266, z: 481.5 };
         var BO = [WB.x - 2.4, WB.z + 1.2], boV = [BO[0] - 1.2, BO[1] - 1.8], boR = [BO[0] + 0.8, BO[1] + 0.2];
