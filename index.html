@@ -48085,8 +48085,8 @@ var Missions = {
         /* ---------------- M22 THE FERRY ---------------- */
         var FA = Landmarks.FERRY_A || [190, -263], FB = Landmarks.FERRY_B || [-880, -418];
         var SLIP = [FA[0], -246], SLIPR = this._roadPt(190, -210), BOAT = Boats.DOCKS[1];
-        var MS = [FB[0], FB[1] + 10];
-        var msV = [MS[0] - 1.2, MS[1] - 2.2], msF = [MS[0] + 0.8, MS[1] + 0.6];
+        var MS = [FB[0], FB[1] - 7];   /* v154: on the slip - the deck runs north from the shore (z -1251) to the berth (FB); it was 10m out past the berth, on the bay */
+        var msV = [MS[0] - 1.0, MS[1] - 0.2], msF = [MS[0] + 0.6, MS[1] + 3.0];
         this.JOBS.m22_the_ferry = {
             id: 'm22_the_ferry', number: 22, chapter: 'CHAPTER SIX', name: 'THE FERRY',
             giver: 'DETECTIVE THOMAS RILEY',
@@ -48142,11 +48142,11 @@ var Missions = {
                       ]
                   }) },
                 { type: 'fight', text: 'MALDERA’S MEN ON THE SLIP', sub: 'Keep {Ferrara} alive.', at: MS, radius: 50,
-                  spawns: [[MS[0] - 16, MS[1] + 14], [MS[0] + 14, MS[1] + 16], [MS[0] - 10, MS[1] + 24], [MS[0] + 8, MS[1] + 26], [MS[0], MS[1] + 32]] },
-                { type: 'reach', text: 'HAND FERRARA TO RILEY', sub: 'Get Ferrara to {Riley’s car} at the end of the slip.', at: [MS[0] + 8, MS[1] + 12], radius: 7,
+                  spawns: [[MS[0] - 16, MS[1] - 14], [MS[0] + 14, MS[1] - 16], [MS[0] - 10, MS[1] - 24], [MS[0] + 8, MS[1] - 26], [MS[0], MS[1] - 32]] },
+                { type: 'reach', text: 'HAND FERRARA TO RILEY', sub: 'Get Ferrara to {Riley’s car} at the end of the slip.', at: [MS[0] + 10, MS[1] - 20], radius: 7,
                   scene: this._scene({
-                      vinny: { at: [MS[0] + 6.8, MS[1] + 10], face: [MS[0] + 9, MS[1] + 13] },
-                      cast: [C('riley', MS[0] + 9, MS[1] + 13, MS[0] + 6.8, MS[1] + 10), C('ferrara', MS[0] + 10.6, MS[1] + 11.4, MS[0] + 9, MS[1] + 13)],
+                      vinny: { at: [MS[0] + 8.2, MS[1] - 19.2], face: [MS[0] + 10.4, MS[1] - 22.2] },
+                      cast: [C('riley', MS[0] + 10.4, MS[1] - 22.2, MS[0] + 8.2, MS[1] - 19.2), C('ferrara', MS[0] + 11.8, MS[1] - 20.4, MS[0] + 10.4, MS[1] - 22.2)],
                       lines: [
                           ['DETECTIVE RILEY', 'Vito. You look like a man who wants to make a statement.'],
                           ['VITO FERRARA', 'I want a lawyer and a steak.'],
