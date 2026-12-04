@@ -48217,7 +48217,7 @@ var Missions = {
                   scene: this._scene({
                       card: 'CHAPTER SIX', sub: 'SUITCASES',
                       vinny: { at: msV, face: msF },
-                      cast: [C('ferrara', msF[0], msF[1], msV[0], msV[1], { pose: 'seated' })],
+                      cast: [C('ferrara', msF[0], msF[1], msV[0], msV[1], { pose: 'seated', seat: 'cases' })],
                       lines: [
                           ['VITO FERRARA', 'There’s eleven thousand dollars in the brown one. Take it. Tell Riley I drowned.'],
                           ['VINCENT MORETTI', 'Pier 21. April seventeenth. Rifles in the salt.'],
@@ -53073,7 +53073,22 @@ var Cinema = {
                     ]);
                     this._chairMat = new THREE.MeshLambertMaterial({ color: 0x3a2618 });
                 }
+                if (c.seat === 'cases') {   /* v159: sat on his luggage - two cases stacked flat, the brown one stood beside him */
+                    if (!this._caseGeo) {
+                        this._caseGeo = [
+                            [Actor._merge([[0.7, 0.23, 0.46, 0, 0.115, -0.02]]), 0x5a1f1c],
+                            [Actor._merge([[0.72, 0.025, 0.48, 0, 0.115, -0.02], [0.05, 0.235, 0.47, -0.2, 0.115, -0.02], [0.05, 0.235, 0.47, 0.2, 0.115, -0.02]]), 0x2a1810],
+                            [Actor._merge([[0.64, 0.22, 0.42, 0.02, 0.34, -0.04]]), 0x243049],
+                            [Actor._merge([[0.66, 0.022, 0.44, 0.02, 0.34, -0.04], [0.16, 0.03, 0.035, 0.02, 0.27, 0.19]]), 0x1a1a1e],
+                            [Actor._merge([[0.2, 0.62, 0.46, 0.62, 0.31, 0.06]]), 0x7a4a26],
+                            [Actor._merge([[0.21, 0.6, 0.03, 0.62, 0.31, -0.1], [0.21, 0.6, 0.03, 0.62, 0.31, 0.22], [0.035, 0.04, 0.15, 0.62, 0.64, 0.06], [0.03, 0.03, 0.03, 0.62, 0.61, 0.0], [0.03, 0.03, 0.03, 0.62, 0.61, 0.12]]), 0x3a2414],
+                            [Actor._merge([[0.045, 0.03, 0.03, 0.73, 0.5, -0.05], [0.045, 0.03, 0.03, 0.73, 0.5, 0.17]]), 0xc8a84a]
+                        ].map(function (p) { return [p[0], new THREE.MeshLambertMaterial({ color: p[1] })]; });
+                    }
+                    this._caseGeo.forEach(function (p) { rig.root.add(new THREE.Mesh(p[0], p[1])); });
+                } else {
                 rig.root.add(new THREE.Mesh(this._chairGeo, this._chairMat));
+                }
             }
             World.scene.add(rig.root);
             this._cast.push({ def: c, rig: rig, name: c.name || '', yaw: yaw, t: Math.random() * 5 });
