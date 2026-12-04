@@ -33632,6 +33632,86 @@ var QHeads = {
         var c = new THREE.Color(L.r * Math.pow(q.r / b.r, k), L.g * Math.pow(q.g / b.g, k), L.b * Math.pow(q.b / b.b, k)).multiplyScalar(this.NECK_LIFT);
         return (this._m[key] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.62, metalness: 0 }));
     },
+    /* v134: the women's hair, one modelled cut made into the 1959 sets the looks ask for: the bob
+       taken up to the jaw, set curls, the hair drawn up into a bun at the nape or a ponytail;
+       'shoulder' and 'half_up' wear the cut as it is. Head space: the crown at y 0.23, the jaw -0.14 */
+    _style: function (g, st, key) {
+        if (st !== 'bob' && st !== 'curly' && st !== 'bun' && st !== 'ponytail') { return g; }
+        key = 'style' + st + key;
+        if (this._g[key]) { return this._g[key]; }
+        var P = Array.from(g.attributes.position.array), N = Array.from(g.attributes.normal.array), U = Array.from(g.attributes.uv.array);
+        var I = Array.prototype.slice.call(g.index.array), n = P.length / 3, i;
+        var sm = function (a, b, x) { var t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+        /* the UV at the back of the crown: the bun and the tail take their strands from there */
+        var bu = 0.5, bv = 0.5, best = 1e9;
+        for (i = 0; i < n; i++) { var dd = Math.abs(P[i * 3]) + Math.abs(P[i * 3 + 1] - 0.12) + Math.abs(P[i * 3 + 2] + 0.14); if (dd < best) { best = dd; bu = U[i * 2]; bv = U[i * 2 + 1]; } }
+        /* draw the length up: below 'pivot' the hair is squashed toward it (and in to the head) */
+        var pivot = st === 'bob' || st === 'curly' ? 0.0 : st === 'bun' ? 0.05 : 0.09, keep = st === 'bob' ? 0.45 : st === 'curly' ? 0.5 : 0.22;
+        for (i = 0; i < n; i++) {
+            var x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
+            if (y < pivot) {
+                var ny = pivot + (y - pivot) * keep, t = sm(pivot, pivot - 0.15, y);
+                var hug = st === 'bun' || st === 'ponytail' ? 1 - 0.07 * t : 1 - 0.03 * t;
+                x *= hug; z = z > 0.02 ? z : 0.02 + (z - 0.02) * hug; y = ny;
+            }
+            if (st === 'curly') {
+                /* set curls: a lumpy surface, in and out along the normal */
+                var c = Math.sin(x * 95 + 1.3) * Math.sin(y * 85) * Math.sin(z * 90 + 0.7);
+                var amp = 0.0075 * sm(0.24, 0.1, y + 0.0) + 0.004;
+                x += N[i * 3] * c * amp; y += N[i * 3 + 1] * c * amp; z += N[i * 3 + 2] * c * amp;
+            }
+            P[i * 3] = x; P[i * 3 + 1] = y; P[i * 3 + 2] = z;
+        }
+        /* a lathe: rings of 'seg' points round a path of [x, y, z, r] */
+        var lathe = function (path, seg) {
+            var base = P.length / 3, k, j;
+            for (k = 0; k < path.length; k++) {
+                var p = path[k], q = path[Math.min(k + 1, path.length - 1)], o = path[Math.max(k - 1, 0)];
+                var tx = q[0] - o[0], ty = q[1] - o[1], tz = q[2] - o[2], tl = Math.hypot(tx, ty, tz) || 1; tx /= tl; ty /= tl; tz /= tl;
+                /* a frame across the path: x across, and the third axis */
+                var ax = [1, 0, 0], bx = [ty * ax[2] - tz * ax[1], tz * ax[0] - tx * ax[2], tx * ax[1] - ty * ax[0]], bl = Math.hypot(bx[0], bx[1], bx[2]) || 1;
+                bx = [bx[0] / bl, bx[1] / bl, bx[2] / bl];
+                var cx = [bx[1] * tz - bx[2] * ty, bx[2] * tx - bx[0] * tz, bx[0] * ty - bx[1] * tx];
+                for (j = 0; j <= seg; j++) {
+                    var a = j / seg * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+                    var nx = cx[0] * ca + bx[0] * sa, ny = cx[1] * ca + bx[1] * sa, nz = cx[2] * ca + bx[2] * sa;
+                    P.push(p[0] + nx * p[3], p[1] + ny * p[3], p[2] + nz * p[3]); N.push(nx, ny, nz);
+                    U.push(bu + (j / seg - 0.5) * 0.12, bv + (k / (path.length - 1) - 0.5) * 0.25);
+                }
+            }
+            for (k = 0; k < path.length - 1; k++) {
+                for (j = 0; j < seg; j++) {
+                    var a0 = base + k * (seg + 1) + j, b0 = a0 + 1, c0 = a0 + seg + 1, d0 = c0 + 1;
+                    I.push(a0, c0, b0, b0, c0, d0);
+                }
+            }
+        };
+        if (st === 'bun') {
+            /* the chignon at the nape: a round knot set into the drawn-up hair */
+            var bz = -0.15, by = 0.03, R = 0.055, path = [], k2;
+            for (k2 = 0; k2 <= 8; k2++) { var a2 = k2 / 8 * Math.PI; path.push([0, by + Math.cos(a2) * R * 0.85, bz - 0.01 + Math.sin(a2) * 0.0 - 0.0, Math.max(0.004, Math.sin(a2) * R)]); }
+            /* the knot's axis runs front to back: turn the path so it is a ball, flattened against the head */
+            for (k2 = 0; k2 < path.length; k2++) { var pp = path[k2], tt = k2 / (path.length - 1); path[k2] = [0, by, bz + 0.03 - tt * 0.08, Math.max(0.004, Math.sin(tt * Math.PI) * R)]; }
+            lathe(path, 18);
+        }
+        if (st === 'ponytail') {
+            /* gathered at the crown's back, tied, and hanging down past the nape */
+            var tail = [], k3;
+            for (k3 = 0; k3 <= 10; k3++) {
+                var u = k3 / 10;
+                tail.push([0, 0.11 - u * 0.25, -0.13 - Math.sin(u * 2.2) * 0.07, (k3 === 0 ? 0.004 : 0.032 * (1 - u * 0.65)) * (k3 === 10 ? 0.15 : 1)]);
+            }
+            lathe(tail, 14);
+        }
+        var out = new THREE.BufferGeometry();
+        out.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+        out.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
+        out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+        out.setIndex(I);
+        if (st === 'curly') { out.computeVertexNormals(); }
+        out.computeBoundingSphere();
+        return (this._g[key] = out);
+    },
     _eyeMat: function () { return this._m.eye || (this._m.eye = new THREE.MeshStandardMaterial({ map: this._tex('eye_col'), roughness: 0.25 })); },
     /* the head for a Kynd look: men parted or cropped, the women's set bob */
     build: function (look) {
@@ -33645,7 +33725,11 @@ var QHeads = {
         g.add(new THREE.Mesh(G(sx + 'eyes', D.eyes), this._eyeMat()));
         var hc = look.hair || '#2a1d14';
         g.add(new THREE.Mesh(G(sx + 'brow', D.brow), this._hairMat(sx === 'f' ? 'hair2_col' : 'hair1_col', hc)));
-        if (hair && D.hair[hair]) { g.add(new THREE.Mesh(G(sx + hair, D.hair[hair].g), this._hairMat(D.hair[hair].tex, hc))); }
+        if (hair && D.hair[hair]) {
+            var hg = G(sx + hair, D.hair[hair].g);
+            if (sx === 'f') { try { hg = this._style(hg, look.hairStyle || 'shoulder', sx + hair + JSON.stringify(S)); } catch (e) { if (window.console) { console.warn('qhead hair style', e); } } }
+            g.add(new THREE.Mesh(hg, this._hairMat(D.hair[hair].tex, hc)));
+        }
         /* the neck: the kit's own runs into its shoulders and is cut back to a column, and the
            Kynd neck is thinner and another tone, so a plain tube in the face's colour carries the
            head down into the collar (the Kynd neck is hidden with the head) */
