@@ -46397,6 +46397,37 @@ var Missions = {
         for (k in (extra || {})) { if (extra.hasOwnProperty(k)) { o[k] = extra[k]; } }
         return o;
     },
+    /* v147: how far (0..1) a camera at (x,y,z) sees toward (tx,ty,tz) before a solid box - sampled every 0.4m,
+       stopping 1.2m short of the target (the cast stands there); 1 is a clear line */
+    _sightClear: function (x, y, z, tx, ty, tz) {
+        if (typeof World === 'undefined' || !World._candidates) { return 1; }
+        var dx = tx - x, dz = tz - z, L = Math.sqrt(dx * dx + dz * dz) || 1, n = Math.ceil(L / 0.4), i, t, px, pz, py, near, j, b, c;
+        for (i = 0; i <= n; i++) {
+            t = i / n; if (t * L > L - 1.2) { break; }
+            px = x + dx * t; pz = z + dz * t; py = y + (ty - y) * t;
+            near = World._candidates({ x: px, z: pz }, 0.6);
+            for (j = 0; j < near.length; j++) { c = near[j]; b = c.box; if (!b || c.solid === false) { continue; }
+                if (px > b.min.x - 0.15 && px < b.max.x + 0.15 && pz > b.min.z - 0.15 && pz < b.max.z + 0.15 && py < b.max.y + 0.1 && py > b.min.y - 0.1) { return t; } }
+        }
+        return 1;
+    },
+    /* v147: put an establishing shot where it can see its cast - the angle and distance whose sight line runs
+       clearest, at both ends of the move; done once, the first time the scene plays */
+    _estab: function (sh) {
+        var E = sh._est; if (!E || sh._estDone) { return; } sh._estDone = true;
+        /* the district's walls are streamed in near the player (Detail): bring the scene's own in first */
+        if (typeof Detail !== 'undefined' && Detail.enabled && Detail.refresh && typeof Player !== 'undefined') { var pp = Player.pos.clone(); Player.pos.set(E.c[0], 0, E.c[1]); try { Detail.refresh(); } catch (e) { } Player.pos.copy(pp); }
+        var ctr = E.c, tries = [0, 0.45, -0.45, 0.9, -0.9, 1.35, -1.35, 1.8, -1.8, 2.3, -2.3, Math.PI], DS = [11, 8.5, 6.5, 4.8, 3.4], best = -1, ti, di, ea = E.a, eD = 11;
+        for (di = 0; di < DS.length && best < 1; di++) { for (ti = 0; ti < tries.length && best < 1; ti++) {
+            var a2 = E.a + tries[ti], d1 = DS[di], d2 = d1 * 8 / 11;
+            var sc = Math.min(this._sightClear(ctr[0] + Math.sin(a2) * d1, Math.min(5.2, 1.4 + d1 * 0.35), ctr[1] + Math.cos(a2) * d1, ctr[0], 1.4, ctr[1]),
+                              this._sightClear(ctr[0] + Math.sin(a2) * d2, Math.min(3.6, 1.4 + d2 * 0.27), ctr[1] + Math.cos(a2) * d2, ctr[0], 1.4, ctr[1]));
+            if (sc > best + 0.001) { best = sc; ea = a2; eD = d1; } } }
+        var e2 = eD * 8 / 11;
+        sh.from = [ctr[0] + Math.sin(ea) * eD, Math.min(5.2, 1.4 + eD * 0.35), ctr[1] + Math.cos(ea) * eD];
+        sh.to = [ctr[0] + Math.sin(ea) * e2, Math.min(3.6, 1.4 + e2 * 0.27), ctr[1] + Math.cos(ea) * e2];
+        sh._estScore = best;
+    },
     _scene: function (o) {
         var cast = o.cast || [], shots = [], i, who = {}, k;
         for (i = 0; i < cast.length; i++) { who[cast[i].name] = cast[i].at; }
@@ -46406,7 +46437,7 @@ var Missions = {
         if (o.card || o.establish) {
             var ea = o.establish || 0.8;
             shots.push({ from: [ctr[0] + Math.sin(ea) * 11, 5.2, ctr[1] + Math.cos(ea) * 11], to: [ctr[0] + Math.sin(ea) * 8, 3.6, ctr[1] + Math.cos(ea) * 8],
-                         look: [ctr[0], 1.4, ctr[1]], hold: 4.2, card: o.card || '', sub: o.sub || '' });
+                         look: [ctr[0], 1.4, ctr[1]], hold: 4.2, card: o.card || '', sub: o.sub || '', _est: { c: ctr, a: ea } });   /* v147: placed when first played (_estab) */
         }
         var last = null;
         for (i = 0; i < o.lines.length; i++) {
@@ -52272,6 +52303,7 @@ var Cinema = {
             if (done) { done(); }
             return false;
         }
+        if (scene.shots[0]._est && typeof Missions !== 'undefined' && Missions._estab) { try { Missions._estab(scene.shots[0]); } catch (e) { } }   /* v147 */
         /* the marks: every cast position and Vinny's; extras standing on them walk off */
         var H = this.hold, ci;
         H.length = 0;
