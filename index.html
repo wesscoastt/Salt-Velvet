@@ -14434,6 +14434,7 @@ var World = {
         this._buildStreet();
         this._buildBlockNorth();
         this._buildWarehouse();
+        this._pier9Office();        /* v145 */
         this._buildBar();
         this._buildProps();
         City.build();               /* the other thirteen districts */
@@ -14947,6 +14948,95 @@ var World = {
     },
 
     /* ---------------------------------------- south side: the Pier 9 warehouse */
+    /* v145: the Pier 9 office, in the back corner of the Wharf 9 warehouse (the ledger in Riley's mission) */
+    _pier9Office: function () {
+        var self = this, sh = this.shift || { dx: 0, dz: 0 };
+        function lam(hex) { return new THREE.MeshLambertMaterial({ color: hex }); }
+        function box(w, h, d, x, y, z, hex, o) { return self.addBox(w, h, d, x, y, z, typeof hex === 'number' ? lam(hex) : hex, o); }
+        function cvTex(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+        function add(mesh, x, y, z) { mesh.position.set(x + sh.dx, y, z + sh.dz); mesh.raycast = function () {}; self.scene.add(mesh); return mesh; }
+        var WALL = -47.7, k, x;
+        /* the partition on the west side: a varnished dado, glass above, a top rail */
+        box(0.08, 1.0, 3.9, -1.6, 0, -45.75, 0x5c3f28, { surface: 'wood' });
+        box(0.12, 0.06, 3.9, -1.6, 1.0, -45.75, 0x4a3220, { solid: false, surface: 'wood' });
+        box(0.03, 1.36, 3.9, -1.6, 1.04, -45.75, this.MAT.glass, { solid: false, cast: false });
+        box(0.12, 0.08, 3.9, -1.6, 2.4, -45.75, 0x4a3220, { solid: false, surface: 'wood' });
+        for (k = 0; k < 3; k++) { box(0.1, 2.48, 0.1, -1.6, 0, WALL + 0.05 + k * 1.93, 0x4a3220, { solid: false, surface: 'wood' }); }
+        /* gold leaf on the glass, read from the warehouse floor */
+        var gold = cvTex(512, 160, function (g, w, h) {
+            g.clearRect(0, 0, w, h); g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.font = 'bold 70px Georgia, serif'; g.lineWidth = 6; g.strokeStyle = 'rgba(40,24,8,0.9)'; g.strokeText('PIER 9', w / 2, 52); g.fillStyle = '#d8b25a'; g.fillText('PIER 9', w / 2, 52);
+            g.font = 'bold 40px Georgia, serif'; g.lineWidth = 4; g.strokeText('WHARFINGER \u00b7 OFFICE', w / 2, 122); g.fillText('WHARFINGER \u00b7 OFFICE', w / 2, 122);
+        });
+        var gl = add(new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), new THREE.MeshBasicMaterial({ map: gold, transparent: true, depthWrite: false })), -1.64, 1.75, -44.76);
+        gl.rotation.y = -Math.PI / 2;
+        /* the desk: two drawer pedestals and a top, the ledger open on it */
+        box(0.42, 0.72, 0.72, 1.36, 0, -45.6, 0x4e3420);
+        box(0.42, 0.72, 0.72, 2.64, 0, -45.6, 0x4e3420);
+        box(1.6, 0.05, 0.8, 2.0, 0.72, -45.6, 0x43301e);
+        box(1.52, 0.6, 0.03, 2.0, 0.12, -45.24, 0x4e3420, { solid: false });   /* the modesty panel */
+        box(1.4, 0.004, 0.6, 2.0, 0.77, -45.62, 0x2f4434, { solid: false, cast: false });   /* the blotter */
+        for (k = 0; k < 2; k++) { for (x = 0; x < 3; x++) { box(0.3, 0.01, 0.02, k ? 2.64 : 1.36, 0.14 + x * 0.22, -45.975, 0xb89a5a, { solid: false, cast: false }); } }
+        var page = cvTex(256, 160, function (g, w, h) {
+            g.fillStyle = '#e9dfc4'; g.fillRect(0, 0, w, h); g.fillStyle = '#c9bc9a'; g.fillRect(w / 2 - 2, 0, 4, h);
+            g.strokeStyle = 'rgba(70,100,150,0.55)'; g.lineWidth = 1; for (var y = 18; y < h; y += 9) { g.beginPath(); g.moveTo(4, y); g.lineTo(w - 4, y); g.stroke(); }
+            g.strokeStyle = 'rgba(170,40,40,0.7)'; [30, 158].forEach(function (x) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); });
+            g.strokeStyle = 'rgba(30,30,40,0.8)'; g.lineWidth = 1.2; var r = 7;
+            for (var row = 0; row < 15; row++) { for (var col = 0; col < 2; col++) { var x0 = col ? 162 : 34, n = 3 + ((r = (r * 31 + 7) % 97) % 6); for (var q = 0; q < n; q++) { var len = 4 + (r = (r * 17 + 3) % 89) % 9; g.beginPath(); g.moveTo(x0 + q * 12, 16 + row * 9); g.lineTo(x0 + q * 12 + len, 14 + row * 9 + (r % 3)); g.stroke(); } } }
+            g.fillStyle = '#e9dfc4'; g.fillRect(w / 2 + 6, 0, 10, h); g.strokeStyle = 'rgba(120,100,70,0.9)'; g.beginPath(); for (var y2 = 0; y2 < h; y2 += 6) { g.lineTo(w / 2 + 8 + (y2 % 12 ? 5 : 0), y2); } g.stroke();   /* the torn stub */
+        });
+        var led = add(new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.35), new THREE.MeshLambertMaterial({ map: page })), 1.62, 0.796, -45.48);
+        led.rotation.x = -Math.PI / 2; led.rotation.z = 0.12;
+        box(0.6, 0.02, 0.38, 1.62, 0.77, -45.48, 0x5a1e1a, { solid: false, cast: false });   /* the board covers */
+        box(0.26, 0.05, 0.34, 2.3, 0.77, -45.85, 0x3e2a1c, { solid: false });   /* a closed ledger */
+        box(0.24, 0.04, 0.32, 2.31, 0.82, -45.86, 0x24402e, { solid: false });
+        /* the banker's lamp */
+        box(0.14, 0.02, 0.1, 2.62, 0.77, -45.9, 0x8a6a30, { solid: false, cast: false });
+        box(0.015, 0.28, 0.015, 2.62, 0.79, -45.9, 0x8a6a30, { solid: false, cast: false });
+        var shade = add(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.26, 14, 1, true, 0, Math.PI), new THREE.MeshLambertMaterial({ color: 0x1e5a34, emissive: 0x0e3a1c, side: THREE.DoubleSide })), 2.62, 1.06, -45.84);
+        shade.rotation.z = Math.PI / 2; shade.rotation.y = 0;
+        /* light pools - additive warm discs, no real light (a new light would recompile every material) */
+        var pool = cvTex(128, 128, function (g, w, h) { var gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,200,120,1)'); gr.addColorStop(0.45, 'rgba(255,170,90,0.45)'); gr.addColorStop(1, 'rgba(255,150,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+        function glow(r, x, y, z, a) { var m = add(new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), new THREE.MeshBasicMaterial({ map: pool, transparent: true, opacity: a, blending: THREE.AdditiveBlending, depthWrite: false })), x, y, z); m.rotation.x = -Math.PI / 2; m.renderOrder = 2; return m; }
+        glow(0.55, 2.45, 0.776, -45.62, 0.5);
+        glow(2.6, 1.9, 0.015, -45.4, 0.32);
+        /* the pendant over the desk */
+        box(0.015, 9.5 - 2.75, 0.015, 2.0, 2.75, -45.6, 0x222222, { solid: false, cast: false });
+        add(new THREE.Mesh(new THREE.ConeGeometry(0.3, 0.2, 18, 1, true), new THREE.MeshLambertMaterial({ color: 0x2f4a3a, side: THREE.DoubleSide })), 2.0, 2.68, -45.6);
+        add(new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 8), new THREE.MeshBasicMaterial({ color: 0xffe2a8 })), 2.0, 2.6, -45.6);
+        /* the chair, behind the desk */
+        box(0.44, 0.04, 0.42, 2.0, 0.44, -46.55, 0x43301e, { solid: false });
+        box(0.44, 0.5, 0.04, 2.0, 0.48, -46.76, 0x43301e, { solid: false });
+        for (k = 0; k < 4; k++) { box(0.04, 0.44, 0.04, 2.0 + (k % 2 ? 0.19 : -0.19), 0, -46.55 + (k > 1 ? 0.18 : -0.18), 0x4a3220, { solid: false, cast: false }); }
+        /* filing cabinets against the back wall */
+        for (k = 0; k < 2; k++) {
+            box(0.5, 1.32, 0.62, 3.75 + k * 0.54, 0, WALL + 0.33, 0x55604c, { surface: 'metal' });
+            for (x = 0; x < 4; x++) { box(0.12, 0.025, 0.02, 3.75 + k * 0.54, 0.22 + x * 0.31, WALL + 0.65, 0xb8b0a0, { solid: false, cast: false }); box(0.42, 0.006, 0.006, 3.75 + k * 0.54, 0.31 * (x + 1), WALL + 0.645, 0x2e352a, { solid: false, cast: false }); }
+        }
+        /* the ledger shelf, a year a book, one missing */
+        box(2.4, 0.04, 0.3, 1.4, 1.62, WALL + 0.16, 0x4a3220, { solid: false });
+        var cols = [0x5a1e1a, 0x24402e, 0x3e2a1c, 0x1e2a44, 0x5a1e1a, 0x3e2a1c];
+        for (k = 0, x = 0.3; k < 26; k++) { var bw = 0.06 + (k * 7 % 5) * 0.006, bh = 0.28 + (k * 3 % 4) * 0.012; if (k === 15) { x += 0.075; continue; } box(bw, bh, 0.24, x, 1.66, WALL + 0.15, cols[k % cols.length], { solid: false, cast: false }); x += bw + 0.008; }
+        /* the notice board: tide tables, a union notice, a calendar for April */
+        box(0.95, 0.65, 0.03, 5.1, 1.2, WALL + 0.02, 0x8a6a45, { solid: false, cast: false, surface: 'wood' });
+        var notes = cvTex(256, 176, function (g, w, h) {
+            g.fillStyle = '#9a7a50'; g.fillRect(0, 0, w, h);
+            [[12, 12, 70, 96, '#e6dcc2'], [92, 20, 80, 60, '#f0e6c8'], [180, 10, 64, 84, '#d8d0b8'], [96, 92, 70, 72, '#e9e2cc'], [180, 104, 60, 60, '#efe4c0'], [14, 116, 66, 50, '#dcd2b6']].forEach(function (p) {
+                g.fillStyle = p[4]; g.fillRect(p[0], p[1], p[2], p[3]); g.fillStyle = 'rgba(40,40,50,0.55)';
+                for (var y = p[1] + 10; y < p[1] + p[3] - 4; y += 6) { g.fillRect(p[0] + 5, y, p[2] - 10 - (y * 7 % 13), 1.5); }
+                g.fillStyle = '#a02020'; g.beginPath(); g.arc(p[0] + p[2] / 2, p[1] + 4, 2.5, 0, 6.3); g.fill();
+            });
+            g.fillStyle = '#7a1a1a'; g.font = 'bold 12px Georgia, serif'; g.fillText('APRIL', 186, 26);
+        });
+        add(new THREE.Mesh(new THREE.PlaneGeometry(0.89, 0.59), new THREE.MeshLambertMaterial({ map: notes })), 5.1, 1.525, WALL + 0.04);
+        /* a coat stand by the partition, a hat on it */
+        box(0.04, 1.75, 0.04, -1.2, 0, -44.2, 0x3a2818, { solid: false });
+        box(0.36, 0.03, 0.36, -1.2, 0, -44.2, 0x3a2818, { solid: false, cast: false });
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.11, 0.1, 14), lam(0x2a2a2e)), -1.2, 1.78, -44.2);
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.012, 18), lam(0x2a2a2e)), -1.2, 1.73, -44.2);
+        /* a waste basket and a spittoon of a stove pipe stub */
+        add(new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.12, 0.34, 12, 1, true), new THREE.MeshLambertMaterial({ color: 0x4a4038, side: THREE.DoubleSide })), 3.1, 0.17, -46.4);
+    },
     _buildWarehouse: function () {
         var X0 = -24, X1 = 24, Z0 = -14, Z1 = -48;
         var H = 9.5, T = 0.6;
@@ -46462,7 +46552,7 @@ var Missions = {
         var DON = [288, -58];
         var ST = this._clear(-192, 56, 3.2), SR = this._roadPt(-192, 60);
         var RIALTO = this._roadPt(40, 180), AUR = this._roadPt(-60, 300), HAL = this._roadPt(210, 300);
-        var OFFICE = this._clear(0, -48, 1.2);
+        var OFFICE = [1.62, -45.48];   /* v145: the ledger on the Pier 9 desk (was _clear(0,-48,1.2), which landed here before the desk stood on it) */
 
         this.JOBS.m05_the_strand = {
             id: 'm05_the_strand', number: 5, chapter: 'CHAPTER TWO', name: 'THE STRAND',
