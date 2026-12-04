@@ -33770,6 +33770,24 @@ var QHeads = {
             if (!o.isSkinnedMesh) { return; }
             if (o.name === 'eye' || o.name === 'hair') { o.visible = false; o.castShadow = false; return; }
             if (o.name !== 'skin' || Array.isArray(o.material)) { return; }
+            /* v137: the Kynd face is all discarded under the QHead, yet its 34k of the skin's 43k
+               triangles were still drawn (and cast shadow): leave out every triangle wholly on the
+               head bones - exactly the ones the shader would throw away - and keep the discard for
+               the ones that straddle the neck. Each body has its own skin geometry. */
+            var gg = o.geometry, sI = gg.attributes.skinIndex, sW = gg.attributes.skinWeight;
+            if (!gg._qhCut && gg.index && sI && sW) {
+                gg._qhCut = true;
+                var nv = sI.count, hd = new Uint8Array(nv), vi, c2, isH = {};
+                ids.forEach(function (v) { isH[Math.round(v)] = 1; });
+                for (vi = 0; vi < nv; vi++) {
+                    var hw = 0;
+                    for (c2 = 0; c2 < 4; c2++) { if (isH[Math.round(sI.array[vi * 4 + c2])]) { hw += sW.array[vi * 4 + c2]; } }
+                    hd[vi] = hw > 0.5 ? 1 : 0;
+                }
+                var IA = gg.index.array, keep = [], ti;
+                for (ti = 0; ti < IA.length; ti += 3) { if (!(hd[IA[ti]] && hd[IA[ti + 1]] && hd[IA[ti + 2]])) { keep.push(IA[ti], IA[ti + 1], IA[ti + 2]); } }
+                if (keep.length < IA.length) { gg.setIndex(new THREE.BufferAttribute(new IA.constructor(keep), 1)); }
+            }
             var src = o.material, m = self._kmats[src.uuid];
             if (!m) {
                 m = self._kmats[src.uuid] = src.clone();
