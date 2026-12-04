@@ -14440,6 +14440,7 @@ var World = {
         this._cathedralSteps();     /* v150 */
         this._morettiGrave();       /* v151 */
         this._wharfGate();          /* v152 */
+        this._palmsGarden();        /* v153 */
         this._buildBar();
         this._buildProps();
         City.build();               /* the other thirteen districts */
@@ -14954,6 +14955,82 @@ var World = {
 
     /* ---------------------------------------- south side: the Pier 9 warehouse */
     /* v145: the Pier 9 office, in the back corner of the Wharf 9 warehouse (the ledger in Riley's mission) */
+    /* v153: the Palms' garden room on its south lawn (building x -1215..-1187, south wall z=-1803; next door's wall z=-1814) */
+    _palmsGarden: function () {
+        var self = this, sh = this.shift || { dx: 0, dz: 0 };
+        function lam(hex, o) { var m = new THREE.MeshLambertMaterial({ color: hex }); if (o) { for (var k in o) { m[k] = o[k]; } } return m; }
+        function box(w, h, d, x, y, z, hex, o) { return self.addBox(w, h, d, x, y, z, typeof hex === 'number' ? lam(hex) : hex, o); }
+        function cvTex(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+        function mk(geo, mat, x, y, z) { var m = new THREE.Mesh(geo, mat); m.position.set(x + sh.dx, y, z + sh.dz); m.raycast = function () {}; m.castShadow = true; m.receiveShadow = true; self.scene.add(m); return m; }
+        var X0 = -1213.5, X1 = -1190.5, Z0 = -1812.6, Z1 = -1803.3, k, i;
+        /* the deck */
+        box(X1 - X0, 0.12, Z1 - Z0, (X0 + X1) / 2, 0, (Z0 + Z1) / 2, 0x8a6a48, { solid: false, surface: 'wood' });
+        /* the pergola: posts, two beams, joists across */
+        var PX = [X0 + 0.2, -1207.7, -1202.0, -1196.3, X1 - 0.2], wd = 0x6a5038;
+        PX.forEach(function (x) { box(0.16, 2.85, 0.16, x, 0.12, Z0 + 0.2, wd, { surface: 'wood' }); box(0.16, 2.85, 0.16, x, 0.12, Z1 - 0.25, wd, { surface: 'wood', solid: false }); });
+        box(X1 - X0, 0.22, 0.12, (X0 + X1) / 2, 2.97, Z0 + 0.2, wd, { solid: false, surface: 'wood' }); box(X1 - X0, 0.22, 0.12, (X0 + X1) / 2, 2.97, Z1 - 0.25, wd, { solid: false, surface: 'wood' });
+        for (k = 0; k <= 20; k++) { box(0.07, 0.14, Z1 - Z0 + 0.3, X0 + 0.2 + k * (X1 - X0 - 0.4) / 20, 3.19, (Z0 + Z1) / 2, wd, { solid: false, cast: k % 2 === 0, surface: 'wood' }); }
+        /* strings of bulbs, sagging across between the posts and along the beams (one instanced mesh) */
+        var pts = [];
+        function swag(ax, az, bx, bz, n, sag) { for (var j = 1; j < n; j++) { var t = j / n; pts.push([ax + (bx - ax) * t, 2.92 - sag * 4 * t * (1 - t), az + (bz - az) * t]); } }
+        PX.forEach(function (x) { swag(x, Z0 + 0.2, x, Z1 - 0.25, 12, 0.55); });
+        for (k = 0; k < PX.length - 1; k++) { swag(PX[k], Z0 + 0.2, PX[k + 1], Z0 + 0.2, 8, 0.3); swag(PX[k], Z1 - 0.25, PX[k + 1], Z1 - 0.25, 8, 0.3); swag(PX[k], Z0 + 0.2, PX[k + 1], Z1 - 0.25, 14, 0.6); }
+        var bulbs = new THREE.InstancedMesh(new THREE.SphereGeometry(0.045, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffe2a8 }), pts.length), mt = new THREE.Matrix4();
+        pts.forEach(function (p, j) { mt.makeTranslation(p[0] + sh.dx, p[1], p[2] + sh.dz); bulbs.setMatrixAt(j, mt); }); bulbs.raycast = function () {}; self.scene.add(bulbs);
+        /* their light on the deck (additive, no real light) */
+        var pool = cvTex(128, 128, function (g) { var gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,205,140,1)'); gr.addColorStop(0.6, 'rgba(255,185,110,0.35)'); gr.addColorStop(1, 'rgba(255,170,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+        var pm = new THREE.MeshBasicMaterial({ map: pool, transparent: true, opacity: 0.2, blending: THREE.AdditiveBlending, depthWrite: false });
+        for (k = 0; k < 4; k++) { var pp = mk(new THREE.PlaneGeometry(7.5, 9), pm, (PX[k] + PX[k + 1]) / 2, 0.135, (Z0 + Z1) / 2); pp.rotation.x = -Math.PI / 2; pp.castShadow = false; pp.receiveShadow = false; }
+        /* the club's side door, a canopy over it and the lit sign */
+        var DX = -1199.2;
+        mk(new THREE.PlaneGeometry(1.5, 2.3), lam(0x3a1e18), DX, 0.12 + 1.15, -1803.02).rotation.y = Math.PI;
+        var lit = mk(new THREE.PlaneGeometry(1.36, 0.06), new THREE.MeshBasicMaterial({ color: 0xffc070 }), DX, 0.16, -1803.04); lit.rotation.y = Math.PI; lit.castShadow = false;
+        box(2.4, 0.08, 1.6, DX, 2.62, -1803.8, 0x1e5a4a, { solid: false });
+        var sgT = cvTex(256, 48, function (g, w, h) { g.fillStyle = '#10241e'; g.fillRect(0, 0, w, h); g.strokeStyle = '#5ae0c0'; g.lineWidth = 3; g.strokeRect(4, 4, w - 8, h - 8); g.fillStyle = '#ff9ec8'; g.font = 'italic bold 24px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('The Palms \u00b7 Garden Room', w / 2, h / 2 + 1); });
+        var sg = mk(new THREE.PlaneGeometry(2.3, 0.43), new THREE.MeshBasicMaterial({ map: sgT }), DX, 2.92, -1803.06); sg.rotation.y = Math.PI; sg.castShadow = false;
+        /* tables: cloth, glasses, an ashtray; one is Sal's */
+        var cloth = lam(0xf0ece0), chairM = lam(0x3a2618), glass = new THREE.MeshLambertMaterial({ color: 0xd8e8e8, transparent: true, opacity: 0.55 }), amber = new THREE.MeshLambertMaterial({ color: 0xc8882a, transparent: true, opacity: 0.8 });
+        function chair(x, z, yaw) { var c = new THREE.Group(); c.position.set(x + sh.dx, 0.12, z + sh.dz); c.rotation.y = yaw;
+            [[0.46, 0.04, 0.44, 0, 0.47, 0], [0.04, 0.47, 0.04, 0.19, 0.235, 0.18], [0.04, 0.47, 0.04, -0.19, 0.235, 0.18], [0.04, 0.95, 0.04, 0.19, 0.47, -0.2], [0.04, 0.95, 0.04, -0.19, 0.47, -0.2], [0.42, 0.24, 0.03, 0, 0.82, -0.2]].forEach(function (b) { var m = new THREE.Mesh(new THREE.BoxGeometry(b[0], b[1], b[2]), chairM); m.position.set(b[3], b[4], b[5]); m.castShadow = true; c.add(m); });
+            c.traverse(function (o) { o.raycast = function () {}; }); self.scene.add(c); }
+        function table(x, z, chairs, glasses) { mk(new THREE.CylinderGeometry(0.5, 0.5, 0.03, 20), cloth, x, 0.86, z); mk(new THREE.CylinderGeometry(0.52, 0.56, 0.3, 20, 1, true), lam(0xf0ece0, { side: THREE.DoubleSide }), x, 0.72, z).castShadow = false;
+            mk(new THREE.CylinderGeometry(0.05, 0.05, 0.74, 8), lam(0x2a2a2a), x, 0.12 + 0.37, z);
+            (chairs || []).forEach(function (a) { chair(x + Math.sin(a) * 0.78, z + Math.cos(a) * 0.78, a + Math.PI); });
+            for (var g = 0; g < (glasses || 0); g++) { var ga = g * 2.1 + 0.4; mk(new THREE.CylinderGeometry(0.035, 0.03, 0.11, 10), g % 2 ? amber : glass, x + Math.sin(ga) * 0.26, 0.93, z + Math.cos(ga) * 0.26).castShadow = false; } }
+        table(-1210.2, -1806.0, [0.3, 2.4], 2); table(-1209.6, -1811.2, [1.0, 3.6], 1); table(-1193.8, -1810.0, [0.5, 2.8, 4.4], 3); table(-1194.5, -1805.8, [2.0], 1);
+        /* Sal's table: chips in stacks, the dice, a chili dog in its paper boat, a highball */
+        var SX = -1204.3, SZ = -1806.9; table(SX, SZ, [], 1);
+        var chipC = [0xd02020, 0x1e40b0, 0x101010, 0xf0f0f0], ch = 0;
+        for (k = 0; k < 5; k++) { var hgt = 3 + (k * 7) % 6; for (i = 0; i < hgt; i++) { mk(new THREE.CylinderGeometry(0.02, 0.02, 0.006, 12), lam(chipC[(k + (i > 3 ? 1 : 0)) % 4]), SX + 0.12 + (k % 3) * 0.05, 0.878 + i * 0.0065, SZ - 0.18 + Math.floor(k / 3) * 0.05).castShadow = false; ch++; } }
+        var boat = mk(new THREE.BoxGeometry(0.2, 0.035, 0.08), lam(0xf4ecd8), SX - 0.18, 0.895, SZ + 0.08); boat.rotation.y = 0.4;
+        var bun = mk(new THREE.CapsuleGeometry ? new THREE.CapsuleGeometry(0.03, 0.13, 4, 8) : new THREE.CylinderGeometry(0.03, 0.03, 0.18, 8), lam(0xd8a060), SX - 0.18, 0.93, SZ + 0.08); bun.rotation.set(0, 0.4, Math.PI / 2);
+        var chili = mk(new THREE.BoxGeometry(0.15, 0.02, 0.04), lam(0x7a2a14), SX - 0.18, 0.958, SZ + 0.08); chili.rotation.y = 0.4;
+        [[0.05, 0.03], [-0.02, -0.05]].forEach(function (d, j) { var dc = mk(new THREE.BoxGeometry(0.025, 0.025, 0.025), lam(0xf0f0e8), SX + d[0], 0.89, SZ + d[1]); dc.rotation.y = j * 0.7 + 0.3; });
+        /* the craps table: green felt in a padded rail, the dice where they stopped */
+        var CX = -1199.6, CZ = -1808.2;
+        var felt = cvTex(256, 128, function (g, w, h) { g.fillStyle = '#1e5a34'; g.fillRect(0, 0, w, h); g.strokeStyle = 'rgba(240,230,190,0.85)'; g.lineWidth = 2; g.strokeRect(20, 18, w - 40, h - 36); g.beginPath(); g.moveTo(w / 2, 18); g.lineTo(w / 2, h - 18); g.stroke();
+            g.fillStyle = 'rgba(240,230,190,0.9)'; g.font = 'bold 15px Georgia, serif'; g.textAlign = 'center'; g.fillText('PASS LINE', w / 4, h - 26); g.fillText('PASS LINE', w * 3 / 4, h - 26); g.font = 'bold 13px Georgia, serif'; g.fillText('COME', w / 4, 48); g.fillText('FIELD', w * 3 / 4, 48);
+            g.font = 'bold 12px Georgia, serif'; g.fillText('4  5  SIX  8  NINE  10', w / 2, 76); });
+        box(2.5, 0.78, 1.3, CX, 0.12, CZ, 0x3a2418, { solid: false, surface: 'wood' });
+        mk(new THREE.PlaneGeometry(2.3, 1.1), lam(0xffffff, { map: felt }), CX, 0.905, CZ).rotation.x = -Math.PI / 2;
+        box(2.6, 0.14, 0.12, CX, 0.86, CZ - 0.66, 0x4a2a1e, { solid: false }); box(2.6, 0.14, 0.12, CX, 0.86, CZ + 0.66, 0x4a2a1e, { solid: false });
+        box(0.12, 0.14, 1.44, CX - 1.27, 0.86, CZ, 0x4a2a1e, { solid: false }); box(0.12, 0.14, 1.44, CX + 1.27, 0.86, CZ, 0x4a2a1e, { solid: false });
+        [[0.6, 0.1, 0.4], [0.68, -0.05, 1.1]].forEach(function (d) { var dc = mk(new THREE.BoxGeometry(0.03, 0.03, 0.03), lam(0xc81e1e), CX + d[0], 0.92, CZ + d[1]); dc.rotation.y = d[2]; });
+        var stick = mk(new THREE.CylinderGeometry(0.008, 0.008, 1.1, 6), lam(0x7a5a30), CX - 0.2, 0.93, CZ - 0.35); stick.rotation.z = Math.PI / 2; stick.rotation.y = 0.2;
+        /* the chili-dog cart at the street end */
+        var cart = cvTex(256, 96, function (g, w, h) { g.fillStyle = '#f4ead0'; g.fillRect(0, 0, w, h); g.fillStyle = '#b02020'; g.font = 'bold 36px Arial Black, Arial, sans-serif'; g.textAlign = 'center'; g.fillText('CHILI DOGS', w / 2, 42); g.fillStyle = '#1e2a4a'; g.font = 'bold 26px Arial, sans-serif'; g.fillText('15\u00a2  \u00b7  HOT', w / 2, 80); });
+        var KX = -1212.4, KZ = -1811.2;
+        box(1.5, 0.85, 0.75, KX, 0.25, KZ, 0xd8d0bc, { surface: 'metal' });
+        mk(new THREE.PlaneGeometry(1.4, 0.52), lam(0xffffff, { map: cart }), KX - 0.756, 0.7, KZ).rotation.y = -Math.PI / 2;
+        [-0.55, 0.55].forEach(function (o) { var wh = mk(new THREE.CylinderGeometry(0.25, 0.25, 0.06, 16), lam(0x2a2a2a), KX + o, 0.25, KZ + 0.4); wh.rotation.x = Math.PI / 2; });
+        mk(new THREE.CylinderGeometry(0.02, 0.02, 1.5, 6), lam(0x8a8a8a), KX, 1.1 + 0.75, KZ);
+        var um = mk(new THREE.ConeGeometry(1.0, 0.4, 12, 1, true), lam(0xffffff, { side: THREE.DoubleSide, map: cvTex(128, 16, function (g, w, h) { for (var j = 0; j < 12; j++) { g.fillStyle = j % 2 ? '#f0e8d8' : '#c02a2a'; g.fillRect(j * w / 12, 0, w / 12 + 1, h); } }) }), KX, 2.75, KZ);
+        /* potted palms at the corners */
+        var fr = lam(0x3e7a34, { side: THREE.DoubleSide });
+        [[X0 + 0.6, Z1 - 0.8], [X1 - 0.6, Z0 + 0.8], [X1 - 0.6, Z1 - 0.8]].forEach(function (p) {
+            mk(new THREE.CylinderGeometry(0.32, 0.24, 0.5, 14), lam(0xb06a3a), p[0], 0.12 + 0.25, p[1]);
+            for (var f = 0; f < 7; f++) { var a = f / 7 * Math.PI * 2, fl = mk(new THREE.PlaneGeometry(0.22, 1.0), fr, p[0] + Math.sin(a) * 0.35, 1.05, p[1] + Math.cos(a) * 0.35); fl.rotation.set(0.9, a, 0, 'YXZ'); } });
+    },
     /* v152: the Wharf 9 gate on the wharf side of Wharf Road (gate line z=-214.2, opening x 56..66), and m21's picket in front of it */
     _wharfGate: function () {
         var self = this, sh = this.shift || { dx: 0, dz: 0 };
@@ -47814,8 +47891,8 @@ var Missions = {
 
         /* ---------------- M19 THE PALMS ---------------- */
         var PL = this._front('palms', 3), PLR = this._roadPt(PL.x, PL.z);
-        var plV = [PL.x + PL.nx * 1.2 + PL.rx * 1.6, PL.z + PL.nz * 1.2 + PL.rz * 1.6], plL = [PL.x - PL.rx * 0.4, PL.z - PL.rz * 0.4];
-        var plS = [PL.x - PL.rx * 2.8 - PL.nx * 0.6, PL.z - PL.rz * 2.8 - PL.nz * 0.6];
+        var PG = [-1204.0, -1808.4];   /* v153: the Palms' garden room (World._palmsGarden) - was the pavement out front */
+        var plV = [-1207.4, -1809.6], plL = [-1202.4, -1809.2], plS = [-1204.3, -1807.6], plH = [-1201.2, -1811.2];
         var RO = this._front('rosalie', 2);
         this.JOBS.m19_the_palms = {
             id: 'm19_the_palms', number: 19, chapter: 'CHAPTER FIVE', name: 'THE PALMS',
@@ -47825,12 +47902,12 @@ var Missions = {
             onStart: function () { self._toNight(); },
             steps: [
                 { type: 'drive', text: 'DRIVE TO THE PALMS', sub: 'Cross the causeway to {the Palms} on the mainland.', at: PLR, radius: 28 },
-                { type: 'reach', text: 'FIND SAL INSIDE THE PALMS', sub: 'Find {Sal} at the Palms.', at: [PL.x, PL.z], radius: 8,
-                  scene: this._scene({
-                      card: 'CHAPTER FIVE', sub: 'THE PALMS',
+                { type: 'reach', text: 'FIND SAL AT THE PALMS', sub: 'Find {Sal} in the Palms’ garden room.', at: PG, radius: 8,
+                  scene: this._lifted(this._scene({
+                      card: 'CHAPTER FIVE', sub: 'THE PALMS', establish: -2.0,
                       vinny: { at: plV, face: plL },
                       cast: [C('varnell', plL[0], plL[1], plV[0], plV[1]), C('saljr', plS[0], plS[1], plV[0], plV[1], { pose: 'seated' }),
-                             C('heavy', plL[0] + PL.rx * 2.6, plL[1] + PL.rz * 2.6, plV[0], plV[1], { pose: 'arms' })],
+                             C('heavy', plH[0], plH[1], plV[0], plV[1], { pose: 'arms' })],
                       lines: [
                           ['LYLE VARNELL', 'Lyle Varnell. You’re in Galveston County now, friend. Different laws. Mostly mine.'],
                           ['VINCENT MORETTI', 'I’m here for Sal Bevilacqua.'],
@@ -47839,7 +47916,7 @@ var Missions = {
                           ['VINCENT MORETTI', 'The Don will pay what’s fair.'],
                           ['LYLE VARNELL', 'The Don doesn’t know. That’s the whole charm of the situation. Boys?']
                       ]
-                  }) },
+                  })) },
                 { type: 'fight', text: 'VARNELL’S BOYS', sub: 'Get {Sal} out of the Palms.', at: [PL.x, PL.z], radius: 50,
                   spawns: [[PL.x - PL.nx * 12 + PL.rx * 6, PL.z - PL.nz * 12 + PL.rz * 6], [PL.x - PL.nx * 12 - PL.rx * 6, PL.z - PL.nz * 12 - PL.rz * 6],
                            [PL.x + PL.nx * 8 + PL.rx * 12, PL.z + PL.nz * 8 + PL.rz * 12], [PL.x + PL.nx * 10 - PL.rx * 14, PL.z + PL.nz * 10 - PL.rz * 14], [PL.x + PL.nx * 18, PL.z + PL.nz * 18]] },
