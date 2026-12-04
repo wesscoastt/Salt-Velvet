@@ -36385,11 +36385,14 @@ var Vehicles = {
         if (!this.envU) {
             this.envU = { uZen: { value: new THREE.Color(0x6d8fb0) }, uHor: { value: new THREE.Color(0xc8ccc8) },
                           uGnd: { value: new THREE.Color(0x3a3834) }, uSun: { value: new THREE.Vector3(0.3, 0.8, 0.2) },
-                          uSunC: { value: new THREE.Color(0xffffff) } };
+                          uSunC: { value: new THREE.Color(0xffffff) }, uCube: { value: null }, uCubeOn: { value: 0 } };
+            /* v139: the street in the cube - see _cubeStep */
+            this._cubeRT = new THREE.WebGLCubeRenderTarget(128, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter });
+            this.envU.uCube.value = this._cubeRT.texture;
         }
         return this.envU;
     },
-    ENV_GLSL: 'uniform vec3 uZen; uniform vec3 uHor; uniform vec3 uGnd; uniform vec3 uSun; uniform vec3 uSunC;\n' +
+    ENV_GLSL: 'uniform vec3 uZen; uniform vec3 uHor; uniform vec3 uGnd; uniform vec3 uSun; uniform vec3 uSunC; uniform samplerCube uCube; uniform float uCubeOn; float gCubeBias = 0.0;\n' +
         'vec3 carEnv(vec3 d) {\n' +
         '  float y = d.y; vec3 c;\n' +
         '  if (y > 0.0) { c = mix(uHor, uZen, pow(clamp(y, 0.0, 1.0), 0.55)); }\n' +
@@ -36397,6 +36400,7 @@ var Vehicles = {
         '  float a = atan(d.z, d.x);\n' +
         '  float bh = 0.03 + 0.1 * fract(sin(floor(a * 18.0) * 43.17) * 917.3);\n' +
         '  c = mix(c, uHor * 0.42, step(0.0, y) * step(y, bh) * 0.75);\n' +
+        '  if (uCubeOn > 0.5) { c = textureCube(uCube, d, gCubeBias).rgb; }\n' +
         '  c += pow(max(dot(d, normalize(uSun)), 0.0), 220.0) * uSunC * 2.5;\n' +
         '  return c; }\n',
     paintMat: function (F, two) {
@@ -36429,6 +36433,7 @@ var Vehicles = {
                     '  if (vMat > 1.5 && vMat < 2.5 && uHW < 50.0) { nb = normalize(normal + (viewMatrix * vec4(0.0, sin(vObj.y * 40.0) * 0.6, 0.0, 0.0)).xyz); }\n' +
                     '  vec3 rw = inverseTransformDirection(reflect(-vd, nb), viewMatrix);\n' +
                     '  float fres = pow(1.0 - clamp(dot(vd, normal), 0.0, 1.0), 3.0);\n' +
+                    '  gCubeBias = vMat > 0.5 && vMat < 1.5 ? 1.6 : 0.0;\n' +
                     '  vec3 env = carEnv(rw);\n' +
                     '  float r = vMat < 0.5 ? 0.0 : vMat < 1.5 ? 0.06 + 0.62 * fres : vMat < 2.5 ? 0.9 : vMat < 3.5 ? 0.03 + 0.12 * fres : 0.0;\n' +
                     '  vec3 tint = vMat > 1.5 && vMat < 2.5 ? mix(vec3(1.0), diffuseColor.rgb * 1.3, 0.25) : vec3(1.0);\n' +
@@ -36460,6 +36465,34 @@ var Vehicles = {
             E.uSun.value.copy(World.sun.position).normalize();
             E.uSunC.value.copy(World.sun.color).multiplyScalar(Math.min(1.2, World.sun.intensity || 1) * (World.sun.position.y > 0 ? 1 : 0));
         }
+        this._cubeStep();
+    },
+    /* one face of the street cube a frame, from the camera (raised to a body's height); shadows are
+       not redrawn for it, and the cars and the player are left out so no car mirrors its own body */
+    _cubeStep: function (force) {
+        var R = typeof Game !== 'undefined' ? Game.renderer : null, cam = R ? Game.camera : null, E = this._env();
+        if (!R || !cam || World.quality === 'low' || this.noCube) { E.uCubeOn.value = 0; return; }
+        if (!this._cubeCam) { this._cubeCam = new THREE.CubeCamera(0.3, 150, this._cubeRT); this._cubeF = -1; this._cubeTick = 0; this._cubeAt = -99; }
+        var cc = this._cubeCam, i, hid = [], rt = this._cubeRT, now = (typeof SV !== 'undefined' && SV.clock) ? SV.clock.elapsed : 0;
+        if (!force) {
+            this._cubeTick = (this._cubeTick + 1) % (World.quality === 'med' ? 8 : 4);
+            if (this._cubeTick !== 0) { return; }
+            /* between cubes: start a new one only once the camera has moved on, or the light has */
+            if (this._cubeF === 5 && E.uCubeOn.value && cc.position.distanceToSquared(cam.position) < 6.25 + Math.max(0, 1.3 - cam.position.y) * 9 && now - this._cubeAt < 8) { return; }
+        }
+        var f = this._cubeF = (this._cubeF + 1) % 6;
+        if (f === 0) { cc.position.copy(cam.position); cc.position.y = Math.max(cc.position.y, 1.3); cc.updateMatrixWorld(true); this._cubeAt = now; }
+        for (i = 0; i < this.list.length; i++) { var vr = this.list[i].root; if (vr && vr.visible) { vr.visible = false; hid.push(vr); } }
+        if (typeof Player !== 'undefined' && Player.rig && Player.rig.root.visible) { Player.rig.root.visible = false; hid.push(Player.rig.root); }
+        var prev = R.getRenderTarget(), au = R.shadowMap.autoUpdate;
+        R.shadowMap.autoUpdate = false;
+        rt.texture.generateMipmaps = f === 5;
+        R.setRenderTarget(rt, f);
+        R.render(Game.scene, cc.children[f]);
+        R.setRenderTarget(prev);
+        R.shadowMap.autoUpdate = au;
+        for (i = 0; i < hid.length; i++) { hid[i].visible = true; }
+        if (f === 5) { E.uCubeOn.value = 1; }
     },
     /* the door's own glass: both faces, so it is still there seen from the seat (v122) */
     doorGlassMat: function () {
