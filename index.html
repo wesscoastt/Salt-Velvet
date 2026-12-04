@@ -7409,7 +7409,7 @@ function sleeve(d       , s        , sp            )       {
   const x0 = s * d.m.shX;
   // v121: a tailored sleeve head rounds into the shoulder; it stood 3.6cm proud of it, square
   const tailored = sp.type === 'fitted';
-  const top = SH_Y + (tailored ? 0.02 : sp.type === 'puff' ? 0.026 : 0.036);   // v128: a puff sat 3.6cm up like a pad
+  const top = SH_Y + (tailored ? 0.02 : sp.type === 'puff' ? 0.016 : 0.036);   // v138: a puff at 2.6cm stood up square beside the neck   // v128: a puff sat 3.6cm up like a pad
   const ease = 0.007;
   let end = WRIST_Y + 0.012;
   if (sp.type === 'rolled') end = EL_Y - 0.06;
@@ -7421,12 +7421,12 @@ function sleeve(d       , s        , sp            )       {
     if (y > SH_Y) {
       // Dome over the shoulder.
       const k = Math.min(1, (y - SH_Y) / (top - SH_Y));
-      return (ARM.at(SH_Y) * w + ease + (sp.type === 'slashed' ? 0.012 : sp.type === 'puff' ? 0.005 : 0)) * Math.sqrt(Math.max(0, 1 - k * k));
+      return (ARM.at(SH_Y) * w + ease + (sp.type === 'slashed' ? 0.012 : 0)) * Math.sqrt(Math.max(0, 1 - k * k));
     }
     let r = ARM.at(y) * w + ease;
     if (sp.type === 'puff') {
       const k = smoothstep(SH_Y, EL_Y - 0.03, y);
-      r += 0.012 * Math.sin(Math.min(1, k * 1.08) * Math.PI * 0.95 + 0.15) + 0.0025 * Math.sin(theta * 9);
+      r += 0.008 * Math.sin(Math.min(1, k * 1.08) * Math.PI * 0.95 + 0.15) + 0.002 * Math.sin(theta * 9);
     }
     if (sp.type === 'slashed' && y > EL_Y + 0.02) {
       const k = smoothstep(SH_Y + 0.01, EL_Y + 0.03, y);
@@ -7447,12 +7447,12 @@ function sleeve(d       , s        , sp            )       {
   // The arm hangs a little away from the body below the shoulder.
   // v123: a tailored sleeve head leans in under the jacket's shoulder: its outside rounds over from
   // the arm into the shoulder line instead of standing up beside it like a pad
-  const cx = (y        ) => x0 + s * smoothstep(SH_Y, EL_Y, y) * 0.008 - (tailored ? s * smoothstep(SH_Y - 0.09, top, y) * 0.042 : 0);
+  const cx = (y        ) => x0 + s * smoothstep(SH_Y, EL_Y, y) * 0.008 - (tailored ? s * smoothstep(SH_Y - 0.09, top, y) * 0.042 : sp.type === 'puff' ? s * smoothstep(SH_Y - 0.07, top, y) * 0.026 : 0);   // v138: the puff's head leans in and rounds over into the shoulder
   const seams           = [];
   const cuffH = 0.035;
   if (sp.cuff && (sp.type === 'fitted' || sp.type === 'slashed')) seams.push(end + cuffH);
   if (sp.type === 'slashed') seams.push(EL_Y + 0.02);
-  const base = [...range(SH_Y - 0.02, top, 4), ...range(EL_Y + 0.05, SH_Y - 0.02, 4), ...range(EL_Y - 0.05, EL_Y + 0.07, tailored ? 16 : 4), ...range(end, EL_Y - 0.05, Math.max(2, Math.round((EL_Y - 0.05 - end) / 0.05)))];
+  const base = [...range(SH_Y - 0.02, top, sp.type === 'puff' || tailored ? 7 : 4), ...range(EL_Y + 0.05, SH_Y - 0.02, 4), ...range(EL_Y - 0.05, EL_Y + 0.07, tailored ? 16 : 4), ...range(end, EL_Y - 0.05, Math.max(2, Math.round((EL_Y - 0.05 - end) / 0.05)))];
   const uniq = [...new Set(base.map((y) => Math.round(y * 1e5) / 1e5))].filter((y) => y >= end && y <= top).sort((a, b) => a - b);
   const ys = withSeams(uniq, seams.filter((y) => y > end && y < top));
   const outer = [...ys].reverse();
