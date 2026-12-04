@@ -33587,16 +33587,20 @@ var QHeads = {
         var tint = 'vec3(' + [q.r / b.r, q.g / b.g, q.b / b.b].map(function (v) { return Math.pow(v, k).toFixed(4); }).join(',') + ')';
         var key = sx + tint;
         if (this._m[key]) { return this._m[key]; }
+        var nl = this._neckMat(hex).color, neckC = 'vec3(' + [nl.r, nl.g, nl.b].map(function (v) { return v.toFixed(4); }).join(',') + ')';
         var m = new THREE.MeshStandardMaterial({ map: this._tex((sx === 'f' ? 'female' : 'male') + '_col'), normalMap: this._tex((sx === 'f' ? 'female' : 'male') + '_nrm'), roughness: 0.62, metalness: 0 });
         /* below the jaw only a round neck column stays: the kit's mesh runs on into the tops of the
            shoulders, which came out through the back of the Kynd jackets */
         m.onBeforeCompile = function (sh) {
             sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vQ = position;');
             sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ;')
-                .replace('void main() {', 'void main() {\n float qk = smoothstep(-0.07, 0.05, vQ.y);\n if ((vQ.y < -0.085 || (vQ.y < 0.05 && vQ.z < -0.01)) && length(vec2(vQ.x / mix(0.05, 0.078, qk), (vQ.z + 0.01) / mix(0.056, 0.1, qk))) > 1.0) discard;')
-                .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= ' + tint + ';');
+                .replace('void main() {', 'void main() {\n float qk = smoothstep(-0.07, 0.05, vQ.y);\n if ((vQ.y < -0.085 || (vQ.y < 0.05 && vQ.z < -0.01)) && length(vec2(vQ.x / (mix(0.05, 0.078, qk) + 0.09 * qk * qk * qk * qk), (vQ.z + 0.01) / (mix(0.056, 0.1, qk) + 0.09 * qk * qk * qk * qk))) > 1.0) discard;')
+                .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= ' + tint + ';\n' +
+                    /* v143: the back and sides of the head, and under the jaw, ease into the neck tube's own flat tone above the seam, so the two meet at one colour (a lift matched by eye left a line behind the ear) */
+                    ' float nkw = max(smoothstep(0.03, -0.05, vQ.y) * smoothstep(0.02, -0.03, vQ.z), smoothstep(-0.07, -0.1, vQ.y));\n' +
+                    ' diffuseColor.rgb = mix(diffuseColor.rgb, ' + neckC + ', nkw * 0.9);');
         };
-        m.customProgramCacheKey = function () { return 'qh_skin6_' + tint; };
+        m.customProgramCacheKey = function () { return 'qh_skin8_' + tint; };
         return (this._m[key] = m);
     },
     _hairMat: function (tex, hex) {
@@ -37931,11 +37935,11 @@ var Combat = {
         this._mf = []; this._mfI = 0; this._ms = []; this._msI = 0;
         for (i = 0; i < 10; i++) {
             var fsp = new THREE.Sprite(new THREE.SpriteMaterial({ map: starT, color: 0xffe6b0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }));
-            fsp.visible = false; fsp.frustumCulled = false; this.scene.add(fsp); this._mf.push({ s: fsp, life: 0 });
+            fsp.visible = false; fsp.frustumCulled = false; fsp.raycast = function () {}; this.scene.add(fsp);   /* v143: no rays */ this._mf.push({ s: fsp, life: 0 });
         }
         for (i = 0; i < 24; i++) {
             var ssp = new THREE.Sprite(new THREE.SpriteMaterial({ map: puffT, color: 0xd8d4cc, transparent: true, opacity: 0, depthWrite: false }));
-            ssp.visible = false; ssp.frustumCulled = false; this.scene.add(ssp); this._ms.push({ s: ssp, life: 0, v: new THREE.Vector3() });
+            ssp.visible = false; ssp.frustumCulled = false; ssp.raycast = function () {}; this.scene.add(ssp); this._ms.push({ s: ssp, life: 0, v: new THREE.Vector3() });
         }
     },
 
