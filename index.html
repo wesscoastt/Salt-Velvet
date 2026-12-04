@@ -46971,6 +46971,21 @@ var Missions = {
         sh._estScore = best;
     },
     _lifted: function (sc) { sc.lift = true; return sc; },   /* v150 */
+    /* v162: Lena's kitchen - in-room cameras for a scene with someone seated at (297.8, 162.3) and Vinny at (299.6, 163.4) */
+    _kitchenCams: function (sc) {
+        if (!sc || !sc.shots) { return sc; }
+        var SEAT = [[[300.35, 1.72, 163.45], [300.25, 1.7, 163.38], [297.8, 1.22, 162.3]], [[301.5, 1.4, 160.7], [301.3, 1.38, 160.85], [297.8, 1.22, 162.3]]];
+        var VIN = [[297.05, 1.5, 161.55], [297.15, 1.5, 161.65], [299.6, 1.6, 163.4]], n = 0;
+        sc.shots.forEach(function (sh) {
+            if (!sh.look || sh._est || sh.card) { return; }
+            var p = null;
+            if (Math.abs(sh.look[0] - 297.8) < 0.8 && Math.abs(sh.look[2] - 162.3) < 0.8) { p = SEAT[n++ % 2]; }
+            else if (Math.abs(sh.look[0] - 299.6) < 0.8 && Math.abs(sh.look[2] - 163.4) < 0.8) { p = VIN; }
+            if (p) { sh.from = p[0]; sh.to = p[1]; sh.look = p[2]; sh.lookTo = p[2]; }
+        });
+        sc.lift = true;
+        return sc;
+    },
     _scene: function (o) {
         var cast = o.cast || [], shots = [], i, who = {}, k;
         for (i = 0; i < cast.length; i++) { who[cast[i].name] = cast[i].at; }
@@ -48976,6 +48991,7 @@ var Missions = {
             }
         };
 
+        (function (J) { J.steps.forEach(function (st) { if (st.text === 'GO IN TO YOUR MOTHER') { self._kitchenCams(st.scene); } }); })(this.JOBS.m28_ma);   /* v162 */
         /* ---------------- M36 THE KITCHEN ---------------- */
         var HOME = [World.spawns.player.x, World.spawns.player.z], HR = this._roadPt(HOME[0], HOME[1] + 6);
         var KD = [297.8, 162.3], KL = [299.7, 161.15], KV = [299.6, 163.4];
@@ -49578,6 +49594,7 @@ var Missions = {
             }
         };
 
+        (function (J) { J.steps.forEach(function (st) { if (st.text === 'GIVE MA THE ENVELOPE') { self._kitchenCams(st.scene); } }); })(this.JOBS.m45_last_envelope);   /* v162 */
         this.ORDER = this.ORDER.concat(['m45_last_envelope', 'm46_the_wheel']);
     },
 
@@ -52925,6 +52942,15 @@ var Cinema = {
         if (scene.lift && !scene._lifted && World.groundY) {   /* v150: cameras and eyelines up by the floor under them (the cast are stood on it at render) */
             scene._lifted = true;
             scene.shots.forEach(function (sh) { ['from', 'to', 'look', 'lookTo'].forEach(function (k) { var v = sh[k]; if (v) { sh[k] = [v[0], v[1] + World.groundY(v[0], v[2]), v[2]]; } }); });
+        }
+        if (!scene.lift && !scene._autoLift && World.groundY) {   /* v162: each shot up by the floor under what it looks at */
+            scene._autoLift = true;
+            scene.shots.forEach(function (sh) {
+                if (sh._est || !sh.look || Math.abs(sh.look[0]) > 5000 || Math.abs(sh.look[2]) > 5000) { return; }
+                var g = World.groundY(sh.look[0], sh.look[2]);
+                if (!(g > 0.04 && g < 1.2)) { return; }
+                ['from', 'to', 'look', 'lookTo'].forEach(function (k) { var v = sh[k]; if (v) { sh[k] = [v[0], v[1] + g, v[2]]; } });
+            });
         }
         try { this._unwall(scene); } catch (e) { }   /* v156 */
         /* the marks: every cast position and Vinny's; extras standing on them walk off */
