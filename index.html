@@ -8596,7 +8596,11 @@ function trousers(d       , c             , kind        )       {
         r *= 1 + 0.07 * Math.pow(Math.max(0, Math.cos(th)), 10);
         const cuff = y < 0.075 ? 0.004 : 0;
         const drop = y < 0.06 ? -Math.max(0, -Math.cos(th)) * 0.012 : 0;
-        return out.set(x0 + Math.sin(th) * (r + cuff) - (y > 0.5 ? s * 0.004 : 0), y + drop, Math.cos(th) * (r + cuff) * 1.05);
+        // v127: near the top the two legs (0.1 round, 0.085 off centre) ran through each other, and the
+        // inner side of each, facing sideways, showed over the fly as a dark panel. The inner half is
+        // drawn in to meet the centre line; the seat makes the front between them.
+        const inner = s * Math.sin(th) < 0 ? lerp(1, Math.min(1, (m.hipX - 0.003) / (r + cuff)), smoothstep(0.68, 0.84, y)) : 1;
+        return out.set(x0 + Math.sin(th) * (r + cuff) * inner - (y > 0.5 ? s * 0.004 : 0), y + drop, Math.cos(th) * (r + cuff) * 1.05);
       },
       paint: (_th, y) => ({ c: y < 0.075 ? shade(c, 0.86) : c, kind }),
       weights: (p) => footWeights(p, s),
@@ -8611,9 +8615,15 @@ function trousers(d       , c             , kind        )       {
     flip: true,
     at: (th, y, out) => {
       const k = smoothstep(0.83, 0.95, y);
-      return out.set(Math.sin(th) * lerp(0.12, 0.178, k) * w, y, Math.cos(th) * lerp(0.07, 0.13, k) * w);
+      // v127: flush with the front of the legs (0.105); at 0.13 it stood out over the fly as a dark
+      // panel with its own edge. The seat keeps its fullness behind.
+      const zr = Math.cos(th) > 0 ? lerp(0.06, 0.104, k) : lerp(0.07, 0.13, k);
+      return out.set(Math.sin(th) * lerp(0.12, 0.178, k) * w, y, Math.cos(th) * zr * w);
     },
     paint: () => ({ c, kind }),
+    // v127: the seat flares out upward, so its front faced the ground and shaded as a dark panel over
+    // the fly; it hangs, so shade it as if it hung straight like the legs beside it
+    normalY: 0.15,
     weights: () => [BI.pelvis, 1],
   });
 }
@@ -9622,8 +9632,10 @@ function grid(b        , s          )       {
     }
   }
   for (let k = 0; k < N.length; k += 3) {
-    const l = Math.hypot(N[k], N[k + 1], N[k + 2]) || 1;
-    b.nrm.push(N[k] / l, N[k + 1] / l, N[k + 2] / l);
+    // v127: s.normalY scales the vertical part of the shading normal (0 = shade as if it hung straight)
+    const ny = s.normalY !== undefined ? N[k + 1] * s.normalY : N[k + 1];
+    const l = Math.hypot(N[k], ny, N[k + 2]) || 1;
+    b.nrm.push(N[k] / l, ny / l, N[k + 2] / l);
   }
   for (const k of local) b.idx.push(base + k);
 }
