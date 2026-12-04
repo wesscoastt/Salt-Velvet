@@ -33636,7 +33636,7 @@ var QHeads = {
        taken up to the jaw, set curls, the hair drawn up into a bun at the nape or a ponytail;
        'shoulder' and 'half_up' wear the cut as it is. Head space: the crown at y 0.23, the jaw -0.14 */
     _style: function (g, st, key) {
-        if (st !== 'bob' && st !== 'curly' && st !== 'bun' && st !== 'ponytail') { return g; }
+        if (st !== 'bob' && st !== 'curly' && st !== 'bun' && st !== 'ponytail' && st !== 'mcurly' && st !== 'pomp') { return g; }
         key = 'style' + st + key;
         if (this._g[key]) { return this._g[key]; }
         var P = Array.from(g.attributes.position.array), N = Array.from(g.attributes.normal.array), U = Array.from(g.attributes.uv.array);
@@ -33646,13 +33646,24 @@ var QHeads = {
         var bu = 0.5, bv = 0.5, best = 1e9;
         for (i = 0; i < n; i++) { var dd = Math.abs(P[i * 3]) + Math.abs(P[i * 3 + 1] - 0.12) + Math.abs(P[i * 3 + 2] + 0.14); if (dd < best) { best = dd; bu = U[i * 2]; bv = U[i * 2 + 1]; } }
         /* draw the length up: below 'pivot' the hair is squashed toward it (and in to the head) */
-        var pivot = st === 'bob' || st === 'curly' ? 0.0 : st === 'bun' ? 0.05 : 0.09, keep = st === 'bob' ? 0.45 : st === 'curly' ? 0.5 : 0.22;
+        var pivot = st === 'mcurly' || st === 'pomp' ? -9 : st === 'bob' || st === 'curly' ? 0.0 : st === 'bun' ? 0.05 : 0.09, keep = st === 'bob' ? 0.45 : st === 'curly' ? 0.5 : 0.22;
         for (i = 0; i < n; i++) {
             var x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2];
             if (y < pivot) {
                 var ny = pivot + (y - pivot) * keep, t = sm(pivot, pivot - 0.15, y);
                 var hug = st === 'bun' || st === 'ponytail' ? 1 - 0.07 * t : 1 - 0.03 * t;
                 x *= hug; z = z > 0.02 ? z : 0.02 + (z - 0.02) * hug; y = ny;
+            }
+            if (st === 'pomp') {
+                /* the front swept up and forward over the brow, the sides slicked flat */
+                var fr = sm(0.0, 0.09, z) * sm(0.12, 0.19, y);
+                y += 0.024 * fr; z += 0.012 * fr;
+                x *= 1 - 0.03 * sm(0.17, 0.05, y);
+            }
+            if (st === 'mcurly') {
+                var cm = Math.sin(x * 110 + 0.4) * Math.sin(y * 100 + 1.1) * Math.sin(z * 105);
+                var am = 0.004 * sm(0.05, 0.15, y);
+                x += N[i * 3] * cm * am; y += N[i * 3 + 1] * cm * am; z += N[i * 3 + 2] * cm * am;
             }
             if (st === 'curly') {
                 /* set curls: a lumpy surface, in and out along the normal */
@@ -33708,7 +33719,7 @@ var QHeads = {
         out.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3));
         out.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
         out.setIndex(I);
-        if (st === 'curly') { out.computeVertexNormals(); }
+        if (st === 'curly' || st === 'mcurly' || st === 'pomp') { out.computeVertexNormals(); }
         out.computeBoundingSphere();
         return (this._g[key] = out);
     },
@@ -33727,7 +33738,11 @@ var QHeads = {
         g.add(new THREE.Mesh(G(sx + 'brow', D.brow), this._hairMat(sx === 'f' ? 'hair2_col' : 'hair1_col', hc)));
         if (hair && D.hair[hair]) {
             var hg = G(sx + hair, D.hair[hair].g);
-            if (sx === 'f') { try { hg = this._style(hg, look.hairStyle || 'shoulder', sx + hair + JSON.stringify(S)); } catch (e) { if (window.console) { console.warn('qhead hair style', e); } } }
+            /* v135: the men's parted cut is worn three ways: parted, slicked up into a pompadour (about half,
+               by the person), or curly when the look says so */
+            var mst = null;
+            if (sx === 'm' && hair === 'Hair_SimpleParted') { var hh = 0, js = JSON.stringify([look.skin, look.hair, S]), q; for (q = 0; q < js.length; q++) { hh = (hh * 31 + js.charCodeAt(q)) | 0; } mst = look.hairStyle === 'curly' ? 'mcurly' : ((hh >>> 3) % 2 ? 'pomp' : null); }
+            if (sx === 'f' || mst) { try { hg = this._style(hg, sx === 'f' ? (look.hairStyle || 'shoulder') : mst, sx + hair + JSON.stringify(S)); } catch (e) { if (window.console) { console.warn('qhead hair style', e); } } }
             g.add(new THREE.Mesh(hg, this._hairMat(D.hair[hair].tex, hc)));
         }
         /* the neck: the kit's own runs into its shoulders and is cut back to a column, and the
