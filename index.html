@@ -24045,6 +24045,11 @@ var Actor = {
             P.push(this._B(0.12, 0.04, 0.012, 0, 0.8, 0.075, 'shirt'));
             if (has('nurse')) { P.push(this._B(0.2, 0.16, 0.012, 0, 0.5, 0.135, 'white')); }
             if (has('shawl')) { P.push(this._L('shawl', [[0.55, 0.21, 0.145], [0.72, 0.215, 0.13], [0.8, 0.14, 0.09]], 12, { capB: false, capT: false })); }
+            if (has('maid')) {   /* v165: the housekeeper's apron, its bib, a white collar */
+                P.push(this._L('white', [[0.1, 0.152, 0.118], [-0.12, 0.2, 0.16], [-0.42, 0.242, 0.202]], 8, { a0: -Math.PI * 0.3, a1: Math.PI * 0.3, capB: false, capT: false }));
+                P.push(this._L('white', [[0.1, 0.142, 0.112], [0.36, 0.178, 0.143, 0, 0.012], [0.5, 0.186, 0.142, 0, 0.02]], 6, { a0: -Math.PI * 0.17, a1: Math.PI * 0.17, capB: false, capT: false }));
+                P.push(this._L('white', [[0.772, 0.132, 0.092], [0.806, 0.112, 0.08]], 10, { a0: -Math.PI * 0.62, a1: Math.PI * 0.62, capB: false, capT: false }));
+            }
             return P;
         }
         if (!pal.shirtsleeves && !has('priest')) {
@@ -24113,7 +24118,7 @@ var Actor = {
         var head = part(HP, 'head');
         hips.add(head);
 
-        var skinArms = pal.swim || pal.dress;
+        var skinArms = pal.swim || (pal.dress && !pal.sleeves);   /* v165: a dress may have sleeves */
         function arm(side) {
             var pivot = new THREE.Group();
             pivot.rotation.order = 'YXZ';     /* swing forward, THEN turn in */
@@ -49139,7 +49144,7 @@ var Missions = {
     _defineChapterTen: function () {
         var self = this, C = function (k, x, z, fx, fz, e) { return self._castAt(k, x, z, fx, fz, e); };
         this.CAST.calloway = { name: 'AGENT CALLOWAY', pal: { coat: 0x3a3e46, trousers: 0x3a3e46, hat: 0x2a2a2e, tie: 0x2a2a2e, skin: 0xe0b48c, hair: 0x2a2018 } };
-        this.CAST.maid = { name: 'MRS. DELACROIX', pal: { dress: true, coat: 0x2a2a2e, shirt: 0xf0f0ec, hair: 0x2a2018, skin: 0x7a5238, noHat: true } };
+        this.CAST.maid = { name: 'MRS. DELACROIX', pal: { dress: true, sleeves: true, kit: 'maid', coat: 0x2c2f3a, shirt: 0xf0f0ec, hair: 0x2a2018, skin: 0x7a5238, noHat: true } };
 
         if (typeof Phones !== 'undefined') {
             Phones.CALLS.m37_warrant = [['DETECTIVE RILEY', 'I have a woman from the FBI in my office drinking my coffee and reading my files.'],
