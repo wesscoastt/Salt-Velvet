@@ -14438,6 +14438,7 @@ var World = {
         this._shiftHut();           /* v148 */
         this._malderaDock();        /* v149 */
         this._cathedralSteps();     /* v150 */
+        this._morettiGrave();       /* v151 */
         this._buildBar();
         this._buildProps();
         City.build();               /* the other thirteen districts */
@@ -14952,6 +14953,54 @@ var World = {
 
     /* ---------------------------------------- south side: the Pier 9 warehouse */
     /* v145: the Pier 9 office, in the back corner of the Wharf 9 warehouse (the ledger in Riley's mission) */
+    /* v151: Tommaso Moretti's grave, Magnolia Cemetery row nine (m18). Headstone at (-65.8, 144.5) facing +z, the bed to +z. */
+    _morettiGrave: function () {
+        var self = this, sh = this.shift || { dx: 0, dz: 0 };
+        function lam(hex, o) { var m = new THREE.MeshLambertMaterial({ color: hex }); if (o) { for (var k in o) { m[k] = o[k]; } } return m; }
+        function box(w, h, d, x, y, z, hex, o) { return self.addBox(w, h, d, x, y, z, typeof hex === 'number' ? lam(hex) : hex, o); }
+        function cvTex(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); var t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t; }
+        function add(mesh, x, y, z) { mesh.position.set(x + sh.dx, y, z + sh.dz); mesh.raycast = function () {}; mesh.castShadow = true; mesh.receiveShadow = true; self.scene.add(mesh); return mesh; }
+        var HX = -65.8, HZ = 144.5, k;
+        function speck(g, w, h, base) { g.fillStyle = base; g.fillRect(0, 0, w, h); for (var i = 0; i < w * h / 40; i++) { var v = 90 + ((i * 61) % 70); g.fillStyle = 'rgba(' + v + ',' + v + ',' + (v + 4) + ',0.35)'; g.fillRect((i * 37) % w, (i * 53) % h, 2, 2); } }
+        var granT = cvTex(64, 64, function (g, w, h) { speck(g, w, h, '#8c8c88'); });
+        var gran = lam(0xffffff, { map: granT });
+        /* the stone: plinth, slab, a rounded head */
+        box(0.98, 0.16, 0.38, HX, 0, HZ, gran, { surface: 'stone' });
+        box(0.76, 0.74, 0.16, HX, 0.16, HZ, gran, { surface: 'stone' });
+        var hg = new THREE.CylinderGeometry(0.38, 0.38, 0.16, 24, 1, false, 0, Math.PI); hg.rotateZ(Math.PI / 2); hg.rotateY(Math.PI / 2); add(new THREE.Mesh(hg, gran), HX, 0.9, HZ);
+        /* the inscription, cut and filled dark, on the face toward the bed */
+        var ins = cvTex(256, 256, function (g, w, h) { speck(g, w, h, '#8c8c88');
+            g.fillStyle = '#2a2a2a'; g.textAlign = 'center'; g.textBaseline = 'middle';
+            g.fillRect(w / 2 - 3, 10, 6, 34); g.fillRect(w / 2 - 13, 19, 26, 5);
+            g.font = 'bold 34px Georgia, serif'; g.fillText('TOMMASO', w / 2, 72); g.fillText('MORETTI', w / 2, 108);
+            g.font = '24px Georgia, serif'; g.fillText('1904 \u2013 1943', w / 2, 148);
+            g.font = 'italic 21px Georgia, serif'; g.fillText('Husband and Father', w / 2, 186);
+            g.font = '15px Georgia, serif'; g.fillText('RIPOSA IN PACE', w / 2, 224);
+            g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(0, 0, w, 3); });
+        add(new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.74), lam(0xffffff, { map: ins })), HX, 0.16 + 0.37, HZ + 0.081).castShadow = false;
+        /* the bed: granite kerbs, settled earth and a little grass */
+        var BZ0 = HZ + 0.2, BZ1 = HZ + 2.3, BW = 1.0;
+        box(0.1, 0.13, BZ1 - BZ0, HX - BW / 2, 0, (BZ0 + BZ1) / 2, gran, { solid: false, surface: 'stone' });
+        box(0.1, 0.13, BZ1 - BZ0, HX + BW / 2, 0, (BZ0 + BZ1) / 2, gran, { solid: false, surface: 'stone' });
+        box(BW + 0.1, 0.13, 0.1, HX, 0, BZ1, gran, { solid: false, surface: 'stone' });
+        var earth = cvTex(128, 256, function (g, w, h) { g.fillStyle = '#56462f'; g.fillRect(0, 0, w, h); var sd = 7; function rnd() { sd = (sd * 16807) % 2147483647; return sd / 2147483647; } for (var i = 0; i < 1400; i++) { var x = rnd() * w, y = rnd() * h, t = rnd(); g.fillStyle = t < 0.45 ? 'rgba(86,112,52,' + (0.35 + rnd() * 0.4) + ')' : t < 0.8 ? 'rgba(36,28,18,0.45)' : 'rgba(120,104,80,0.4)'; g.fillRect(x, y, 1 + rnd() * 2, 1 + rnd() * 3); } });
+        var bed = add(new THREE.Mesh(new THREE.BoxGeometry(BW - 0.1, 0.1, BZ1 - BZ0 - 0.05), lam(0xffffff, { map: earth })), HX, 0.05, (BZ0 + BZ1) / 2); bed.castShadow = false;
+        /* the lilies, a week gone, in kraft paper, lying against the stone; the card in the stems */
+        var G = new THREE.Group(); G.position.set(HX + 0.08 + sh.dx, 0.13, HZ + 0.52 + sh.dz); G.rotation.y = 0.35;
+        var paper = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 10, 1, true), lam(0x7a6448, { side: THREE.DoubleSide })); paper.rotation.x = Math.PI / 2; paper.position.set(0, 0.05, 0.17); G.add(paper);
+        var stemM = lam(0x4e6e32), petal = lam(0xf4efe2, { side: THREE.DoubleSide }), brown = lam(0xc8b080, { side: THREE.DoubleSide });
+        for (k = 0; k < 6; k++) { var a = (k - 2.5) * 0.2, st = new THREE.Mesh(new THREE.CylinderGeometry(0.005, 0.005, 0.42, 5), stemM); st.rotation.x = Math.PI / 2; st.rotation.y = a * 0.5; st.position.set(Math.sin(a) * 0.04, 0.045, 0.06); G.add(st);
+            var fl = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.15, 10, 1, true), (k === 1 || k === 4) ? brown : petal); fl.rotation.x = Math.PI / 2 - 0.35; fl.rotation.z = a * 0.6; fl.position.set(Math.sin(a) * 0.17, 0.07 + (k % 2) * 0.035, -0.17 - (k % 3) * 0.04); G.add(fl);
+            var lf = new THREE.Mesh(new THREE.PlaneGeometry(0.035, 0.16), stemM); lf.rotation.set(-Math.PI / 2, 0, a + 0.7); lf.position.set(Math.sin(a) * 0.1, 0.05, -0.05); G.add(lf); }
+        var cardT = cvTex(96, 64, function (g, w, h) { g.fillStyle = '#f2ecdc'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b8a880'; g.strokeRect(2, 2, w - 4, h - 4); g.fillStyle = '#1e2a4a'; g.font = 'italic 13px Georgia, serif'; g.textAlign = 'center';
+            g.fillText('Forgive me,', w / 2, 22); g.fillText('Tommaso.', w / 2, 38); g.font = 'bold italic 14px Georgia, serif'; g.fillText('S. B.', w / 2, 56); });
+        var card = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.08), lam(0xffffff, { map: cardT, side: THREE.DoubleSide })); card.rotation.set(-Math.PI / 2 + 0.45, 0, 0.15); card.position.set(0.05, 0.1, 0.0); G.add(card);
+        G.traverse(function (o) { o.raycast = function () {}; if (o.isMesh) { o.castShadow = true; } }); self.scene.add(G);
+        /* the row's marker: an iron stake with an enamel plate */
+        box(0.035, 0.75, 0.035, HX + 1.35, 0, HZ - 0.05, 0x1e1e1e, { solid: false, cast: false });
+        var plT = cvTex(64, 40, function (g, w, h) { g.fillStyle = '#e8e4da'; g.fillRect(0, 0, w, h); g.strokeStyle = '#1e2a4a'; g.lineWidth = 3; g.strokeRect(3, 3, w - 6, h - 6); g.fillStyle = '#1e2a4a'; g.font = 'bold 18px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('ROW 9', w / 2, h / 2 + 1); });
+        add(new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.14), lam(0xffffff, { map: plT, side: THREE.DoubleSide })), HX + 1.35, 0.72, HZ - 0.03).castShadow = false;
+    },
     /* v150: St. Vincent's front steps (m17). The facade is z=17 facing -z, the main door in a recess at z=16.75, x -51.5..-48.5. */
     _cathedralSteps: function () {
         var self = this, sh = this.shift || { dx: 0, dz: 0 };
@@ -47616,7 +47665,7 @@ var Missions = {
 
         /* ---------------- M18 CONFESSION ---------------- */
         var CM = this._front('cemetery', 2), CMS = Landmarks.SITES.cemetery, CMR = this._roadPt(CM.x, CM.z);
-        var GRAVE = this._clear(CMS[0] - 9, CMS[1] + 4, 0.6);
+        var HS = [-65.8, 144.5], GRAVE = [-65.8, 145.6];   /* v151: Tommaso's headstone and the middle of his bed (World._morettiGrave) - was _clear() by a stranger's tomb */
         this.JOBS.m18_confession = {
             id: 'm18_confession', number: 18, chapter: 'CHAPTER FIVE', name: 'CONFESSION',
             giver: 'FATHER O’MALLEY',
@@ -47625,7 +47674,7 @@ var Missions = {
             onStart: function () { self._morning(); },
             steps: [
                 { type: 'reach', text: 'MEET FATHER O’MALLEY ON THE STEPS', sub: 'Meet {Father O’Malley} on the cathedral steps.', at: [CA.x, CA.z], radius: 8,
-                  scene: this._scene({
+                  scene: this._lifted(this._scene({
                       card: 'CHAPTER FIVE', sub: 'CONFESSION',
                       vinny: { at: caV, face: caP },
                       cast: [C('omalley', caP[0], caP[1], caV[0], caV[1])],
@@ -47638,20 +47687,20 @@ var Missions = {
                           ['VINCENT MORETTI', 'Who is he?'],
                           ['FATHER O’MALLEY', 'A sinner. You’ll have to narrow it down.']
                       ]
-                  }) },
+                  })) },
                 { type: 'drive', text: 'DRIVE TO MAGNOLIA CEMETERY', sub: 'Drive to {Magnolia Cemetery}.', at: CMR, radius: 24 },
                 { type: 'reach', text: 'FIND YOUR FATHER’S GRAVE', sub: 'Find {Tommaso Moretti’s grave}, row nine.', at: GRAVE, radius: 3.5,
-                  scene: { letterbox: true, vinny: { at: [GRAVE[0] - 1.3, GRAVE[1] - 1.1], face: GRAVE }, shots: [
-                      { from: [GRAVE[0] + 3, 1.4, GRAVE[1] + 2.2], to: [GRAVE[0] + 2.2, 1.3, GRAVE[1] + 1.6], look: [GRAVE[0], 0.6, GRAVE[1]], hold: 4.0, who: 'VINCENT MORETTI', line: 'Tommaso Moretti. Nineteen-oh-four to nineteen forty-three. Husband and father.' },
-                      { from: [GRAVE[0] - 1.6, 0.9, GRAVE[1] + 1.8], to: [GRAVE[0] - 1.2, 0.85, GRAVE[1] + 1.4], look: [GRAVE[0], 0.3, GRAVE[1]], hold: 4.0, who: 'VINCENT MORETTI', line: 'Lilies. A week old, maybe less. Ma never buys lilies. She says they smell like funerals.' },
-                      { from: [GRAVE[0] + 0.8, 0.8, GRAVE[1] - 1.6], to: [GRAVE[0] + 0.6, 0.8, GRAVE[1] - 1.2], look: [GRAVE[0], 0.3, GRAVE[1]], hold: 4.6, who: 'VINCENT MORETTI', line: 'A card in the stems. "Forgive me, Tommaso." Initials. S.B.' }
+                  scene: { letterbox: true, vinny: { at: [HS[0] + 0.75, HS[1] + 2.9], face: [HS[0], HS[1]] }, shots: [
+                      { from: [HS[0] - 1.5, 1.3, HS[1] + 2.7], to: [HS[0] - 1.15, 1.22, HS[1] + 2.25], look: [HS[0], 0.62, HS[1]], hold: 4.0, who: 'VINCENT MORETTI', line: 'Tommaso Moretti. Nineteen-oh-four to nineteen forty-three. Husband and father.' },
+                      { from: [HS[0] - 0.75, 0.72, HS[1] + 1.45], to: [HS[0] - 0.6, 0.68, HS[1] + 1.2], look: [HS[0] + 0.08, 0.2, HS[1] + 0.5], hold: 4.0, who: 'VINCENT MORETTI', line: 'Lilies. A week old, maybe less. Ma never buys lilies. She says they smell like funerals.' },
+                      { from: [HS[0] + 0.45, 0.62, HS[1] + 0.95], to: [HS[0] + 0.36, 0.58, HS[1] + 0.82], look: [HS[0] + 0.1, 0.22, HS[1] + 0.5], hold: 4.6, who: 'VINCENT MORETTI', line: 'A card in the stems. "Forgive me, Tommaso." Initials. S.B.' }
                   ] } },
                 { type: 'fight', text: 'RATLINE MEN AT THE GATE', sub: 'Somebody followed you in. {Deal with them.}', at: GRAVE, radius: 50,
                   spawns: [[CM.x + CM.rx * 8, CM.z + CM.rz * 8], [CM.x - CM.rx * 8, CM.z - CM.rz * 8], [CM.x + CM.nx * 10, CM.z + CM.nz * 10], [CMS[0] + 14, CMS[1] - 10]] }
             ],
-            closing: { letterbox: true, vinny: { at: [GRAVE[0] - 1.3, GRAVE[1] - 1.1], face: GRAVE }, shots: [
-                { from: [GRAVE[0] + 4, 2.2, GRAVE[1] + 3], to: [GRAVE[0] + 5, 2.8, GRAVE[1] + 4], look: [GRAVE[0], 0.8, GRAVE[1]], hold: 4.4, who: 'VINCENT MORETTI', line: 'S.B. On a ledger and on a card, sixteen years apart. Same hand.' },
-                { from: [GRAVE[0] - 3, 2.0, GRAVE[1] + 4], to: [GRAVE[0] - 3.4, 2.4, GRAVE[1] + 5], look: [GRAVE[0], 0.8, GRAVE[1]], hold: 4.2, who: 'VINCENT MORETTI', line: 'Ferrara’s boys knew I’d be here. Somebody told them.' }
+            closing: { letterbox: true, vinny: { at: [HS[0] + 0.75, HS[1] + 2.9], face: [HS[0], HS[1]] }, shots: [
+                { from: [HS[0] + 3.6, 2.2, HS[1] + 5.2], to: [HS[0] + 4.4, 2.8, HS[1] + 6.2], look: [HS[0], 0.8, HS[1] + 1.4], hold: 4.4, who: 'VINCENT MORETTI', line: 'S.B. On a ledger and on a card, sixteen years apart. Same hand.' },
+                { from: [HS[0] - 3.2, 2.0, HS[1] + 5.0], to: [HS[0] - 3.7, 2.4, HS[1] + 6.0], look: [HS[0], 0.8, HS[1] + 1.4], hold: 4.2, who: 'VINCENT MORETTI', line: 'Ferrara’s boys knew I’d be here. Somebody told them.' }
             ] },
             failOn: { manhunt: true },
             optional: [{ id: 'quiet', text: 'KEEP THE LAW CALM', pay: 0 }],
