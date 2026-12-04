@@ -33860,7 +33860,7 @@ var Player = {
         if (this.weapon && this.rig._gunId !== this.weapon.id) { Actor.setGun(this.rig, this.weapon.id); }
         Actor.animate(this.rig, dt, this.jumpY > 0 ? 0 : this.speed01, {
             aiming: (this.aiming || (this.aimBlend > 0.5)) && !(inCover && this.peek < 0.35),
-            drawn: this.drawn,
+            drawn: this.drawn && !(typeof Cinema !== 'undefined' && Cinema.playing && !(Cinema.scene && Cinema.scene.armed)),   /* v163: holstered in a scene */
             crouch: crouch,
             cover: inCover ? { low: this.cover.low, side: this.coverSide || 1, peek: this.peek, moving: !!this.coverMoving } : null,
             reload: this.reloading > 0 && this.weapon ? 1 - this.reloading / this.weapon.reloadTime : -1,
