@@ -8725,10 +8725,44 @@ function suitOutfit(d       , police         )       {
     // The folded square standing out of the breast pocket.
     strip(d, torso, { theta0: 0.66, halfW: (y        ) => 0.022 * (1 - smoothstep(1.352, 1.39, y) * 0.6), y0: 1.346, y1: 1.388, lift: 0.005, paint: { c: C.linen, kind: KIND.linen }, step: 0.01 });
     // The tie's knot, snug under the collar.
-    torso.at(0, 1.525, 0.012, V);
-    ellipsoid(d.B.garment, V.clone(), [0.016, 0.017, 0.012], () => ({ c: shade(C.accent, 0.9), kind: KIND.velvet }), (p) => neckWeights(p, 1.5, 1.58), 10, 6);
+    tieKnot(d, torso, C.accent);
   }
   for (const s of [1, -1]         ) sleeve(d, s, { type: 'fitted', c: cloth, kind, cuff: C.linen, cuffKind: KIND.linen });
+}
+
+/** v129: a four-in-hand knot - a wedge, broad under the collar and narrowing to the blade, its
+ * front rounded, a dimple under it and the wrap crossing it on the slant (was a ball). */
+function tieKnot(d       , shell       , c       )       {
+  const y0 = 1.493, y1 = 1.545, NV = 10;
+  const P = new THREE.Vector3();
+  grid(d.B.garment, {
+    us: around(28, -Math.PI),
+    vs: [...Array(NV + 1).keys()],
+    wrapU: true,
+    at: (th, i, out) => {
+      const k = Math.round(i), t = k / NV;
+      if (k === 0 || k === NV) { const y = lerp(y0, y1, t); shell.at(0, y, 0.0025 + (k === 0 ? 0.006 : 0.009), P); return out.set(0, y, P.z); }
+      const y = lerp(y0, y1, t);
+      const hw = lerp(0.0085, 0.0175, Math.pow(t, 0.75)) * (k === 1 || k === NV - 1 ? 0.75 : 1);
+      const hd = lerp(0.0055, 0.0095, t) * (k === 1 || k === NV - 1 ? 0.75 : 1);
+      // a rounded rectangle in section, flat at the back where it lies on the shirt
+      const cx = Math.sin(th), cz = Math.cos(th);
+      const e = 0.6, sx = Math.sign(cx) * Math.pow(Math.abs(cx), e), sz = Math.sign(cz) * Math.pow(Math.abs(cz), e);
+      shell.at(0, y, 0.0025, P);
+      let z = P.z + hd + sz * hd * (cz < 0 ? 0.35 : 1);
+      // the dimple: a crease up from the blade into the lower third of the front
+      if (cz > 0) z -= 0.0035 * Math.exp(-Math.pow(cx / 0.25, 2)) * (1 - smoothstep(0.15, 0.5, t));
+      return out.set(sx * hw, y, z);
+    },
+    paint: (th, i) => {
+      const t = Math.round(i) / NV, cx = Math.sin(th);
+      // the wrap's edge runs down across the front on the slant
+      const wrap = cx * 0.6 + (t - 0.55) * 1.2;
+      return { c: shade(c, wrap > 0 ? 0.92 : 0.82), kind: KIND.velvet };
+    },
+    weights: (p) => neckWeights(p, 1.5, 1.58),
+    uv: (th, i) => [((th + Math.PI) / (Math.PI * 2)) * 2, Math.round(i) / NV],
+  });
 }
 
 /** Shirtsleeves: the shirt tucked into the trousers, sleeves rolled to the elbow, braces over. */
