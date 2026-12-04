@@ -33958,6 +33958,20 @@ var KyndPeople = {
     enabled: false,
     list: [],              /* rigs wearing a Kynd body */
     _pending: {},
+    _bq: [], _busy: null,   /* v146: the bake queue (one job at the worker at a time; urgent ones jump it) */
+    _post: function (key, look, urgent) {
+        var i, job = null;
+        for (i = 0; i < this._bq.length; i++) { if (this._bq[i].id === key) { job = this._bq.splice(i, 1)[0]; break; } }
+        if (!job) { if (this._busy === key) { return; } job = { id: key, look: look, stage: 'adult' }; }
+        /* urgent jobs keep their own order (nearest first), ahead of the prebake */
+        if (urgent) { job.u = true; for (i = 0; i < this._bq.length && this._bq[i].u; i++) { } this._bq.splice(i, 0, job); } else { this._bq.push(job); }
+        this._pump();
+    },
+    _pump: function () {
+        if (this._busy || !this._bq.length || !this.worker) { return; }
+        var job = this._bq.shift(); this._busy = job.id;
+        this.worker.postMessage(job);
+    },
     _qa: null, _qb: null, _qc: null, _qi: null,
 
     init: function () {
@@ -34035,13 +34049,14 @@ var KyndPeople = {
         var key = this.KA.bodyKey(look, 'adult');
         rig._kynd = { look: look, key: key, av: null, hidden: [] };
         if (this.KA.hasBody(key)) { this._attach(rig); return; }
-        if (this._pending[key]) { this._pending[key].push(rig); return; }
+        if (this._pending[key]) { this._pending[key].push(rig); this._post(key, look, true); return; }   /* queued by the prebake: to the front */
         this._pending[key] = [rig];
-        this.worker.postMessage({ id: key, look: look, stage: 'adult' });
+        this._post(key, look, true);
     },
     _baked: function (msg) {
         var rigs = this._pending[msg.id] || [], i;
         delete this._pending[msg.id];
+        if (this._busy === msg.id) { this._busy = null; } this._pump();
         if (msg.error) { if (window.console) { console.warn('kynd bake', msg.error); } return; }
         this.KA.primeBody(msg.data);
         for (i = 0; i < rigs.length; i++) { if (rigs[i]._kynd && !rigs[i]._kynd.av) { this._attach(rigs[i]); } }
@@ -34080,7 +34095,7 @@ var KyndPeople = {
         var scene = this._inScene(), now = SV.clock.elapsed || 0;
         if (scene && !this._wasScene) { this._sceneAt = now; this._wasScene = true; }
         if (!scene) { this._wasScene = false; }
-        return !scene || now - this._sceneAt < 0.8;
+        return !scene || now - this._sceneAt < 1.2;   /* v146: 1.2s (was 0.8) - room for one urgent bake behind the one at the worker */
     },
     _inScene: function () {
         return (typeof Cinema !== 'undefined' && Cinema.playing) || (typeof Intro !== 'undefined' && Intro.playing);
@@ -34098,7 +34113,7 @@ var KyndPeople = {
             var key = self.KA.bodyKey(look, 'adult');
             if (self.KA.hasBody(key) || self._pending[key]) { return; }
             self._pending[key] = [];
-            self.worker.postMessage({ id: key, look: look, stage: 'adult' });
+            self._post(key, look, false);
         });
         this._prebaked = looks.length;
     },
@@ -34248,7 +34263,8 @@ var KyndPeople = {
             if (d2 < n2 && r.root.visible) { near.push(r); }
             else if (r._kynd && r._kynd.on && (d2 > f2 || !r.root.visible)) { this._show(r, false); }
         }
-        near.sort(function (a, b) { return a._kyndD2 - b._kyndD2; });
+        /* v146: the story's people first - a street full of extras nearer the camera kept Lena out of the sixteen for eight seconds */
+        near.sort(function (a, b) { return (a.ownerId === 'cast' ? -1e9 : 0) + a._kyndD2 - ((b.ownerId === 'cast' ? -1e9 : 0) + b._kyndD2); });
         for (i = 0; i < near.length; i++) {
             r = near[i];
             if (i >= this.MAX) { if (r._kynd && r._kynd.on) { this._show(r, false); } continue; }
@@ -34321,6 +34337,8 @@ var KyndPeople = {
         if (!this.enabled) { return; }
         if (!this._prebaked) { try { this.prebake(); } catch (e) { } }
         this._lodT = (this._lodT || 0) - (dt || 0.016);
+        /* v146: a scene's first frame looks for bodies at once - its cast is new, and only its opening moment may change */
+        if (!this._wasScene && this._inScene()) { this._lodT = 0; }
         if (this._lodT <= 0) { this._lodT = 0.5; this._lod(); }
         /* Vinny first: authored, not rolled */
         if (!this._vinny && typeof Player !== 'undefined' && Player.rig) {
