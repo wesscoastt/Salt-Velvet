@@ -14436,6 +14436,7 @@ var World = {
         this._buildWarehouse();
         this._pier9Office();        /* v145 */
         this._shiftHut();           /* v148 */
+        this._malderaDock();        /* v149 */
         this._buildBar();
         this._buildProps();
         City.build();               /* the other thirteen districts */
@@ -14950,6 +14951,93 @@ var World = {
 
     /* ---------------------------------------- south side: the Pier 9 warehouse */
     /* v145: the Pier 9 office, in the back corner of the Wharf 9 warehouse (the ledger in Riley's mission) */
+    /* v149: Maldera Import's receiving door on Wharf 9 (m14's crates). The front wall is z=-131, facing -z. */
+    _malderaDock: function () {
+        var self = this, sh = this.shift || { dx: 0, dz: 0 };
+        function lam(hex, o) { var m = new THREE.MeshLambertMaterial({ color: hex }); if (o) { for (var k in o) { m[k] = o[k]; } } return m; }
+        function box(w, h, d, x, y, z, hex, o) { return self.addBox(w, h, d, x, y, z, typeof hex === 'number' ? lam(hex) : hex, o); }
+        function cvTex(w, h, draw) { var c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); var t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; }
+        function add(mesh, x, y, z) { mesh.position.set(x + sh.dx, y, z + sh.dz); mesh.raycast = function () {}; mesh.castShadow = true; mesh.receiveShadow = true; self.scene.add(mesh); return mesh; }
+        var WZ = -131, DX = 114.6, DW = 4.0, GAP = 1.15, k;
+        /* the apron: a slab of oil-stained concrete in front of the door */
+        var oil = cvTex(256, 128, function (g, w, h) { g.fillStyle = '#6e6a62'; g.fillRect(0, 0, w, h); for (var i = 0; i < 9; i++) { var gr = g.createRadialGradient(40 + i * 23 + (i % 3) * 7, 60 + (i % 4) * 12, 0, 40 + i * 23, 64, 20 + (i % 3) * 9);
+            gr.addColorStop(0, 'rgba(40,36,30,0.45)'); gr.addColorStop(1, 'rgba(40,36,30,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }
+            g.strokeStyle = 'rgba(60,58,52,0.6)'; g.lineWidth = 2; g.beginPath(); g.moveTo(w / 2, 0); g.lineTo(w / 2, h); g.stroke(); });
+        var ap = add(new THREE.Mesh(new THREE.PlaneGeometry(6.4, 2.6), lam(0xffffff, { map: oil })), DX, 0.035, WZ - 1.3); ap.rotation.x = -Math.PI / 2; ap.castShadow = false;
+        /* the opening: the dark of the warehouse under the door */
+        var op = add(new THREE.Mesh(new THREE.PlaneGeometry(DW, GAP), new THREE.MeshBasicMaterial({ color: 0x0a0908 })), DX, GAP / 2, WZ - 0.2); op.rotation.y = Math.PI; op.castShadow = false;
+        box(DW, 0.03, 0.5, DX, 0, WZ - 0.02, 0x3a3630, { solid: false, cast: false });   /* the sill */
+        /* the roll-up door, ribbed steel, rust at the bottom rail */
+        var rib = cvTex(256, 256, function (g, w, h) { g.fillStyle = '#4c5a4e'; g.fillRect(0, 0, w, h); for (var y = 0; y < h; y += 16) { g.fillStyle = 'rgba(255,255,255,0.10)'; g.fillRect(0, y, w, 3); g.fillStyle = 'rgba(0,0,0,0.28)'; g.fillRect(0, y + 12, w, 4); }
+            var gr = g.createLinearGradient(0, h - 40, 0, h); gr.addColorStop(0, 'rgba(120,60,30,0)'); gr.addColorStop(1, 'rgba(120,60,30,0.7)'); g.fillStyle = gr; g.fillRect(0, h - 40, w, 40);
+            g.fillStyle = 'rgba(230,220,190,0.85)'; g.font = 'bold 30px Courier New, monospace'; g.textAlign = 'center'; g.fillText('BAY 2', w / 2, 120); });
+        var dh = 3.5 - GAP;
+        box(DW, dh, 0.06, DX, GAP, WZ - 0.22, lam(0xffffff, { map: rib }), { solid: false, surface: 'metal' });
+        box(DW + 0.04, 0.08, 0.1, DX, GAP - 0.04, WZ - 0.25, 0x2a2a26, { solid: false, cast: false, surface: 'metal' });   /* the bottom rail */
+        add(new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 12, Math.PI), lam(0x8a8a80)), DX - 0.9, GAP + 0.08, WZ - 0.3).rotation.x = Math.PI;   /* the pull handles */
+        add(new THREE.Mesh(new THREE.TorusGeometry(0.06, 0.012, 6, 12, Math.PI), lam(0x8a8a80)), DX + 0.9, GAP + 0.08, WZ - 0.3).rotation.x = Math.PI;
+        /* steel jambs and the head, the drum housing over it */
+        box(0.2, 3.9, 0.42, DX - DW / 2 - 0.1, 0, WZ - 0.21, 0x30332e, { surface: 'metal' });
+        box(0.2, 3.9, 0.42, DX + DW / 2 + 0.1, 0, WZ - 0.21, 0x30332e, { surface: 'metal' });
+        box(DW + 0.6, 0.62, 0.5, DX, 3.5, WZ - 0.25, 0x3a3e38, { solid: false, surface: 'metal' });
+        /* yellow-and-black bumpers either side */
+        var bmp = cvTex(64, 128, function (g, w, h) { g.fillStyle = '#d8b030'; g.fillRect(0, 0, w, h); g.fillStyle = '#1c1c1c'; for (var i = -2; i < 8; i++) { g.beginPath(); g.moveTo(0, i * 24); g.lineTo(w, i * 24 + 32); g.lineTo(w, i * 24 + 44); g.lineTo(0, i * 24 + 12); g.fill(); } });
+        box(0.26, 1.0, 0.2, DX - DW / 2 - 0.42, 0, WZ - 0.1, lam(0xffffff, { map: bmp }), { solid: false });
+        box(0.26, 1.0, 0.2, DX + DW / 2 + 0.42, 0, WZ - 0.1, lam(0xffffff, { map: bmp }), { solid: false });
+        /* the company's lettering above the door */
+        var sign = cvTex(512, 96, function (g, w, h) { g.fillStyle = '#1e2a22'; g.fillRect(0, 0, w, h); g.strokeStyle = '#b89c5a'; g.lineWidth = 4; g.strokeRect(6, 6, w - 12, h - 12);
+            g.fillStyle = '#ead8a0'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 30px Georgia, serif'; g.fillText('MALDERA IMPORT CO.', w / 2, 34);
+            g.font = 'bold 18px Courier New, monospace'; g.fillText('RECEIVING \u00b7 NO ADMITTANCE', w / 2, 68); });
+        var sg0 = add(new THREE.Mesh(new THREE.PlaneGeometry(3.3, 0.52), lam(0xffffff, { map: sign })), DX, 3.81, WZ - 0.506); sg0.rotation.y = Math.PI; sg0.castShadow = false;   /* on the drum housing */
+        /* the caged lamp over it, and its light on the apron and the door (additive, no real light) */
+        box(0.05, 0.05, 0.6, DX, 4.5, WZ - 0.3, 0x222222, { solid: false, cast: false });
+        add(new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.16, 16, 1, true), lam(0x2e3a30, { side: THREE.DoubleSide })), DX, 4.46, WZ - 0.6).castShadow = false;
+        add(new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 8), new THREE.MeshBasicMaterial({ color: 0xfff0c8 })), DX, 4.38, WZ - 0.6).castShadow = false;
+        var pool = cvTex(128, 128, function (g) { var gr = g.createRadialGradient(64, 64, 0, 64, 64, 64); gr.addColorStop(0, 'rgba(255,215,150,1)'); gr.addColorStop(0.5, 'rgba(255,190,110,0.4)'); gr.addColorStop(1, 'rgba(255,170,90,0)'); g.fillStyle = gr; g.fillRect(0, 0, 128, 128); });
+        var pm = new THREE.MeshBasicMaterial({ map: pool, transparent: true, opacity: 0.26, blending: THREE.AdditiveBlending, depthWrite: false });
+        var pl = add(new THREE.Mesh(new THREE.PlaneGeometry(6.5, 5.0), pm), DX, 0.05, WZ - 1.9); pl.rotation.x = -Math.PI / 2; pl.castShadow = false; pl.receiveShadow = false;
+        var pw = add(new THREE.Mesh(new THREE.PlaneGeometry(6.0, 4.4), pm.clone()), DX, 2.4, WZ - 0.53); pw.material.opacity = 0.14; pw.rotation.y = Math.PI; pw.castShadow = false; pw.receiveShadow = false;
+        /* stencilled crates: SALT - COARSE */
+        var stn = cvTex(256, 160, function (g, w, h) { g.clearRect(0, 0, w, h); g.fillStyle = 'rgba(30,26,22,0.85)'; g.textAlign = 'center'; g.font = 'bold 30px Courier New, monospace'; g.fillText('MALDERA IMPORT', w / 2, 44);
+            g.font = 'bold 31px Courier New, monospace'; g.fillText('SALT \u00b7 COARSE', w / 2, 96); g.font = 'bold 22px Courier New, monospace'; g.fillText('4 \u00d7 100 LB   PIER 21', w / 2, 136); });
+        var sm = lam(0xffffff, { map: stn, transparent: true, depthWrite: false });
+        function crate(x, y, z, w, h, d) { box(w, h, d, x, y, z, 0x9a7a52, { surface: 'wood' }); var p = add(new THREE.Mesh(new THREE.PlaneGeometry(w * 0.86, h * 0.62), sm), x, y + h * 0.52, z - d / 2 - 0.006); p.rotation.y = Math.PI; p.castShadow = false; }
+        crate(DX + 2.95, 0.02, WZ - 0.55, 1.1, 0.8, 0.8); crate(DX + 2.95, 0.82, WZ - 0.55, 1.1, 0.8, 0.8); crate(DX + 1.75, 0.02, WZ - 0.5, 1.1, 0.8, 0.7);
+        crate(DX - 2.95, 0.02, WZ - 0.55, 1.1, 0.8, 0.8); crate(DX - 2.95, 0.82, WZ - 0.55, 1.1, 0.8, 0.8);
+        /* a pallet of sacks, east of the stack */
+        box(1.2, 0.14, 1.0, DX + 4.55, 0.02, WZ - 0.75, 0x8a6a44, { surface: 'wood' });
+        box(1.1, 0.22, 0.9, DX + 4.55, 0.16, WZ - 0.75, 0xb8a27a, { cast: false });
+        var sk = lam(0xbaa47c);
+        for (k = 0; k < 7; k++) { var row = k < 4 ? 0 : 1, col = row ? k - 4 : k;
+            var sg = add(new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), sk), DX + 4.55 + (row ? -0.3 + col * 0.3 : -0.4 + (col % 2) * 0.8), 0.46 + row * 0.2, WZ - 0.75 + (row ? 0 : (col < 2 ? -0.22 : 0.22)));
+            sg.scale.set(row ? 0.3 : 0.38, 0.13, row ? 0.42 : 0.2); sg.rotation.y = (k * 0.37) % 0.4; }
+        /* the one he opens: walls, salt on the left half, the right half dug down to the oilcloth and the rifles */
+        var CX = DX, CZ = WZ - 1.2, CW = 1.1, CD = 0.7, CH = 0.8, x0 = CX - CW / 2, x1 = CX + CW / 2, z0 = CZ - CD / 2, z1 = CZ + CD / 2;
+        box(CW, 0.05, CD, CX, 0.02, CZ, 0x7a5c3a, { solid: false, cast: false });
+        box(CW, CH, 0.04, CX, 0.02, z0 + 0.02, 0x9a7a52, { surface: 'wood' }); box(CW, CH, 0.04, CX, 0.02, z1 - 0.02, 0x9a7a52, { surface: 'wood' });
+        box(0.04, CH, CD - 0.08, x0 + 0.02, 0.02, CZ, 0x9a7a52, { surface: 'wood' }); box(0.04, CH, CD - 0.08, x1 - 0.02, 0.02, CZ, 0x9a7a52, { surface: 'wood' });
+        var cs = add(new THREE.Mesh(new THREE.PlaneGeometry(CW * 0.86, CH * 0.62), sm), CX, 0.02 + CH * 0.52, z0 - 0.006); cs.rotation.y = Math.PI; cs.castShadow = false;
+        var salt = cvTex(128, 128, function (g, w, h) { g.fillStyle = '#e4e0d6'; g.fillRect(0, 0, w, h); for (var i = 0; i < 900; i++) { var v = 200 + ((i * 53) % 55); g.fillStyle = 'rgb(' + v + ',' + v + ',' + (v - 8) + ')'; g.fillRect((i * 37) % w, (i * 91) % h, 2, 2); } });
+        var smat = lam(0xffffff, { map: salt });
+        var sl = add(new THREE.Mesh(new THREE.BoxGeometry(CW / 2 - 0.04, 0.5, CD - 0.08), smat), CX - CW / 4 + 0.01, 0.07 + 0.25, CZ);
+        var mound = add(new THREE.Mesh(new THREE.SphereGeometry(0.5, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), smat), CX - CW / 4, 0.56, CZ); mound.scale.set(0.5, 0.14, 0.6);
+        /* the dug half: salt floor lower, the oilcloth folded back over the salt, the rifles on it */
+        add(new THREE.Mesh(new THREE.BoxGeometry(CW / 2 - 0.04, 0.26, CD - 0.08), smat), CX + CW / 4 - 0.01, 0.07 + 0.13, CZ);
+        var cl = lam(0x3c4630, { side: THREE.DoubleSide });
+        var c1 = add(new THREE.Mesh(new THREE.PlaneGeometry(CW / 2 - 0.06, CD - 0.1), cl), CX + CW / 4 - 0.01, 0.335, CZ); c1.rotation.x = -Math.PI / 2;
+        var c2 = add(new THREE.Mesh(new THREE.PlaneGeometry(0.32, CD - 0.1), cl), CX - 0.06, 0.52, CZ); c2.rotation.x = -Math.PI / 2; c2.rotation.y = 0.85;   /* the flap, peeled back up the salt */
+        var wd = lam(0x6a3e1e), mt = lam(0x1e2020, { shininess: 60 });
+        for (k = 0; k < 3; k++) { var rz = CZ - 0.18 + k * 0.17;
+            var st = add(new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.06, 0.07), wd), CX + 0.38, 0.38, rz); st.rotation.y = 0.02 * (k - 1);
+            var fe = add(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.045, 0.05), wd), CX + 0.12, 0.38, rz);
+            var br = add(new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.013, 0.42, 8), mt), CX - 0.12, 0.39, rz); br.rotation.z = Math.PI / 2;
+            add(new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.05, 0.045), mt), CX + 0.18, 0.405, rz); }
+        /* the lid, leant against the crate's front, the bar he used, salt on the ground */
+        var lid = add(new THREE.Mesh(new THREE.BoxGeometry(CW, 0.035, CD), lam(0x9a7a52)), CX - 0.95, 0.36, z0 - 0.05); lid.rotation.set(0, 0.25, 1.2); lid.castShadow = true;
+        var bar = add(new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.75, 6), lam(0x2a2a2a)), CX + 0.66, 0.36, z0 - 0.08); bar.rotation.set(0.2, 0, -0.35);
+        var spill = cvTex(64, 64, function (g) { var gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(235,232,224,0.95)'); gr.addColorStop(1, 'rgba(235,232,224,0)'); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
+        var sp = add(new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.6), new THREE.MeshLambertMaterial({ map: spill, color: 0xc8c4bc, transparent: true, opacity: 0.7, depthWrite: false })), CX - 0.2, 0.045, z0 - 0.3); sp.rotation.x = -Math.PI / 2; sp.castShadow = false;
+    },
     /* v148: the night shift's hut on the Ambrose refinery yard (Tito's locker, m13). Open to the north (+z). */
     _shiftHut: function () {
         var self = this, sh = this.shift || { dx: 0, dz: 0 };
@@ -47243,7 +47331,7 @@ var Missions = {
 
         /* ---------------- M14 SALT SACKS ---------------- */
         var MI = this._front('maldera', 2), MIR = this._roadPt(MI.x, MI.z);
-        var CR = this._clear(MI.x - MI.nx * 4 + MI.rx * 6, MI.z - MI.nz * 4 + MI.rz * 6, 1.4);
+        var CRATE = [114.6, -132.2], CR = [114.6, -133.1];   /* v149: the opened crate at Maldera's loading door (World._malderaDock) - was _clear() on the pavement by a container */
         this.JOBS.m14_salt_sacks = {
             id: 'm14_salt_sacks', number: 14, chapter: 'CHAPTER FOUR', name: 'SALT SACKS',
             giver: 'FONTAINE',
@@ -47256,10 +47344,10 @@ var Missions = {
                       { from: [MI.x + MI.nx * 30 + MI.rx * 14, 9, MI.z + MI.nz * 30 + MI.rz * 14], to: [MI.x + MI.nx * 24 + MI.rx * 10, 7, MI.z + MI.nz * 24 + MI.rz * 10], look: [MI.x, 6, MI.z], hold: 4.6, card: 'CHAPTER FOUR', sub: 'SALT SACKS' }
                   ] } },
                 { type: 'reach', text: 'GET INTO THE WAREHOUSE', sub: 'Get to {the crates} by the loading door.', at: CR, radius: 4,
-                  scene: { letterbox: true, vinny: { at: [CR[0] - 1.2, CR[1] - 1.0], face: CR }, shots: [
-                      { from: [CR[0] + 2.6, 1.6, CR[1] + 1.8], to: [CR[0] + 2.0, 1.5, CR[1] + 1.4], look: [CR[0], 0.8, CR[1]], hold: 4.0, who: 'VINCENT MORETTI', line: 'Salt on top. A foot of it. Then oilcloth.' },
-                      { from: [CR[0] - 2.2, 1.4, CR[1] + 1.4], to: [CR[0] - 1.6, 1.3, CR[1] + 1.1], look: [CR[0], 0.6, CR[1]], hold: 4.4, who: 'VINCENT MORETTI', line: 'Garands. Navy issue. Stamped Mare Island, nineteen forty-three.' },
-                      { from: [CR[0] + 0.6, 2.4, CR[1] - 2.6], to: [CR[0] + 0.4, 2.2, CR[1] - 2.0], look: [CR[0], 0.8, CR[1]], hold: 4.4, who: 'VINCENT MORETTI', line: 'Sixteen years. The war’s over and they’re still selling it.' }
+                  scene: { letterbox: true, vinny: { at: [CRATE[0] + 0.95, CRATE[1] - 0.85], face: [CRATE[0] + 0.2, CRATE[1]] }, shots: [
+                      { from: [CRATE[0] - 0.35, 2.55, CRATE[1] - 1.9], to: [CRATE[0] - 0.25, 2.4, CRATE[1] - 1.6], look: [CRATE[0] + 0.05, 0.35, CRATE[1]], hold: 4.0, who: 'VINCENT MORETTI', line: 'Salt on top. A foot of it. Then oilcloth.' },
+                      { from: [CRATE[0] - 0.6, 1.8, CRATE[1] - 1.05], to: [CRATE[0] - 0.45, 1.72, CRATE[1] - 0.85], look: [CRATE[0] + 0.25, 0.35, CRATE[1] + 0.02], hold: 4.4, who: 'VINCENT MORETTI', line: 'Garands. Navy issue. Stamped Mare Island, nineteen forty-three.' },
+                      { from: [CRATE[0] + 3.6, 2.3, CRATE[1] - 4.4], to: [CRATE[0] + 3.0, 2.1, CRATE[1] - 3.6], look: [CRATE[0] - 0.3, 1.4, CRATE[1] + 0.4], hold: 4.4, who: 'VINCENT MORETTI', line: 'Sixteen years. The war’s over and they’re still selling it.' }
                   ] } },
                 { type: 'fight', text: 'THE NIGHT CREW', sub: 'Somebody heard you. {Get out alive.}', at: CR, radius: 45,
                   spawns: [[CR[0] + 14, CR[1] + 6], [CR[0] - 12, CR[1] + 9], [CR[0] + 9, CR[1] - 12], [CR[0] - 14, CR[1] - 6], [MI.x + MI.nx * 10, MI.z + MI.nz * 10]] },
