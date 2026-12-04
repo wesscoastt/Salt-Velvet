@@ -48988,7 +48988,23 @@ var Missions = {
             steps: [
                 { type: 'drive', text: 'GO HOME', sub: 'Drive to {your mother’s house} on Bayou Row.', at: HR, radius: 26 },
                 { type: 'reach', text: 'GO INTO THE KITCHEN', sub: 'Go into {the kitchen}.', at: KD, radius: 2.6,
-                  scene: this._scene({
+                  scene: (function (sc) {   /* v161: the kitchen cameras - all inside the room */
+                      var EST = [[302.1, 2.05, 163.45], [301.8, 1.95, 163.2], [298.7, 1.35, 162.1]];
+                      var CAM = {
+                          'DON SALVATORE': [[[300.35, 1.72, 163.45], [300.25, 1.7, 163.38], [297.8, 1.22, 162.3]],
+                                            [[301.5, 1.4, 160.7], [301.3, 1.38, 160.85], [297.8, 1.22, 162.3]]],
+                          'LENA MORETTI': [[[297.05, 1.55, 163.45], [297.15, 1.53, 163.3], [299.7, 1.2, 161.15]]],
+                          'VINCENT MORETTI': [[[297.05, 1.5, 161.55], [297.15, 1.5, 161.65], [299.6, 1.6, 163.4]]]
+                      }, n = {};
+                      sc.shots.forEach(function (sh) {
+                          if (sh._est) { delete sh._est; sh.from = EST[0]; sh.to = EST[1]; sh.look = EST[2]; delete sh.lookTo; return; }
+                          var L = CAM[sh.who]; if (!L || sh.card) { return; }
+                          var k = n[sh.who] = (n[sh.who] || 0) + 1, p = L[(k - 1) % L.length];
+                          sh.from = p[0]; sh.to = p[1]; sh.look = p[2]; sh.lookTo = p[2];
+                      });
+                      sc.lift = true;   /* the house floor is 0.34 up - cameras rise with it, as the cast do */
+                      return sc;
+                  })(this._scene({
                       card: 'CHAPTER NINE', sub: 'THE KITCHEN',
                       vinny: { at: KV, face: KD },
                       cast: [C('salvatore', KD[0], KD[1], KV[0], KV[1], { pose: 'seated' }), C('lena', KL[0], KL[1], KD[0], KD[1], { pose: 'seated' })],
@@ -49006,7 +49022,7 @@ var Missions = {
                           ['VINCENT MORETTI', 'Drink your coffee, Don Salvatore.']
                       ],
                       outro: { from: [KV[0] + 6, 3.2, KV[1] + 10], to: [KV[0] + 9, 4.4, KV[1] + 16], look: [KD[0], 2, KD[1]], hold: 5, card: 'CHAPTER NINE', sub: 'COMPLETE' }
-                  }) }
+                  })) }
             ],
             failOn: { manhunt: true },
             optional: [],
