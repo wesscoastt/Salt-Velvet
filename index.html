@@ -33583,10 +33583,10 @@ var QHeads = {
         m.onBeforeCompile = function (sh) {
             sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vQ = position;');
             sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ;')
-                .replace('void main() {', 'void main() {\n if ((vQ.y < -0.085 || (vQ.y < 0.04 && vQ.z < -0.01)) && length(vec2(vQ.x / 0.05, (vQ.z + 0.01) / 0.056)) > 1.0) discard;')
+                .replace('void main() {', 'void main() {\n float qk = smoothstep(-0.07, 0.05, vQ.y);\n if ((vQ.y < -0.085 || (vQ.y < 0.05 && vQ.z < -0.01)) && length(vec2(vQ.x / mix(0.05, 0.078, qk), (vQ.z + 0.01) / mix(0.056, 0.1, qk))) > 1.0) discard;')
                 .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= ' + tint + ';');
         };
-        m.customProgramCacheKey = function () { return 'qh_skin5_' + tint; };
+        m.customProgramCacheKey = function () { return 'qh_skin6_' + tint; };
         return (this._m[key] = m);
     },
     _hairMat: function (tex, hex) {
@@ -33623,7 +33623,7 @@ var QHeads = {
         return (this._g[key] = out);
     },
     NECK: [0.0505, 0.0565],   /* v125: on the line the skin is trimmed to (0.05 x 0.056), not 2mm inside it - the step */
-    NECK_LIFT: 1.1,           /* v125: 1.5 read as a light patch behind the ear beside the trimmed skin; the textured face reads lighter than its average texel: matched by eye */     /* the tube's half widths, just inside the column the skin keeps */
+    NECK_LIFT: 1.18,   /* v133: 1.1 read darker than the nape above it; the nape now narrows into the neck on a slope (cut flat at 0.04 it left a box of skin behind the ears) */           /* v125: 1.5 read as a light patch behind the ear beside the trimmed skin; the textured face reads lighter than its average texel: matched by eye */     /* the tube's half widths, just inside the column the skin keeps */
     _neckMat: function (hex) {
         var key = 'neck' + hex;
         if (this._m[key]) { return this._m[key]; }
