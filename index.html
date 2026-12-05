@@ -47132,6 +47132,21 @@ var Missions = {
         this._defineChapterEleven();
         this._defineChapterTwelve();
         this._defineOddJobs();
+        (function (M) {   /* v174: the Don at the back table of the Cinnamon - m01's booth scene had no cast */
+            var st = null; M.JOBS.m01_small_favour.steps.forEach(function (s) { if (s.text === 'GO INTO THE CINNAMON') { st = s; } });
+            if (!st || !st.scene || st.scene.cast) { return; }
+            var D = [-7.0, 30.15], V = [-7.35, 27.6], DH = [D[0], 1.2, D[1]], VH = [V[0], 1.6, V[1]];
+            st.scene.vinny = { at: V, face: D };
+            st.scene.cast = [M._castAt('salvatore', D[0], D[1], V[0], V[1], { pose: 'seated' })];
+            var CAM = [
+                [[-6.99, 1.75, 26.54], [-7.05, 1.72, 26.66], DH],   /* the Don over Vinny's shoulder */
+                [[-8.6, 1.4, 28.25], [-8.5, 1.38, 28.4], DH],       /* the Don, from the bar side */
+                [[-5.4, 1.4, 28.3], [-5.5, 1.38, 28.45], DH],       /* the Don, from the room side */
+                [[-6.45, 1.55, 30.88], [-6.5, 1.53, 30.78], VH],    /* Vinny over the Don's shoulder */
+                [[-6.3, 1.45, 27.4], [-6.35, 1.44, 27.52], DH]      /* the Don, closer - a clean single from beside Vinny */
+            ];
+            st.scene.shots.forEach(function (sh, k) { var p = CAM[k]; if (!p) { return; } sh.from = p[0]; sh.to = p[1]; sh.look = p[2]; sh.lookTo = p[2]; });
+        })(this);
     },
     /* ----------------------------------------------------------------------
        A conversation, shot like one. Give it where people stand and what
