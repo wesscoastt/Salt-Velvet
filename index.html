@@ -53231,6 +53231,15 @@ var Cinema = {
             });
         }
         try { this._unwall(scene); } catch (e) { }   /* v156 */
+        if (!scene._readTime) {   /* v176: every line on screen long enough to read - 0.8s + 1s per 16 characters */
+            scene._readTime = true;
+            scene.shots.forEach(function (sh) {
+                if (!sh.line || sh.line.length < 4) { return; }
+                var need = 0.8 + sh.line.length / 16;
+                if (sh.narrate) { need /= 0.78; }
+                if (!(sh.hold >= need)) { sh.hold = need; }
+            });
+        }
         /* the marks: every cast position and Vinny's; extras standing on them walk off */
         var H = this.hold, ci;
         H.length = 0;
