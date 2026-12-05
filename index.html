@@ -46552,6 +46552,7 @@ var Missions = {
                     at: [-8, 20], radius: 30,
                     scene: {
                         letterbox: true,
+                        vinny: { at: [-8, 12.4], face: [-8, 15.2] },   /* v175: on the pavement, facing the door he is talking about */
                         shots: [
                             { from: [-8, 2.4, 4.2], to: [-8, 2.2, 7.0],
                               look: [-8, 1.8, 14.2], hold: 4.6,
@@ -46758,6 +46759,7 @@ var Missions = {
                     actor: 'bruni', actorName: 'ALDO BRUNI', actorCast: 'bruni',
                     scene: {
                         letterbox: false,
+                        vinny: { at: [23.8, 18.4], face: [22.3, 20.2] },   /* v175: where his line is framed, facing Bruni */
                         shots: [
                             { from: [24.8, 1.85, 17.2], to: [24.2, 1.82, 17.8],
                               look: [22.3, 1.6, 20.2], hold: 4.6,
@@ -53256,6 +53258,11 @@ var Cinema = {
             this.camera.updateProjectionMatrix();
         }
         Player.controlLock = true;
+        if (scene.vinny && Player.driving && typeof Vehicles !== 'undefined' && Vehicles.active) {   /* v175: out of the car - the scene has a mark for him */
+            var pv = Vehicles.active;
+            try { Vehicles._exit(); } catch (e) { try { Vehicles._forceOut(); } catch (e2) { } }
+            if (pv.vel) { pv.vel.set(0, 0, 0); } if (typeof pv.spin === 'number') { pv.spin = 0; } pv.handbrake = true;
+        }
         this._spawnCast(scene);
         SV.bus.emit('cinema:start', { letterbox: scene.letterbox !== false });
         this._begin();
