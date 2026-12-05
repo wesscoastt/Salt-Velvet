@@ -48377,6 +48377,11 @@ var Missions = {
                                          ['DETECTIVE RILEY', 'I think Benny’s never done anything at night he couldn’t do at noon.']];
         }
 
+        (function (M, sc) {   /* v172: Rosalie side-on - out of the hall, onto the pavement */
+            var HA = M._front('sons', 2), haR = [HA.x - HA.nx * 0.2 - HA.rx * 2.8, HA.z - HA.nz * 0.2 - HA.rz * 2.8];
+            var R = [haR[0] - 2.05, 1.62, haR[1] - 1.04], R2 = [R[0] - 0.08, 1.6, R[2] - 0.05], L = [haR[0] - 0.2, 1.55, haR[1] - 0.25];
+            M._recam(sc, function (sh) { return (sh.who === 'ROSALIE' && ((sh.from[0] - HA.x) * HA.nx + (sh.from[2] - HA.z) * HA.nz) < -0.3) ? [R, R2, L] : null; });
+        })(this, this.JOBS.m20_the_hall.closing);
         /* ---------------- M21 THE STRIKE ---------------- */
         var SK = [61.0, -210.4], SKR = this._roadPt(61, -203);   /* v152: the Wharf 9 gate (World._wharfGate) - was _clear() onto the north pavement */
         var skV = [62.7, -208.7], skF = [60.1, -209.6], skJ = [61.0, -212.6], skJ2 = [62.4, -212.9];
