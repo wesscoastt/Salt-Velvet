@@ -44026,8 +44026,8 @@ var UI = {
             self.el.dialogue.style.opacity = d.line ? '1' : '0';
             var hint = document.getElementById('dlgHint');
             if (hint && d.line) {
-                hint.textContent = Input.usingTouch ? 'TAP TO CONTINUE' : Input.lastDevice === 'pad' ? 'X  \u2014  CONTINUE'
-                    : Input.label('action') + '  /  ' + Input.label('roll') + '  \u2014  CONTINUE';
+                hint.textContent = Input.usingTouch ? 'TAP TO CONTINUE' : Input.lastDevice === 'pad' ? 'Y  /  X  \u2014  CONTINUE'
+                    : Input.label('interact') + '  /  ' + Input.label('roll') + '  \u2014  CONTINUE';   /* v179: continue keys */
             }
         });
 
@@ -44072,6 +44072,7 @@ var UI = {
         });
         SV.bus.on('cinema:line', function (d) {
             if (!self.el.dialogue) { return; }
+            var ch = document.getElementById('dlgHint'); if (ch) { ch.textContent = ''; }   /* the corner says F next / Space skip */
             self.el.dlgWho.textContent = d.who || '';
             self.el.dlgLine.textContent = d.line || '';
             self.el.dialogue.style.opacity = d.line ? '1' : '0';
@@ -50549,7 +50550,7 @@ var Missions = {
 
     _updateTalk: function (dt) {
         this._lineT += dt;
-        var skip = Input.pressed('interact') || Input.pressed('roll');
+        var skip = this._lineT > 0.25 && (Input.pressed('interact') || Input.pressed('roll') || Input.pressed('action') || Input.pressed('fire'));   /* v179: continue keys */
         var cur = this._lines && this._lines[this._line], LT = cur ? Math.max(this.LINE_TIME, 0.8 + String(cur[1] || '').length / 16) : this.LINE_TIME;   /* v177: read time */
         if (this._lineT < LT && !skip) { return; }
         this._lineT = 0;
@@ -50885,8 +50886,9 @@ var Phones = {
         }
         C.t += dt;
         var cl = C.i >= 0 && C.lines[C.i], LT = cl ? Math.max(this.LINE_TIME, 0.8 + String(cl[1] || '').length / 16) : this.LINE_TIME;   /* v177: read time */
-        if (C.t > LT || (C.i >= 0 && Input.pressed('interact'))) {
-            if (Input.pressed('interact')) { Input.eat('interact'); }
+        var go = C.i >= 0 && C.t > 0.25 && (Input.pressed('interact') || Input.pressed('roll') || Input.pressed('action') || Input.pressed('fire'));   /* v179: continue keys */
+        if (C.t > LT || go) {
+            if (go) { ['interact', 'roll', 'action', 'fire'].forEach(function (a) { if (Input.pressed(a)) { Input.eat(a); } }); }
             C.i++; C.t = 0;
             if (C.i >= C.lines.length) {
                 /* click. */
