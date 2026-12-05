@@ -44061,8 +44061,11 @@ var UI = {
         /* Cinema drives the same letterbox furniture the opening film uses */
         SV.bus.on('cinema:start', function () {
             if (self.el.cine) { self.el.cine.className = 'on'; }
+            var sk = document.getElementById('cineSkip'), pad = Input.lastDevice === 'pad';   /* v178: next line / skip */
+            if (sk) { sk.textContent = (pad ? 'Y' : Input.say('interact') + ' / CLICK') + '  NEXT   ·   ' + (pad ? 'X' : Input.say('roll')) + '  SKIP'; }
         });
         SV.bus.on('cinema:end', function () {
+            var sk = document.getElementById('cineSkip'); if (sk) { sk.textContent = 'PRESS ANY KEY TO SKIP'; }
             if (self.el.cine) { self.el.cine.className = ''; }
             if (self.el.cineCut) { self.el.cineCut.style.opacity = '0'; }
             if (self.el.cineNarrate) { self.el.cineNarrate.style.opacity = '0'; }
@@ -53323,14 +53326,16 @@ var Cinema = {
     update: function (dt) {
         if (!this.playing) { return; }
 
-        if (Input.pressed('interact') || Input.pressed('roll') ||
-                Input.pressed('fire')) {
-            this.stop();
-            return;
-        }
+        if (Input.pressed('roll')) { this.stop(); return; }   /* v178: next line - Space skips the scene */
 
         var s = this.scene.shots[this.shot];
         if (!s) { this.stop(); return; }
+        if ((Input.pressed('interact') || Input.pressed('fire')) && this.t > 0.25) {   /* F / click: the next shot */
+            this.t = 0; this.shot++;
+            if (this.shot >= this.scene.shots.length) { this.stop(); return; }
+            this._begin();
+            s = this.scene.shots[this.shot];
+        }
         this._animateCast(dt);
 
         this.t += dt;
