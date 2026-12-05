@@ -48433,6 +48433,10 @@ var Missions = {
             }
         };
 
+        (function (M, st) {   /* v173: Ferrara face on, over Joe Batiste's shoulder (was from straight behind him) */
+            var F = [[62.18, 1.6, -213.92], [62.1, 1.58, -213.85], [60.1, 1.55, -209.6]];
+            M._recam(st.scene, function (sh) { return (sh.who === 'VITO FERRARA' && sh.from[2] > -207) ? F : null; });
+        })(this, this.JOBS.m21_the_strike.steps[1]);
         /* ---------------- M22 THE FERRY ---------------- */
         var FA = Landmarks.FERRY_A || [190, -263], FB = Landmarks.FERRY_B || [-880, -418];
         var SLIP = [FA[0], -246], SLIPR = this._roadPt(190, -210), BOAT = Boats.DOCKS[1];
@@ -48469,6 +48473,10 @@ var Missions = {
             onComplete: function () { Story.disp('ferrara', -10); Story.disp('riley', 10); }
         };
 
+        (function (M, st) {   /* v173: Vinny three-quarter on, past Dupre's shoulder (was his back) */
+            var V = [[192.25, 1.75, -246.37], [192.18, 1.74, -246.3], [188.8, 1.65, -244.4]];
+            M._recam(st.scene, function (sh) { return (sh.who === 'VINCENT MORETTI' && sh.from[0] < 188.5) ? V : null; });
+        })(this, this.JOBS.m22_the_ferry.steps[1]);
         /* ---------------- M23 SUITCASES ---------------- */
         this.JOBS.m23_suitcases = {
             id: 'm23_suitcases', number: 23, chapter: 'CHAPTER SIX', name: 'SUITCASES',
