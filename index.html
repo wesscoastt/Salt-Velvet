@@ -18458,6 +18458,7 @@ var City = {
         var bay = F.span / cols, c, t, wx, wz, n = 0;
         var fo = { solid: false, cast: false, hit: false, face: { nx: F.nx, nz: F.nz } };
         var glass = this._shopGlass || (this._shopGlass = this._mat(0x3d5561));
+        this._winReflect(glass, 0.7);   /* v223: window glass */
         var door = this._doorMat || (this._doorMat = this._mat(0x3b2c22));
         var mid = Math.floor(cols / 2);
         for (c = 0; c < cols; c++) {
@@ -18597,6 +18598,22 @@ var City = {
         return made;
     },
 
+    /* v223: window glass - the sky by the reflected view ray (Sky.U), fresnel, a sun glint, a per-pane variation */
+    _winReflect: function (m, k) {
+        if (!m || m.userData.winRefl) { return; }
+        m.userData.winRefl = true;
+        m.onBeforeCompile = function (sh) {
+            var U = (typeof Sky !== 'undefined' && Sky.U) ? Sky.U : null;
+            if (!U) { return; }
+            ['uZenith', 'uHorizon', 'uGround', 'uSunDir', 'uSunCol', 'uNight'].forEach(function (u) { sh.uniforms[u] = U[u]; });
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWinP; varying vec3 vWinN;')
+                .replace('#include <project_vertex>', '#include <project_vertex>\nvWinP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWinN = normalize(mat3(modelMatrix) * objectNormal);');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWinP; varying vec3 vWinN; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGround; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uNight;\n#define WIN_K ' + k.toFixed(2) + '\n')
+                .replace('#include <output_fragment>', '{ vec3 V = normalize(vWinP - cameraPosition); vec3 N = normalize(vWinN); if (dot(N, V) > 0.0) { N = -N; }\n  vec3 R = reflect(V, N); float up = R.y + 0.22;\n  float hv = fract(sin(dot(floor(vWinP.xz * 0.9) + floor(vWinP.y / 3.2) * 7.1, vec2(12.9898, 78.233))) * 43758.5453);\n  vec3 sky = up > 0.0 ? mix(uHorizon, uZenith, pow(clamp(up, 0.0, 1.0), 0.5)) : mix(uHorizon * 0.6, uGround * 0.5, clamp(-up * 4.0, 0.0, 1.0));\n  sky *= mix(0.5, 1.0, smoothstep(-0.05, 0.3, up)) * mix(0.7, 1.12, hv);\n  float fr = 0.1 + 0.9 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 4.0);\n  float sg = pow(max(dot(R, normalize(uSunDir)), 0.0), 600.0) * smoothstep(0.0, 0.1, uSunDir.y);\n  outgoingLight = mix(outgoingLight, sky, clamp(fr * WIN_K * (1.0 - uNight * 0.75), 0.0, 1.0)) + uSunCol * sg * 2.5; }\n#include <output_fragment>');
+        };
+        m.customProgramCacheKey = function () { return 'winRefl' + k; };
+        m.needsUpdate = true;
+    },
     build: function () {
         /* two shared materials for the whole city so windows cost two
            extra draw batches total, not two per building */
@@ -18616,6 +18633,7 @@ var City = {
             mm.polygonOffsetFactor = -1;
             mm.polygonOffsetUnits = -2;
         });
+        this._winReflect(this._winLit, 0.85); this._winReflect(this._winDark, 0.85);   /* v223: window glass */
         this._seed(19590413);
         this.ROADS.length = 0;
         var i, d;
