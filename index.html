@@ -21228,9 +21228,13 @@ var City = {
             return false;
         }
         this._surf = this.SURFACE[d.style] || 'concrete';
-        var wall = this._mat(d.palette.wall);
+        /* v212: row paint 2 - the street-wall lots wear the same per-house paint as the blocks behind them */
+        var wall = this._mat(d.palette.wall), lsurf = this._surf;
+        if (d.style === 'rowhouse') { wall = this._rowWall(cx, cz, wall); }
+        else if (d.style === 'commercial') { wall = this._commWall(cx, cz, wall); }
+        else if (d.style === 'resort') { wall = this._resortWall(cx, cz, wall); lsurf = 'plaster'; }
         var roof = this._mat(Districts.roofOf(d));
-        if (!this._bxw(w, h, dp, cx, 0, cz, wall, { surface: this._surf })) { return false; }
+        if (!this._bxw(w, h, dp, cx, 0, cz, wall, { surface: lsurf })) { return false; }
         this._bx(w + 0.7, 0.6, dp + 0.7, cx, h, cz, roof, { solid: false });
         /* the ground floor (shopfront or door) is drawn by _windows, which
            knows which face is the street face */
@@ -21780,6 +21784,16 @@ var City = {
     _resortWall: function (px, pz, wall) {
         return this._hh(px, pz, 31) < 0.3 ? wall : this._mat(this.RESORT_PAINT[Math.floor(this._hh(px, pz, 32) * this.RESORT_PAINT.length)]);
     },
+    /* v212: row paint - a terrace house's paint: a third keep the district's colour, the rest are that colour
+       blended with a weathered paint (soot brick, faded red, slate blue, dirty cream, ochre, green-grey), so a
+       street keeps its district's character without being one colour end to end. Hash-picked: the seeded city
+       is untouched. */
+    ROW_PAINT: [0x7a3a2e, 0xa0553e, 0x4e5a6e, 0xcfc2a0, 0xb08a48, 0x5f6e5a, 0x8a5a4a, 0x6a6058],
+    _rowWall: function (px, pz, wall) {
+        if (this._hh(px, pz, 41) < 0.35) { return wall; }
+        var c = wall.color.clone().lerp(new THREE.Color(this.ROW_PAINT[Math.floor(this._hh(px, pz, 42) * this.ROW_PAINT.length)]), 0.45);
+        return this._mat(c.getHex());
+    },
     _commWall: function (px, pz, wall) {
         return this._hh(px, pz, 21) < 0.5 ? wall : this._mat(this.COMM_PAINT[Math.floor(this._hh(px, pz, 22) * this.COMM_PAINT.length)]);
     },
@@ -21955,7 +21969,7 @@ var City = {
                     h = this._rand(d.hmin, d.hmax);
                     px = bx - block / 2 + run + lw / 2;
                     pz = bz + side * block * 0.28;
-                    if (this._bxw(lw, h, block * 0.34, px, 0, pz, wall,
+                    if (this._bxw(lw, h, block * 0.34, px, 0, pz, this._rowWall(px, pz, wall),
                                  { surface: this._surf })) {
                         var roofed = this._bx(lw + 0.5, 0.5, block * 0.36, px, h, pz, roof,
                                               { solid: false });
@@ -46616,6 +46630,7 @@ var UI = {
         if (typeof o.fov === 'number' && typeof Player !== 'undefined') { Player.fovAdd = o.fov - 62; }
         if (typeof o.res === 'string' && typeof Game !== 'undefined') { Game.setResMode(o.res); }
         if (typeof o.fps === 'boolean' && typeof Game !== 'undefined') { Game.showFps = o.fps; }
+        if (typeof o.glow === 'boolean' && typeof Glare !== 'undefined') { Glare.on = o.glow; }   /* v212: glow toggle */
     },
     saveSettings: function () {
         var o = { sens: Input.mouseSens, invert: Input.invertY, vib: Input.vibration,
@@ -46624,7 +46639,8 @@ var UI = {
                   padSens: Input.padSensX / 2.4,
                   fov: (typeof Player !== 'undefined') ? 62 + Player.fovAdd : 62,
                   res: (typeof Game !== 'undefined') ? Game.resMode : 'auto',
-                  fps: (typeof Game !== 'undefined') ? !!Game.showFps : false };
+                  fps: (typeof Game !== 'undefined') ? !!Game.showFps : false,
+                  glow: (typeof Glare !== 'undefined') ? !!Glare.on : true };
         try { window.localStorage.setItem(this.SETTINGS_KEY, JSON.stringify(o)); } catch (e) { /* private */ }
     },
     drawHelp: function () {
@@ -46647,7 +46663,7 @@ var UI = {
             slider('setFov', 'FIELD OF VIEW', 62 + Player.fovAdd, 55, 85, 1),
             tog('setRes', 'RENDER RESOLUTION', true),
             tog('setFps', 'SHOW FPS', Game.showFps)
-        ].join('');
+        ].concat(Glare._ok ? [tog('setGlow', 'GLOW', Glare.on)] : []).join('');
         var RES = { auto: 'AUTO', native: 'NATIVE', 'super': 'SUPERSAMPLE' }, resEl = document.getElementById('setRes');
         if (resEl) { resEl.textContent = RES[Game.resMode] || 'AUTO'; }
         function on(id, ev, fn) { var e = document.getElementById(id); if (e) { e.addEventListener(ev, fn); } }
@@ -46663,6 +46679,7 @@ var UI = {
             Game.setResMode(m); this.textContent = RES[m]; self.saveSettings();
         });
         on('setFps', 'click', function () { Game.showFps = !Game.showFps; this.textContent = Game.showFps ? 'ON' : 'OFF'; Game._fpsShow(); self.saveSettings(); });
+        on('setGlow', 'click', function () { Glare.on = !Glare.on; this.textContent = Glare.on ? 'ON' : 'OFF'; self.saveSettings(); });
     },
 
     /* CONTROLS: every key on the keyboard layout can be changed; the pad
