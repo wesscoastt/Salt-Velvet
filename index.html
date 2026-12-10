@@ -19965,6 +19965,27 @@ var City = {
         var s = seed >>> 0;
         return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; };
     },
+    /* v189: mailbox - the 1950s rural box: flat sides under a round top, a door with a lip, a red flag up the side.
+       (x, y, z) is the foot of the body, as World.addBox; w across, h tall, d deep along z */
+    _mailbox: function (x, y, z, w, h, d, hex) {
+        if (!this._mailG) {
+            var sh = new THREE.Shape();
+            sh.moveTo(-0.5, 0); sh.lineTo(0.5, 0); sh.lineTo(0.5, 0.45); sh.absarc(0, 0.45, 0.5, 0, Math.PI, false); sh.lineTo(-0.5, 0);
+            var g = new THREE.ExtrudeGeometry(sh, { depth: 1, bevelEnabled: false, curveSegments: 10 });
+            g.translate(0, 0, -0.5); g.scale(1, 1 / 0.95, 1);
+            this._mailG = g;
+        }
+        this._staticMesh(this._mailG, this._mat(hex), x, y, z, w, h, d, 0, 0, 0, 'metal');
+        var dk = new THREE.Color(hex).multiplyScalar(0.55).getHex();
+        /* the door lip at the street end, a little proud of the body */
+        this._staticMesh(this._mailG, this._mat(dk), x, y - 0.006, z + d / 2 + 0.006, w + 0.012, h + 0.012, 0.012, 0, 0, 0, 'metal');
+        /* the flag: an arm up the side and its plate */
+        var red = this._mat(0xb02a22), fx = x + w / 2 + 0.012;
+        World.addBox(0.012, 0.22, 0.03, fx, y + h * 0.25, z - d * 0.18, red, { solid: false, cast: false, surface: 'metal' });
+        World.addBox(0.012, 0.07, 0.12, fx, y + h * 0.25 + 0.17, z - d * 0.18 + 0.05, red, { solid: false, cast: false, surface: 'metal' });
+        /* the post's cross block under the box */
+        World.addBox(Math.min(0.2, w * 0.7), 0.04, d * 0.8, x, y - 0.04, z, this._mat(0x5a4a3a), { solid: false, cast: false, surface: 'wood' });
+    },
     _staticMesh: function (geo, mat, x, y, z, sx, sy, sz, rx, ry, rz, surf, cast) {
         var m = new THREE.Mesh(geo, mat);
         m.position.set(x, y, z);
@@ -21414,7 +21435,7 @@ var City = {
         World.addBox(0.6, 0.03, 20, 293.1, 0.02, 166.2, m(0xa39c90), flat('concrete'));
         World.addBox(0.6, 0.03, 20, 294.9, 0.02, 166.2, m(0xa39c90), flat('concrete'));
         World.addBox(0.12, 1.1, 0.12, x + 2.2, 0, z1 + 5.4, m(0x6a5a48), { solid: false, surface: 'wood' });
-        World.addBox(0.34, 0.3, 0.55, x + 2.2, 1.1, z1 + 5.4, m(0x3a4a3a), { solid: false, surface: 'metal' });
+        City._mailbox(x + 2.2, 1.1, z1 + 5.4, 0.34, 0.3, 0.55, 0x3a4a3a);   /* v189: mailbox */
         /* the back yard where the Blue Rooster's blank wall used to stand: grass and Ma's washing line */
         World.addBox(0.1, 2.2, 0.1, 296, 0, 150, m(0x6a6a6a), { solid: false }); World.addBox(0.1, 2.2, 0.1, 306, 0, 150, m(0x6a6a6a), { solid: false });
         World.addBox(10, 0.02, 0.02, 301, 2.1, 150, m(0xe8e8e8), { solid: false });
@@ -21544,7 +21565,7 @@ var City = {
         }
         /* the mailbox at the end of the walk */
         World.addBox(0.08, 1.1, 0.08, px + w * 0.35, 0, fz + s * 6.2, m(0x3a3a38), o);
-        World.addBox(0.24, 0.24, 0.46, px + w * 0.35, 1.1, fz + s * 6.2, m(this._hh(px, pz, 6) < 0.5 ? 0x2a4a6a : 0x8a8a86), o);
+        City._mailbox(px + w * 0.35, 1.1, fz + s * 6.2, 0.24, 0.26, 0.46, this._hh(px, pz, 6) < 0.5 ? 0x2a4a6a : 0x8a8a86);
         /* the chimney, and the aerial that came with the television */
         var cx = px + w * (this._hh(px, pz, 7) < 0.5 ? 0.28 : -0.28);
         if (this._hh(px, pz, 8) < 0.7) { World.addBox(1.0, Math.min(w, dp) * 0.3 + 1.4, 1.0, cx, h, pz, m(0x8a4a3a), { solid: false, surface: 'brick' }); }
