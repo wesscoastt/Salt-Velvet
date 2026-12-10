@@ -24900,6 +24900,7 @@ var Tableau = {
        hide him, and he wears a Kynd body like anyone else */
     live: [],
     add: function (x, z, yaw, pose, palette, groundY, opts) {
+        opts = opts || {}; opts.live = true;   /* v180: every tableau live - a Kynd body close up, never the old figure */
         var r = Actor.build(palette, (opts && opts.live) ? 'tableau-live' : 'tableau', 'low');
         r.gun.visible = false;
         r.armR.fore.remove(r.gun);
@@ -24917,7 +24918,10 @@ var Tableau = {
         World.scene.add(wrap);
         wrap.updateMatrixWorld(true);
         var self = this;
-        if (opts && opts.live) { this.live.push({ wrap: wrap, rig: r }); return wrap; }
+        if (opts && opts.live) {
+            if (typeof KyndPeople !== 'undefined') { r.root.traverse(function (o) { if (o.isMesh) { o.visible = false; } }); r._ghost = true; }
+            this.live.push({ wrap: wrap, rig: r }); return wrap;
+        }
         r.hitMeshes.forEach(function (m) {
             m.userData.material = 'flesh';
             m.castShadow = false;
@@ -34715,7 +34719,7 @@ var KyndPeople = {
             var self = this;
             this.worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
             this.worker.onmessage = function (e) { self._baked(e.data); };
-            this.worker.onerror = function (e) { if (window.console) { console.warn('kynd worker', e.message); } self.enabled = false; };
+            this.worker.onerror = function (e) { if (window.console) { console.warn('kynd worker', e.message); } self.enabled = false; if (typeof Tableau !== 'undefined') { Tableau.live.forEach(function (L) { if (L.rig._ghost) { L.rig._ghost = false; L.rig.root.traverse(function (o) { if (o.isMesh) { o.visible = true; } }); } }); } };   /* v180: no bodies - the old figures come back */
             this._qa = new THREE.Quaternion(); this._qb = new THREE.Quaternion(); this._qc = new THREE.Quaternion(); this._qi = new THREE.Quaternion();
             this.enabled = true;
             /* start baking the cast once the world is up; try again until it takes */
@@ -34822,6 +34826,7 @@ var KyndPeople = {
         var scene = this._inScene(), now = SV.clock.elapsed || 0;
         if (scene && !this._wasScene) { this._sceneAt = now; this._wasScene = true; }
         if (!scene) { this._wasScene = false; }
+        if (scene && ((typeof Cinema !== 'undefined' && Cinema.playing && Cinema.t < 0.12) || (typeof Intro !== 'undefined' && Intro.playing && Intro.t < 0.12))) { return true; }   /* v180: a late body comes in at the next cut */
         return !scene || now - this._sceneAt < 1.2;   /* v146: 1.2s (was 0.8) - room for one urgent bake behind the one at the worker */
     },
     _inScene: function () {
@@ -34834,6 +34839,7 @@ var KyndPeople = {
         var pals = [], k, self = this;
         if (typeof Intro !== 'undefined' && Intro.PAL) { for (k in Intro.PAL) { if (Intro.PAL.hasOwnProperty(k)) { pals.push(Intro.PAL[k]); } } }
         if (typeof Missions !== 'undefined' && Missions.CAST) { for (k in Missions.CAST) { if (Missions.CAST.hasOwnProperty(k) && Missions.CAST[k].pal) { pals.push(Missions.CAST[k].pal); } } }
+        if (typeof Tableau !== 'undefined') { Tableau.live.forEach(function (L) { if (L.rig.palette) { pals.push(L.rig.palette); } }); }   /* v180: the tableau too */
         var looks = pals.map(function (p) { return self.lookFor(p, JSON.stringify(p)); });
         if (typeof Player !== 'undefined' && Player.rig) { looks.unshift(this.vinnyLook()); }
         looks.forEach(function (look) {
@@ -34952,7 +34958,7 @@ var KyndPeople = {
        about 0.3ms of CPU and four draw calls (the face is 32k of its 62k triangles) */
     /* v124: PC-first - out to 45m and sixteen at once. At 20m/8 everyone across the street was
        the light figure; measured on desktop, a body is ~0.1ms of CPU to pose and a few ms once to dress */
-    NEAR: 45, FAR: 52, MAX: 16,
+    NEAR: 80, FAR: 90, MAX: 28,   /* v180: 80m and 28 at once - the old figure only past where a person is a few pixels */
     _show: function (rig, on) {
         var K = rig._kynd, i;
         if (!K || !K.av || K.on === on) { return; }
@@ -34991,7 +34997,8 @@ var KyndPeople = {
             else if (r._kynd && r._kynd.on && (d2 > f2 || !r.root.visible)) { this._show(r, false); }
         }
         /* v146: the story's people first - a street full of extras nearer the camera kept Lena out of the sixteen for eight seconds */
-        near.sort(function (a, b) { return (a.ownerId === 'cast' ? -1e9 : 0) + a._kyndD2 - ((b.ownerId === 'cast' ? -1e9 : 0) + b._kyndD2); });
+        var rank = function (r) { return r.ownerId === 'cast' ? -1e9 : (r.ownerId === 'tableau-live' ? -5e8 : 0); };   /* v180: then the tableau - unbodied they are not drawn at all */
+        near.sort(function (a, b) { return rank(a) + a._kyndD2 - (rank(b) + b._kyndD2); });
         for (i = 0; i < near.length; i++) {
             r = near[i];
             if (i >= this.MAX) { if (r._kynd && r._kynd.on) { this._show(r, false); } continue; }
@@ -44052,6 +44059,8 @@ var UI = {
         });
 
         SV.bus.on('intro:started', function () {
+            var sk = document.getElementById('cineSkip'), pad = Input.lastDevice === 'pad';   /* v180: intro hint */
+            if (sk) { sk.textContent = (pad ? 'X  /  Y' : Input.say('roll') + '  /  ' + Input.say('interact') + '  /  CLICK') + '  TO SKIP'; }
             if (self.el.cine) { self.el.cine.className = 'on'; }
         });
         SV.bus.on('intro:ended', function () {
