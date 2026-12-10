@@ -14313,7 +14313,8 @@ var Tex = {
                     '   if (li == 8 && an.y > 0.7) { float g1 = texture(txArr, vec3(uv * 0.007 + 0.41, 13.0)).r * txGain[13];\n' +
                     '     float g2 = texture(txArr, vec3(uv * 0.028 + 0.77, 13.0)).r * txGain[13];\n' +
                     '     float gd = g1 * 0.6 + g2 * 0.4;\n' +
-                    '     t *= vec3(0.64, 0.8, 0.78);\n' +
+                    /* v218: lawn 2 - sunlit grass measured (160,200,68) at eye level with 0.64/0.8/0.78; now ~(96,159,51) */
+                    '     t *= vec3(0.36, 0.5, 0.62);\n' +
                     '     t = mix(t, t * vec3(1.18, 1.05, 0.72), smoothstep(0.62, 0.98, gd) * 0.55);\n' +
                     '     t = mix(t, t * vec3(0.84, 0.96, 0.94), (1.0 - smoothstep(0.2, 0.6, gd)) * 0.6);\n' +
                     '     t *= mix(0.9, 1.08, g2); }\n' +
