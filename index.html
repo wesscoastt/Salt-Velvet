@@ -17493,8 +17493,7 @@ var Signals = {
                 for (cz = -1; cz <= 1; cz += 2) {
                     var px = j.x + cx * ox, pz = j.z + cz * oz;
                     if (!City._onLand(px, pz) || Roads.onRoad(px, pz)) { continue; }
-                    World.addBox(0.22, 6.5, 0.22, px, 0, pz, pole,
-                                 { solid: false, surface: 'metal' });
+                    this._pole(px, pz, 6.5, 0.11, pole);
                     corners.push([px, pz]);
                 }
             }
@@ -17519,6 +17518,7 @@ var Signals = {
                 lamps.push({ x: fx, y: this.HEAD_Y + 0.95, z: fz, nx: -a.ux, nz: -a.uz });
                 lamps.push({ x: fx, y: this.HEAD_Y + 0.6, z: fz, nx: -a.ux, nz: -a.uz });
                 lamps.push({ x: fx, y: this.HEAD_Y + 0.25, z: fz, nx: -a.ux, nz: -a.uz });
+                for (var vk = 0; vk < 3; vk++) { this._visor(j.x - a.ux * 0.25, this.HEAD_Y + 0.95 - vk * 0.35, j.z - a.uz * 0.25, a, pole, 0.4); }
                 j.lampAxis.push(a.axis);
                 /* ...and a head at eye height on the far-right corner, where
                    a driver actually looks: the hanging one was a set of
@@ -17529,15 +17529,15 @@ var Signals = {
                 if (a.axis === 'v') { hx = j.x + rx * ox; hz = j.z + a.uz * oz; }
                 else { hx = j.x + a.ux * ox; hz = j.z + rz * oz; }
                 if (City._onLand(hx, hz) && !Roads.onRoad(hx, hz)) {
-                    World.addBox(0.2, 3.9, 0.2, hx, 0, hz, pole, { solid: false, surface: 'metal' });
+                    this._pole(hx, hz, 3.9, 0.08, pole);
                     var bx = hx - a.ux * 0.18, bz = hz - a.uz * 0.18;
                     World.addBox(a.ux ? 0.36 : 0.62, 1.42, a.ux ? 0.62 : 0.36, bx, 2.5, bz, this._housing(), { solid: false });
                     var yy;
                     for (yy = 0; yy < 3; yy++) {
                         var ly = 3.62 - yy * 0.44;
                         lamps.push({ x: bx - a.ux * 0.19, y: ly, z: bz - a.uz * 0.19, nx: -a.ux, nz: -a.uz, big: true });
-                        /* a hood over each lamp */
-                        World.addBox(a.ux ? 0.2 : 0.5, 0.05, a.ux ? 0.5 : 0.2, bx - a.ux * 0.28, ly + 0.2, bz - a.uz * 0.28, pole, { solid: false, cast: false });
+                        /* a tunnel visor over each lamp */
+                        this._visor(bx - a.ux * 0.18, ly, bz - a.uz * 0.18, a, this._housing(), 0.46);
                     }
                     j.lampAxis.push(a.axis);
                 }
@@ -17546,6 +17546,22 @@ var Signals = {
         this._instance(lamps, signs);
     },
 
+    /* v205: signals - a steel pole, round and tapering, a collar at the foot and a ball on top */
+    _pole: function (x, z, h, r, mat) {
+        var C = this._poleG || (this._poleG = {}), k = h + '/' + r;
+        if (!C[k]) { C[k] = { p: new THREE.CylinderGeometry(r * 0.72, r, h, 12), c: new THREE.CylinderGeometry(r * 1.55, r * 1.8, 0.42, 12), b: new THREE.SphereGeometry(r * 0.95, 10, 6) }; }
+        City._staticMesh(C[k].p, mat, x, h / 2, z, 1, 1, 1, 0, 0, 0, 'metal', true);
+        City._staticMesh(C[k].c, mat, x, 0.21, z, 1, 1, 1, 0, 0, 0, 'metal', true);
+        City._staticMesh(C[k].b, mat, x, h + r * 0.4, z, 1, 1, 1, 0, 0, 0, 'metal', false);
+    },
+    /* a visor: a roof and two cheeks standing out from the face (fx, fz) of a head facing -a, around a lamp at ly */
+    _visor: function (fx, ly, fz, a, mat, w) {
+        var nx = -a.ux, nz = -a.uz, d = 0.26, cx = fx + nx * d / 2, cz = fz + nz * d / 2, rx = -a.uz, rz = a.ux, k;
+        var S = function (lat, dep) { return a.ux ? [dep, lat] : [lat, dep]; }, o = { solid: false, cast: false }, sz;
+        sz = S(w, d); World.addBox(sz[0], 0.035, sz[1], cx, ly + 0.19, cz, mat, o);
+        sz = S(0.035, d * 0.8);
+        for (k = -1; k <= 1; k += 2) { World.addBox(sz[0], 0.2, sz[1], fx + nx * d * 0.4 + rx * k * (w / 2 - 0.02), ly - 0.01, fz + nz * d * 0.4 + rz * k * (w / 2 - 0.02), mat, o); }
+    },
     _housing: function () {
         if (!this._hMat) { this._hMat = City._mat(0x1c1d20); }
         return this._hMat;
