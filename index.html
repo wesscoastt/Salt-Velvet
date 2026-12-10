@@ -21773,6 +21773,12 @@ var City = {
     COMM_PAINT: [0x9a5a44, 0xb87a5a, 0xd8c8a0, 0xc8b898, 0xa8b8a0, 0xb8a890, 0xe0d0b0, 0x8a6a5a, 0xc89070, 0x9aa8a8],
     AWNING: [[0xb02a24, 0xf0ece0], [0x2e6a3e, 0xf0ece0], [0x2a4a7a, 0xf0ece0], [0xd8b040, 0x6a4a2a], [0xd87a30, 0xf2e8cc], [0x7a2a3a, 0xe8dcc0]],
     SIGNS: [0xc8302a, 0xe0b830, 0x2a8a8a, 0x2a4a8a, 0xe8e0c8, 0x3a3a3a],
+    /* v209: pastel - a seafront hotel's paint: a third keep the district turquoise, the rest take a deco pastel.
+       Off a hash of where it stands, so the seeded city is untouched. */
+    RESORT_PAINT: [0xf48aa2, 0xf8a874, 0x78dab0, 0xf4da6a, 0x74c2ee, 0xf07a5e, 0xf4f0e6, 0xb69ae4, 0xf6a8a4],
+    _resortWall: function (px, pz, wall) {
+        return this._hh(px, pz, 31) < 0.3 ? wall : this._mat(this.RESORT_PAINT[Math.floor(this._hh(px, pz, 32) * this.RESORT_PAINT.length)]);
+    },
     _commWall: function (px, pz, wall) {
         return this._hh(px, pz, 21) < 0.5 ? wall : this._mat(this.COMM_PAINT[Math.floor(this._hh(px, pz, 22) * this.COMM_PAINT.length)]);
     },
@@ -22043,7 +22049,7 @@ var City = {
                 dp = this._rand(block * 0.34, block * 0.55);
                 h = this._rand(d.hmin, d.hmax);
                 px = bx + (i ? 1 : -1) * block * 0.24;
-                if (!this._bxw(w, h, dp, px, 0, bz, wall,
+                if (!this._bxw(w, h, dp, px, 0, bz, this._resortWall(px, bz, wall),
                               { surface: this._surf })) { continue; }
                 this._bx(w * 1.04, 1.0, dp * 1.04, px, h, bz, roof,
                          { solid: false });
