@@ -13267,7 +13267,8 @@ var Districts = {
     /* Roofs and accents are shared sets, indexed per district. Wall colour
        is what makes a district recognisable; a roof does not need to be
        unique, and every extra colour is another draw call after baking. */
-    ROOFS: [0x3f3a34, 0x4a3428, 0x53565a, 0x2a2d31],
+    /* v210: deco roofs - index 4 is the pale parapet the seafront hotels wear (not a hex any lamp uses) */
+    ROOFS: [0x3f3a34, 0x4a3428, 0x53565a, 0x2a2d31, 0xe6e0d0],
     /* the ochre is 0xe4b25e, not the lamp heads' 0xe8b45c: materials are
        shared by hex, and the night glow lit every ochre fascia, blade sign
        and roof board in the city like a lamp */
@@ -13406,7 +13407,7 @@ var Districts = {
             blurb: 'Turquoise hotels and a pleasure pier.',
             x: 0, z: 342, w: 620, d: 58,
             style: 'resort', hmin: 12, hmax: 28,
-            palette: { wall: 0x46b4ae, roofIdx: 3, accentIdx: 1 },
+            palette: { wall: 0x46b4ae, roofIdx: 4, accentIdx: 1 },
             heroes: ['Hotel Aur\u00e9ola', 'The Halcyon Room', 'Miramar Pier']
         },
         {
@@ -22050,7 +22051,7 @@ var City = {
                 h = this._rand(d.hmin, d.hmax);
                 px = bx + (i ? 1 : -1) * block * 0.24;
                 if (!this._bxw(w, h, dp, px, 0, bz, this._resortWall(px, bz, wall),
-                              { surface: this._surf })) { continue; }
+                              { surface: 'plaster' })) { continue; }
                 this._bx(w * 1.04, 1.0, dp * 1.04, px, h, bz, roof,
                          { solid: false });
                 /* the hotel's name on a steel frame at the front of the roof */
