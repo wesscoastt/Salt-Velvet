@@ -54568,6 +54568,98 @@ SV.registerModule('intro', Intro);
    M0/M1 vertical slice: movement, camera, cover, shooting, ten hostiles.
    ========================================================================== */
 
+/* v211: glare - a bloom pass for the hard tropical sun: what is near white (sun on the water, a white
+   cornice, a lamp at night) bleeds a soft glow into what is around it. The scene is drawn (tone mapped,
+   graded and sRGB-encoded as before) into a half-float target, the brightest part is pulled out at half size, blurred
+   at two sizes, and laid back over the frame. 'high' quality only. */
+var Glare = {
+    /* by day only what is near white glows (luminance, so the blue sky does not); by night a lamp, a
+       headlight, a neon tube or a lit window does (its brightest channel). Blended on Sky._glow. */
+    on: true, DAY: { k: 0.40, th: 0.88, kn: 0.08 }, NIGHT: { k: 0.70, th: 0.55, kn: 0.25 },
+    strength: 0.40, threshold: 0.88, knee: 0.08, night: 0,
+    _ok: false,
+    _sh: function (frag, uni) {
+        return new THREE.ShaderMaterial({
+            uniforms: uni, depthTest: false, depthWrite: false, toneMapped: false,
+            vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+            fragmentShader: frag
+        });
+    },
+    init: function (R) {
+        if (!R.capabilities.isWebGL2) { return; }
+        var hf = { type: THREE.HalfFloatType, format: THREE.RGBAFormat, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, stencilBuffer: false };
+        this.rt = new THREE.WebGLMultisampleRenderTarget(4, 4, { type: THREE.HalfFloatType, format: THREE.RGBAFormat, stencilBuffer: false });
+        this.rt.samples = 4;
+        /* sRGB-encoded, so every material writes exactly what it writes to the screen (the 4x4 dither
+           included, which in a linear target was blown up into dots in the shadows) */
+        this.rt.texture.encoding = THREE.sRGBEncoding;
+        this.a = new THREE.WebGLRenderTarget(4, 4, hf); this.b = new THREE.WebGLRenderTarget(4, 4, hf);
+        this.c = new THREE.WebGLRenderTarget(4, 4, hf); this.d = new THREE.WebGLRenderTarget(4, 4, hf);
+        this.mBright = this._sh(
+            'uniform sampler2D tSrc; uniform vec2 uTx; uniform float uTh, uKn, uN; varying vec2 vUv;\n' +
+            'void main() { vec3 c = vec3(0.0);\n' +
+            '  c += texture2D(tSrc, vUv + uTx * vec2(-1.0, -1.0)).rgb; c += texture2D(tSrc, vUv + uTx * vec2(1.0, -1.0)).rgb;\n' +
+            '  c += texture2D(tSrc, vUv + uTx * vec2(-1.0, 1.0)).rgb; c += texture2D(tSrc, vUv + uTx * vec2(1.0, 1.0)).rgb; c *= 0.25;\n' +
+            '  float l = mix(dot(c, vec3(0.2126, 0.7152, 0.0722)), max(c.r, max(c.g, c.b)), uN);\n' +
+            '  float w = smoothstep(uTh, uTh + uKn, l);\n' +
+            '  gl_FragColor = vec4(c * w * w, 1.0); }',
+            { tSrc: { value: null }, uTx: { value: new THREE.Vector2() }, uTh: { value: 0 }, uKn: { value: 0 }, uN: { value: 0 } });
+        this.mBlur = this._sh(
+            'uniform sampler2D tSrc; uniform vec2 uDir; varying vec2 vUv;\n' +
+            'void main() { vec3 c = texture2D(tSrc, vUv).rgb * 0.2270;\n' +
+            '  c += (texture2D(tSrc, vUv + uDir * 1.3846).rgb + texture2D(tSrc, vUv - uDir * 1.3846).rgb) * 0.3162;\n' +
+            '  c += (texture2D(tSrc, vUv + uDir * 3.2308).rgb + texture2D(tSrc, vUv - uDir * 3.2308).rgb) * 0.0703;\n' +
+            '  gl_FragColor = vec4(c, 1.0); }',
+            { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
+        this.mOut = this._sh(
+            'uniform sampler2D tScene, tB1, tB2; uniform float uK; varying vec2 vUv;\n' +
+            'void main() { vec3 s = texture2D(tScene, vUv).rgb;\n' +
+            '  vec3 g = texture2D(tB1, vUv).rgb * 0.5 + texture2D(tB2, vUv).rgb * 0.5;\n' +
+            '  vec3 c = s + g * uK * (1.0 - 0.5 * s);\n' +
+            '  gl_FragColor = vec4(c, 1.0);\n' +
+            '}',
+            { tScene: { value: null }, tB1: { value: null }, tB2: { value: null }, uK: { value: 0 } });
+        this.quad = new THREE.Mesh(new THREE.PlaneBufferGeometry(2, 2), this.mOut);
+        this.quad.frustumCulled = false;
+        this.qs = new THREE.Scene(); this.qs.add(this.quad);
+        this.qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+        this._sz = new THREE.Vector2(); this._w = 0; this._h = 0;
+        this._ok = true;
+    },
+    _size: function (R) {
+        R.getDrawingBufferSize(this._sz);
+        var w = this._sz.x, h = this._sz.y;
+        if (w === this._w && h === this._h) { return; }
+        this._w = w; this._h = h;
+        this.rt.setSize(w, h);
+        var w2 = Math.max(1, w >> 1), h2 = Math.max(1, h >> 1), w4 = Math.max(1, w >> 3), h4 = Math.max(1, h >> 3);
+        this.a.setSize(w2, h2); this.b.setSize(w2, h2); this.c.setSize(w4, h4); this.d.setSize(w4, h4);
+    },
+    _pass: function (R, m, to) { this.quad.material = m; R.setRenderTarget(to); R.render(this.qs, this.qc); },
+    draw: function (R, scene, cam) {
+        if (!this.on || !this._ok) { R.render(scene, cam); return; }
+        this._size(R);
+        if (this.DAY) {
+            var n = (typeof Sky !== 'undefined' && Sky._glow !== undefined) ? Math.min(1, Math.max(0, Sky._glow)) : 0, D = this.DAY, N = this.NIGHT;
+            this.night = n; this.strength = D.k + (N.k - D.k) * n; this.threshold = D.th + (N.th - D.th) * n; this.knee = D.kn + (N.kn - D.kn) * n;
+        }
+        var prev = R.getRenderTarget();
+        R.setRenderTarget(this.rt); R.render(scene, cam);
+        var mb = this.mBright.uniforms, ml = this.mBlur.uniforms, w2 = this.a.width, h2 = this.a.height, w4 = this.c.width, h4 = this.c.height;
+        mb.tSrc.value = this.rt.texture; mb.uTx.value.set(0.5 / w2, 0.5 / h2); mb.uTh.value = this.threshold; mb.uKn.value = this.knee; mb.uN.value = this.night;
+        this._pass(R, this.mBright, this.a);
+        ml.tSrc.value = this.a.texture; ml.uDir.value.set(1 / w2, 0); this._pass(R, this.mBlur, this.b);
+        ml.tSrc.value = this.b.texture; ml.uDir.value.set(0, 1 / h2); this._pass(R, this.mBlur, this.a);
+        ml.tSrc.value = this.a.texture; ml.uDir.value.set(1 / w4, 0); this._pass(R, this.mBlur, this.c);
+        ml.tSrc.value = this.c.texture; ml.uDir.value.set(0, 1 / h4); this._pass(R, this.mBlur, this.d);
+        ml.tSrc.value = this.d.texture; ml.uDir.value.set(2 / w4, 0); this._pass(R, this.mBlur, this.c);
+        ml.tSrc.value = this.c.texture; ml.uDir.value.set(0, 2 / h4); this._pass(R, this.mBlur, this.d);
+        var mo = this.mOut.uniforms;
+        mo.tScene.value = this.rt.texture; mo.tB1.value = this.a.texture; mo.tB2.value = this.d.texture; mo.uK.value = this.strength;
+        this._pass(R, this.mOut, prev);
+    }
+};
+
 var Game = {
     renderer: null,
     scene: null,
@@ -54644,6 +54736,7 @@ var Game = {
         if (this.quality === 'high') {
             this.renderer.shadowMap.enabled = true;
             this.renderer.shadowMap.type = THREE.PCFShadowMap;
+            Glare.init(this.renderer);   /* v211: glare */
         }
 
         this.scene = new THREE.Scene();
@@ -54849,7 +54942,7 @@ var Game = {
         }
 
         World.liftForRender();
-        this.renderer.render(this.scene, this.camera);
+        Glare.draw(this.renderer, this.scene, this.camera);
         World.dropAfterRender();
         this._adapt(t);
         if (!this._ldGone) { this._ldGone = true; var ld = document.getElementById('loader'); if (ld) { ld.className = 'gone'; setTimeout(function () { ld.style.display = 'none'; }, 900); } }
