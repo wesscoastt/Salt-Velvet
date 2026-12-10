@@ -29642,8 +29642,24 @@ var Landmarks = {
             mk(pg, sm, ST.filter(function (e) { return e[5] === q; }), function (o, e) { o.position.set(e[0], Y + 0.004, e[1]); o.rotation.set(0, e[2], 0); o.scale.set(e[3], 1, e[4]); });
         }
         /* the covers: round, iron, a little proud of the road */
-        var cg = new THREE.CylinderGeometry(0.46, 0.46, 0.03, 18);
-        mk(cg, new THREE.MeshLambertMaterial({ color: 0x35353a }), MH, function (o, e) { o.position.set(e[0], Y + 0.015, e[1]); o.rotation.set(0, e[2], 0); o.scale.set(1, 1, 1); });
+        /* v198: manhole - flush with the road: a canvas-drawn iron cover (rim, ring, grip grid, maker's
+           letters) on a 1cm disc whose edge reads as the seam, not a 3cm grey puck */
+        var mc = document.createElement('canvas'); mc.width = mc.height = 128;
+        var mg = mc.getContext('2d'), mi, mj;
+        mg.fillStyle = '#5a5650'; mg.fillRect(0, 0, 128, 128);
+        mg.fillStyle = '#2c2b2a'; mg.beginPath(); mg.arc(64, 64, 63, 0, 7); mg.fill();
+        mg.fillStyle = '#3e3c39'; mg.beginPath(); mg.arc(64, 64, 57, 0, 7); mg.fill();
+        mg.strokeStyle = '#242322'; mg.lineWidth = 3; mg.beginPath(); mg.arc(64, 64, 44, 0, 7); mg.stroke();
+        mg.save(); mg.beginPath(); mg.arc(64, 64, 42, 0, 7); mg.clip();
+        for (mi = 0; mi < 128; mi += 8) { for (mj = 0; mj < 128; mj += 8) { mg.fillStyle = ((mi + mj) / 8) % 2 ? '#4c4945' : '#33312f'; mg.fillRect(mi + 1, mj + 1, 6, 6); } }
+        mg.restore();
+        mg.fillStyle = '#2a2928'; mg.fillRect(34, 56, 60, 16); mg.fillStyle = '#56534d'; mg.font = 'bold 12px sans-serif'; mg.textAlign = 'center'; mg.fillText('SEWER', 64, 68);
+        for (mi = 0; mi < 40; mi++) { mg.fillStyle = 'rgba(' + (90 + mi % 3 * 20) + ',60,40,0.18)'; mg.beginPath(); mg.arc(64 + Math.cos(mi * 2.4) * (20 + mi), 64 + Math.sin(mi * 2.4) * (20 + mi * 0.9), 2 + mi % 4, 0, 7); mg.fill(); }
+        var mt = new THREE.CanvasTexture(mc); mt.anisotropy = 4; if (THREE.SRGBColorSpace) { mt.colorSpace = THREE.SRGBColorSpace; }
+        var cg = new THREE.CylinderGeometry(0.46, 0.46, 0.012, 24);
+        var cuv = cg.attributes.uv, cps = cg.attributes.position, ci;
+        for (ci = 0; ci < cuv.count; ci++) { cuv.setXY(ci, 0.5 + cps.getX(ci) / 0.92, 0.5 - cps.getZ(ci) / 0.92); }
+        mk(cg, new THREE.MeshLambertMaterial({ color: 0xffffff, map: mt }), MH, function (o, e) { o.position.set(e[0], Y + 0.004, e[1]); o.rotation.set(0, e[2], 0); o.scale.set(1, 1, 1); });
         this._grimeMade = made;
     },
 
