@@ -14605,7 +14605,7 @@ var World = {
                 if (surfIdx[surf] === undefined) { surfIdx[surf] = S.length; S.push(surf); }
                 for (j = 0; j < nv / 3; j++) { g.sf.push(surfIdx[surf]); }
                 /* which texture each face wears: see Tex.classify */
-                var kk = (cc && vc) || typeof Tex === 'undefined' ? [0, 0] : Tex.classify(surf, m.material.color, sz.x, sz.y, sz.z, ctr.x, ctr.z);
+                var kk = (cc && vc) || typeof Tex === 'undefined' ? [0, 0] : (m.geometry.userData && m.geometry.userData.hull ? [Tex.L.metal, Tex.L.metal] : Tex.classify(surf, m.material.color, sz.x, sz.y, sz.z, ctr.x, ctr.z));
                 for (j = 0; j < nv; j++) { g.tx.push(Math.abs(n[j * 3 + 1]) > 0.7 ? kk[0] : kk[1]); }
             } else if (cc) { for (j = 0; j < cc.length; j++) { g.col.push(cc[j]); } }
             src.dispose();
@@ -19666,6 +19666,7 @@ var City = {
             p.setY(k, y + fwd * fwd * bowRise * SV.util.clamp((t - 0.5) * 2, 0, 1));
         }
         g.computeVertexNormals();
+        g.userData.hull = true;   /* v197: hull texture - Tex picks painted steel for this, see bakeStatic */
         return g;
     },
     /* Paint a hull by height, one colour per face: bottom paint, the boot-top,
