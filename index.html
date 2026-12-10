@@ -14347,6 +14347,9 @@ var Tex = {
                     '     t *= 1.0 - 0.38 * ck * (1.0 - smoothstep(0.02, 0.09, fwidth(cn * 8.0))); }\n' +
                     /* v219: tar roofs - slabs above 4m become tar-and-gravel rolled roofing (tile texture swapped for its
                        average; gravel grain, 0.91m roll seams, tar patches, dried puddle rings) */
+                    '   if (li == 11 && an.y > 0.7 && vTxW.y <= 4.0) { float ws = fract(sin(dot(floor(uv / 1.5), vec2(27.17, 61.3))) * 43758.5453);\n' +
+                    /* v230: pavement tone - ground-level slabs toned from near-white to weathered concrete, a faint shade per 1.5m slab */
+                    '     t *= vec3(0.74, 0.73, 0.71) * mix(0.94, 1.05, ws) * mix(1.0, 0.97, 1.0 - smoothstep(0.03, 0.12, fwidth(uv.x))); }\n' +
                     '   if (li == 11 && an.y > 0.7 && vTxW.y > 4.0) { float r1 = txN(texture(txArr, vec3(uv * 0.085 + 0.17, 13.0)).r * txGain[13]);\n' +
                     '     float r2 = txN(texture(txArr, vec3(uv * 0.55 + 0.43, 13.0)).r * txGain[13]);\n' +
                     '     float gv = txN(texture(txArr, vec3(uv * 2.3 + 0.11, 13.0)).r * txGain[13]);\n' +
