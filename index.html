@@ -19932,14 +19932,15 @@ var City = {
        bakes into the city batch. */
     _leafGeo: function (k, lod) {
         this._leafG = this._leafG || [];
-        k = k + (lod ? 0 : 8);
+        k = k + (lod === 2 ? 0 : (lod ? 16 : 8));   /* v188: three sizes */
         if (!this._leafG[k]) {
             /* 80 triangles for a crown, 20 for a bush or a tuft of grass */
-            var g = new THREE.IcosahedronGeometry(1, lod ? 1 : 0), p = g.attributes.position, i, key, o = {}, r = this._rng2(900 + k * 37);
+            var g = new THREE.IcosahedronGeometry(1, lod === 2 ? 2 : (lod ? 1 : 0)), p = g.attributes.position, i, key, o = {}, r = this._rng2(900 + k * 37);   /* v188: finer crowns - 80 triangles read as cut polyhedra (bushes stay 20: memory) */
+            var lumps = [], li; for (li = 0; li < 7; li++) { var la = r() * 6.283, lb = Math.acos(r() * 2 - 1); lumps.push([Math.sin(lb) * Math.cos(la), Math.cos(lb), Math.sin(lb) * Math.sin(la), 0.12 + r() * 0.16]); }
             for (i = 0; i < p.count; i++) {
                 var x = p.getX(i), y = p.getY(i), z = p.getZ(i);
                 key = Math.round(x * 100) + ',' + Math.round(y * 100) + ',' + Math.round(z * 100);
-                if (!o[key]) { o[key] = 0.78 + r() * 0.42; }
+                if (!o[key]) { var vl = Math.sqrt(x * x + y * y + z * z) || 1, bump = 0.86; for (li = 0; li < lumps.length; li++) { var cd = (x * lumps[li][0] + y * lumps[li][1] + z * lumps[li][2]) / vl; bump += lumps[li][3] * Math.pow(Math.max(0, cd), 6); } o[key] = bump + (r() - 0.5) * (lod ? 0.07 : 0.12); }
                 var f = o[key];
                 /* flat-bottomed, like a real crown seen from under it */
                 p.setXYZ(i, x * f, (y < 0 ? y * 0.55 : y) * f, z * f);
@@ -19978,7 +19979,7 @@ var City = {
         return m;
     },
     _clump: function (x, y, z, rx, ry, rz, hex) {
-        return this._staticMesh(this._leafGeo(Math.floor(this._rand(0, 8)) % 8, Math.max(rx, rz) >= 1.3 ? 1 : 0), this._mat(hex), x, y, z, rx, ry, rz,
+        return this._staticMesh(this._leafGeo(Math.floor(this._rand(0, 8)) % 8, Math.max(rx, rz) >= 1.3 ? 2 : (Math.max(rx, rz) >= 0.6 ? 1 : 0)), this._mat(hex), x, y, z, rx, ry, rz,
                                 this._rand(-0.3, 0.3), this._rand(0, 6.28), this._rand(-0.3, 0.3), 'leaf');
     },
     _trunkGeo: function () {
