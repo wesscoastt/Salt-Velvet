@@ -17519,8 +17519,7 @@ var Signals = {
             }
             World.addBox(0.08, 0.5, 0.08, j.x, this.HEAD_Y + 1.2, j.z, wire,
                          { solid: false, cast: false });
-            World.addBox(0.5, 1.2, 0.5, j.x, this.HEAD_Y, j.z, pole,
-                         { solid: false });
+            this._hangHead(j.x, j.z, pole);   /* v215: hanging head */
             /* three lamps on each face that looks down a controlled arm */
             j.lampBase = lamps.length;
             j.lampAxis = [];
@@ -17573,6 +17572,17 @@ var Signals = {
         sz = S(w, d); World.addBox(sz[0], 0.035, sz[1], cx, ly + 0.19, cz, mat, o);
         sz = S(0.035, d * 0.8);
         for (k = -1; k <= 1; k += 2) { World.addBox(sz[0], 0.2, sz[1], fx + nx * d * 0.4 + rx * k * (w / 2 - 0.02), ly - 0.01, fz + nz * d * 0.4 + rz * k * (w / 2 - 0.02), mat, o); }
+    },
+    /* v215: hanging head - a core, three sections on the lamps (0.35 apart) standing proud of it with a seam
+       between, a cap and a collar where it hangs, a finial underneath */
+    _hangHead: function (x, z, mat) {
+        var Y = this.HEAD_Y, o = { solid: false }, k;
+        World.addBox(0.44, 1.2, 0.44, x, Y, z, mat, o);
+        for (k = 0; k < 3; k++) { World.addBox(0.52, 0.32, 0.52, x, Y + 0.09 + k * 0.35, z, mat, o); }
+        World.addBox(0.58, 0.06, 0.58, x, Y + 1.17, z, mat, o);
+        var G = this._hangG || (this._hangG = { c: new THREE.CylinderGeometry(0.07, 0.11, 0.16, 12), f: new THREE.SphereGeometry(0.075, 10, 6) });
+        City._staticMesh(G.c, mat, x, Y + 1.31, z, 1, 1, 1, 0, 0, 0, 'metal', true);
+        City._staticMesh(G.f, mat, x, Y - 0.04, z, 1, 1, 1, 0, 0, 0, 'metal', true);
     },
     /* v214: signal heads - three cast sections (0.44 apart, on the lamps) with a seam between, each with the
        rounded bulge of its reflector at the back; two brackets out from the pole; painted the pole's green */
