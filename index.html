@@ -19890,14 +19890,36 @@ var City = {
     },
     /* a lamp standard whose arm reaches out over the road along (ax, az) */
     _lampAt: function (x, z, ax, az) {
-        var m = this._mat(0x5b6167);
-        this._prop(0.26, 6.4, 0.26, x, 0.13, z, m, { surface: 'metal' });
-        this._prop(ax ? 1.8 : 0.4, 0.26, az ? 1.8 : 0.4, x + ax * 0.9, 6.4, z + az * 0.9, m,
-                 { solid: false });
-        if (this._prop(0.5, 0.36, 0.5, x + ax * 1.7, 6.14, z + az * 1.7, this._mat(0xe8b45c),
-                       { solid: false })) {
-            this.LAMPS.push([x + ax * 1.7, 6.1, z + az * 1.7]);
+        this._cobra(x, z, ax, az, 0.13);   /* v191: cobra */
+    },
+    /* v191: cobra - the standard of the day: a tapered round pole on a flared foot, an arm that curves up and out
+       over the road, and the cobra head - a grey shell with the glowing bowl underneath (0xe8b45c, so the night
+       lighting finds it as before). Refused on a carriageway as _prop refuses the post. */
+    _cobra: function (x, z, ax, az, y0) {
+        var ok = !Roads.onRoad(x, z);
+        this._lastBase = { x: x, z: z, ok: ok };
+        if (!ok) { return false; }
+        y0 = y0 || 0;
+        if (!this._cobraG) {
+            var pole = new THREE.CylinderGeometry(0.065, 0.12, 1, 10, 1); pole.translate(0, 0.5, 0);
+            var foot = new THREE.CylinderGeometry(0.13, 0.2, 1, 10, 1); foot.translate(0, 0.5, 0);
+            var curve = new THREE.CubicBezierCurve3(new THREE.Vector3(0, -0.15, 0), new THREE.Vector3(0, 0.45, 0), new THREE.Vector3(0.5, 0.62, 0), new THREE.Vector3(1.72, 0.5, 0));
+            var arm = new THREE.TubeGeometry(curve, 16, 0.05, 7, false);
+            var shell = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.55);
+            var lens = new THREE.SphereGeometry(1, 14, 5, 0, Math.PI * 2, Math.PI * 0.55, Math.PI * 0.45);
+            this._cobraG = { pole: pole, foot: foot, arm: arm, shell: shell, lens: lens };
         }
+        var G = this._cobraG, m = this._mat(0x5b6167), L = Math.sqrt(ax * ax + az * az) || 1, dx = ax / L, dz = az / L;
+        var ry = Math.atan2(-dz, dx), H = 6.3;
+        this._staticMesh(G.foot, m, x, y0, z, 1, 0.55, 1, 0, 0, 0, 'metal');
+        this._staticMesh(G.pole, m, x, y0 + 0.5, z, 1, H - 0.5, 1, 0, 0, 0, 'metal');
+        this._staticMesh(G.arm, m, x, y0 + H, z, 1, 1, 1, 0, ry, 0, 'metal');
+        var hx = x + dx * 1.88, hz = z + dz * 1.88, hy = y0 + H + 0.47;
+        this._staticMesh(G.shell, m, hx, hy, hz, 0.34, 0.16, 0.34, 0, ry, 0, 'metal').scale.set(0.36, 0.17, 0.2);
+        this._staticMesh(G.lens, this._mat(0xe8b45c), hx, hy + 0.012, hz, 0.3, 0.1, 0.17, 0, ry, 0, 'glass');
+        World.colliders.push({ box: new THREE.Box3(new THREE.Vector3(x - 0.16, 0, z - 0.16), new THREE.Vector3(x + 0.16, 3, z + 0.16)), tall: true });
+        this.LAMPS.push([hx, hy - 0.08, hz]);
+        return true;
     },
 
     _walk: function (x0, z0, x1, z1, roadW) {
@@ -19910,6 +19932,7 @@ var City = {
     },
 
     _lamp: function (x, z, side) {
+        this._cobra(x, z, 0, -side, 0); return;   /* v191: cobra */
         var S = this.SHARED;
         this._prop(0.3, 6.4, 0.3, x, 0, z, this._mat(0x5b6167), { surface: 'metal' });
         /* arm narrower than the head: at equal widths their side faces
