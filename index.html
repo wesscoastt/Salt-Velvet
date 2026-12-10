@@ -21697,11 +21697,14 @@ var City = {
                             this._bx(0.7, 1.6, 0.7, px + lw * 0.45, h + 0.5, pz,
                                      this._mat(0x6b4a3c), { solid: false });
                         }
-                    }
-                    /* a stoop toward the street */
-                    this._bx(2.0, 0.5, 1.2, px, 0,
-                             pz - side * (block * 0.17 + 0.8), acc,
-                             { solid: false });
+                        /* v193: stoop - three concrete steps against the front wall, only where the house stands
+                           (lone ochre blocks lay in the alleys where the house was refused) */
+                        var fw = pz - side * block * 0.17, sm = this._mat(0xa39d90), k3;
+                        for (k3 = 0; k3 < 3; k3++) {
+                            this._bx(1.8 - k3 * 0.0, 0.18 * (3 - k3), 0.36, px, 0, fw - side * (0.18 + k3 * 0.34), sm, { solid: false, surface: 'concrete' });
+                        }
+                        this.stoops = (this.stoops || 0) + 1;
+                    } else { this.stoopsRefused = (this.stoopsRefused || 0) + 1; }
                     run += lw + 0.6;
                 }
             }
