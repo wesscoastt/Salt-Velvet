@@ -31946,6 +31946,29 @@ var Landmarks = {
         F.d(10, 0.3, F.half * 2 - 11, -F.wide / 2 + 5, h, 1, 0x3a6a6a);
         F.d(10, 0.3, F.half * 2 - 11, F.wide / 2 - 5, h, 1, 0x3a6a6a);
         for (k = 0; k < 8; k++) { F.d(1, 2.1, 0.1, -F.wide / 2 + 12 + k * (F.wide - 24) / 7, 0, -F.half + 9.05, doorC[k % 3]); }
+        /* v196: motel rooms - a window by every door, a small bathroom window on the back, the walkway posts
+           under the roof overhang, and the same on both side wings (they were 28m of blank wall) */
+        var GL = 0x2b3a42, FR = 0xf0ece0, PO = 0x3a6a6a, sp7 = (F.wide - 24) / 7, uk, vk, sd;
+        for (k = 0; k < 8; k++) {
+            uk = -F.wide / 2 + 12 + k * sp7;
+            F.d(1.05, 1.15, 0.06, uk + 1.15, 0.95, -F.half + 9.03, FR); F.d(0.9, 1.0, 0.08, uk + 1.15, 1.02, -F.half + 9.05, GL);
+            F.d(0.8, 0.6, 0.06, uk + 0.6, 1.75, -F.half + 0.97, FR); F.d(0.68, 0.48, 0.08, uk + 0.6, 1.81, -F.half + 0.95, GL);
+            if (k % 2 === 0) { F.d(0.14, h, 0.14, uk - sp7 / 2, 0, -F.half + 9.85, PO); }
+        }
+        F.d(0.14, h, 0.14, -F.wide / 2 + 12 + 7.5 * sp7, 0, -F.half + 9.85, PO);
+        var nr = Math.floor((F.half * 2 - 19) / 3.3), spv = (F.half * 2 - 19) / nr;
+        for (sd = -1; sd <= 1; sd += 2) {
+            var ui = sd * (F.wide / 2 - 9), uo = sd * (F.wide / 2 - 1);
+            for (k = 0; k < nr; k++) {
+                vk = -F.half + 11.5 + (k + 0.5) * spv;
+                F.d(0.1, 2.1, 1, ui - sd * 0.05, 0, vk, doorC[(k + 1) % 3]);
+                F.d(0.06, 1.15, 1.05, ui - sd * 0.03, 0.95, vk + 1.15, FR); F.d(0.08, 1.0, 0.9, ui - sd * 0.05, 1.02, vk + 1.15, GL);
+                F.d(0.06, 0.6, 0.8, uo + sd * 0.03, 1.75, vk + 0.6, FR); F.d(0.08, 0.48, 0.68, uo + sd * 0.05, 1.81, vk + 0.6, GL);
+                if (k % 2 === 0) { F.d(0.14, h, 0.14, ui - sd * 0.85, 0, vk - spv / 2, PO); }
+            }
+            F.d(0.14, h, 0.14, ui - sd * 0.85, 0, F.half - 5.6, PO);
+        }
+        this.motelRooms = 8 + nr * 2;
         /* the pool, the deck chairs, the parking bays */
         var pp = F.p(0, -2);
         this.deco(F.nz ? 12 : 6, 0.06, F.nz ? 6 : 12, pp[0], 0.01, pp[1], 0x3ab4d8);
