@@ -14522,6 +14522,29 @@ var World = {
         if (!this._vcMatC) { this._vcMatC = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true }); }
         return this._vcMatC;
     },
+    /* v187: clipped hedge - a subdivided box pulled onto a rounded box (flat underneath) and pushed in and out a few
+       centimetres by a smooth noise; every step is a function of position, so the six sides meet without cracks */
+    _hedgeGeo: function (w, h, d, seed) {
+        var S = 0.2, g = new THREE.BoxGeometry(w, h, d, Math.max(2, Math.round(w / S)), Math.max(2, Math.round(h / S)), Math.max(2, Math.round(d / S)));
+        var P = g.attributes.position, ex = w / 2, ey = h / 2, ez = d / 2, r = Math.min(0.3, Math.min(w, h, d) * 0.32), i;
+        var amp = Math.min(0.07, Math.min(w, h, d) * 0.08), o = seed % 97;
+        var cl = function (v, a, b) { return v < a ? a : (v > b ? b : v); };
+        for (i = 0; i < P.count; i++) {
+            var x = P.getX(i), y = P.getY(i), z = P.getZ(i);
+            var qx = cl(x, -ex + r, ex - r), qy = cl(y, -ey, ey - r), qz = cl(z, -ez + r, ez - r);
+            var nx = x - qx, ny = y - qy, nz = z - qz, L = Math.sqrt(nx * nx + ny * ny + nz * nz);
+            if (L < 1e-6) { continue; }
+            nx /= L; ny /= L; nz /= L;
+            var bot = y < -ey + 0.001 ? 0 : cl((y + ey) / 0.25, 0, 1);
+            var X = x + o, Y = y, Z = z - o;
+            var nz1 = Math.sin(X * 6.1 + Y * 2.3) * Math.sin(Y * 5.7 + Z * 4.9) * Math.sin(Z * 6.7 + X * 3.1) + 0.45 * Math.sin(X * 13.3 + Z * 11.9 + Y * 9.7);
+            var rr = r + amp * nz1 * bot;
+            P.setXYZ(i, qx + nx * rr, qy + ny * rr, qz + nz * rr);
+        }
+        g.computeVertexNormals();
+        var out = g.toNonIndexed(); g.dispose();
+        return out;
+    },
     bakeStatic: function () {
         var groups = {}, i, j, m, key, g, src, T = this.TILE, c = new THREE.Color();
         var surfIdx = {}, S = this.SURFS, bb = new THREE.Box3(), ctr = new THREE.Vector3(), sz = new THREE.Vector3();
@@ -14553,6 +14576,11 @@ var World = {
             }
             g = groups[key];
             src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+            /* v187: clipped hedge - a green box somebody built by hand is foliage: rounded and lumpy, not a sharp cube */
+            if (g.vc && !vc && m.geometry.type === 'BoxGeometry' && typeof Tex !== 'undefined' && Tex.L && sz.y < 3.2 && Math.max(sz.x, sz.z) < 9 && Math.min(sz.x, sz.y, sz.z) > 0.25 &&
+                Tex.classify(surf, m.material.color, sz.x, sz.y, sz.z, ctr.x, ctr.z)[1] === Tex.L.leaf) {
+                var gp = m.geometry.parameters; src.dispose(); src = this._hedgeGeo(gp.width, gp.height, gp.depth, ctr.x * 0.37 + ctr.z * 0.61); this.hedgeCount = (this.hedgeCount || 0) + 1;
+            }
             src.applyMatrix4(m.matrixWorld);
             var p = src.attributes.position.array;
             var n = src.attributes.normal.array;
