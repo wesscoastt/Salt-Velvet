@@ -31608,7 +31608,8 @@ var Landmarks = {
             for (k = 0; k < 2; k++) { if (rnd() < 0.5) { K.box(1.5 + rnd() * 3, 0.03, 1 + rnd() * 2, rx(), ry + 0.02, rz(), tar, 0, rnd(), 0); } }
             rf++;
         }
-        for (k in cells) { if (cells.hasOwnProperty(k)) { this._weld(cells[k].g, cells[k].S, true); if (cells[k].A) { this._canvasGlow(this._weld(cells[k].A, [], true)); } } }
+        /* v221: roof kit - the roof clutter wears a surface (concrete, with the shader's streaks and grime), not flat colour */
+        for (k in cells) { if (cells.hasOwnProperty(k)) { var rkm = this._weld(cells[k].g, cells[k].S, true); if (rkm && typeof Tex !== 'undefined' && Tex.patch && !(/[?&]flat/).test(window.location.search)) { Tex.patch(rkm.material, Tex.L.concrete, Tex.L.concrete); } if (cells[k].A) { this._canvasGlow(this._weld(cells[k].A, [], true)); } } }
         this.awningCount = aw; this.roofCount = rf;
         this._contactShade();
         this._townPoles();
