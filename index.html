@@ -20062,6 +20062,67 @@ var City = {
         /* the post's cross block under the box */
         World.addBox(Math.min(0.2, w * 0.7), 0.04, d * 0.8, x, y - 0.04, z, this._mat(0x5a4a3a), { solid: false, cast: false, surface: 'wood' });
     },
+    /* v203: lifeguard tower - a white stand facing +z (the sea): splayed legs tied and X-braced, a plank deck at
+       2.32, a rail round three sides, the red board with its white cross in front, a ladder up the back, a high
+       chair for the guard and a striped umbrella over him. Two merged meshes and an umbrella. */
+    _guardTower: function (lx, lz) {
+        var WH = [], RD = [], up = new THREE.Vector3(0, 1, 0), Y = 2.26, T = 2.32, i, k, sx, sz, y;
+        var bx = function (L, w, h, d, x, yy, z) { var g = new THREE.BoxGeometry(w, h, d); g.translate(lx + x, yy, lz + z); L.push(g); };
+        var rod = function (L, t, a, b) {
+            var D = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]), len = D.length(), g = new THREE.BoxGeometry(t, len, t);
+            g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(up, D.normalize())));
+            g.translate(lx + (a[0] + b[0]) / 2, (a[1] + b[1]) / 2, lz + (a[2] + b[2]) / 2); L.push(g);
+        };
+        var leg = function (cx, cz, yy) { var f = yy / Y; return [cx * (1.15 - 0.25 * f), yy, cz * (1.05 - 0.2 * f)]; };
+        var C = [[-1, 1], [1, 1], [1, -1], [-1, -1]];
+        for (i = 0; i < 4; i++) {
+            sx = C[i][0]; sz = C[i][1];
+            rod(WH, 0.14, leg(sx, sz, 0), leg(sx, sz, Y));
+            World.colliders.push({ box: new THREE.Box3(new THREE.Vector3(lx + sx * 1.04 - 0.1, 0, lz + sz * 0.96 - 0.1), new THREE.Vector3(lx + sx * 1.04 + 0.1, Y, lz + sz * 0.96 + 0.1)), tall: false });
+            /* each side: two ties and an X between them, another X above */
+            var a = C[i], b = C[(i + 1) % 4];
+            rod(WH, 0.08, leg(a[0], a[1], 0.4), leg(b[0], b[1], 0.4));
+            rod(WH, 0.08, leg(a[0], a[1], 1.3), leg(b[0], b[1], 1.3));
+            rod(WH, 0.06, leg(a[0], a[1], 0.4), leg(b[0], b[1], 1.3));
+            rod(WH, 0.06, leg(b[0], b[1], 0.4), leg(a[0], a[1], 1.3));
+            if (a[1] !== -1 || b[1] !== -1) {   /* not the back, where the ladder comes up */
+                rod(WH, 0.06, leg(a[0], a[1], 1.3), leg(b[0], b[1], Y - 0.08));
+                rod(WH, 0.06, leg(b[0], b[1], 1.3), leg(a[0], a[1], Y - 0.08));
+            }
+        }
+        /* deck: two bearers and seven planks with gaps */
+        bx(WH, 0.1, 0.12, 1.9, -0.86, Y - 0.06, 0); bx(WH, 0.1, 0.12, 1.9, 0.86, Y - 0.06, 0);
+        for (k = 0; k < 7; k++) { bx(WH, 2.06, 0.06, 0.255, 0, Y + 0.03, -0.84 + k * 0.28); }
+        /* rail: corner posts, top and middle rails on the sides, the back open at the ladder */
+        for (i = 0; i < 4; i++) { bx(WH, 0.07, 0.93, 0.07, C[i][0] * 0.98, T + 0.465, C[i][1] * 0.9); }
+        for (y = 2.78; y < 3.3; y += 0.42) {
+            bx(WH, 0.05, 0.05, 1.8, -0.98, y, 0); bx(WH, 0.05, 0.05, 1.8, 0.98, y, 0);
+            bx(WH, 0.62, 0.05, 0.05, -0.67, y, -0.9); bx(WH, 0.62, 0.05, 0.05, 0.67, y, -0.9);
+        }
+        bx(WH, 2.03, 0.06, 0.07, 0, 3.2, 0.9);
+        /* the board, and its cross standing off it */
+        bx(RD, 1.9, 0.74, 0.05, 0, T + 0.42, 0.93);
+        bx(WH, 0.52, 0.14, 0.02, 0, T + 0.44, 0.965); bx(WH, 0.14, 0.52, 0.02, 0, T + 0.44, 0.965);
+        /* ladder up the back, leaning */
+        rod(WH, 0.07, [-0.3, 0, -1.8], [-0.3, T + 0.5, -0.9]); rod(WH, 0.07, [0.3, 0, -1.8], [0.3, T + 0.5, -0.9]);
+        for (k = 1; k < 8; k++) { y = k * 0.3; bx(WH, 0.6, 0.04, 0.1, 0, y, -1.8 + 0.9 * y / (T + 0.5)); }
+        /* the high chair */
+        var cz = -0.25;
+        for (i = 0; i < 4; i++) { bx(WH, 0.05, 0.44, 0.05, C[i][0] * 0.24, T + 0.22, cz + C[i][1] * 0.2); }
+        bx(WH, 0.56, 0.05, 0.48, 0, T + 0.465, cz);
+        rod(WH, 0.05, [-0.26, T + 0.44, cz - 0.22], [-0.29, T + 1.05, cz - 0.34]);
+        rod(WH, 0.05, [0.26, T + 0.44, cz - 0.22], [0.29, T + 1.05, cz - 0.34]);
+        for (k = 0; k < 3; k++) { bx(WH, 0.58, 0.09, 0.03, 0, T + 0.68 + k * 0.15, cz - 0.27 - k * 0.022); }
+        bx(WH, 0.05, 0.04, 0.44, -0.29, T + 0.72, cz); bx(WH, 0.05, 0.04, 0.44, 0.29, T + 0.72, cz);
+        var fl = function (L, hex) {
+            var g = Detail._mergeGeometries(L); L.forEach(function (q) { q.dispose(); });
+            if (!g.attributes.uv) { g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); }
+            City._staticMesh(g, City._mat(hex), 0, 0, 0, 1, 1, 1, 0, 0, 0, 'wood', true);
+        };
+        fl(WH, 0xece6d8); fl(RD, 0xc8342a);
+        /* the umbrella, its pole lashed behind the chair */
+        this._umbrella(lx, lz + cz - 0.42, 1.45, 0xc8342a, 0xf0ece0, T, 2.25, 0.08, Math.PI / 2);
+    },
     /* v194: umbrella - eight cloth panels domed between the ribs, alternate panels in the second colour, an
        underside so it reads from below, a round pole and a knob. tilt in radians toward yaw. */
     _umbrella: function (x, z, r, hex, hex2, y0, h, tilt, yaw) {
@@ -20668,15 +20729,7 @@ var City = {
         }
         /* the lifeguard tower, and the lifeguard */
         var lx = -40, lz = 404;
-        for (i = 0; i < 4; i++) {
-            World.addBox(0.18, 2.2, 0.18, lx + (i % 2 ? 0.9 : -0.9), 0.06, lz + (i < 2 ? 0.8 : -0.8),
-                         this._mat(0xe8e2d4), { surface: 'wood' });
-        }
-        World.addBox(2.2, 0.12, 2.0, lx, 2.26, lz, this._mat(0xe8e2d4), { solid: false });
-        World.addBox(2.2, 0.8, 0.08, lx, 2.38, lz + 1.0, this._mat(0xc8342a), { solid: false });
-        World.addBox(0.08, 2.6, 0.08, lx + 0.9, 2.38, lz - 0.9, this._mat(0x5b6167), { solid: false });
-        World.addBox(2.6, 0.1, 2.6, lx + 0.9, 4.98, lz - 0.9, this._mat(0xc8342a), { solid: false });
-        World.addBox(1.2, 0.08, 0.8, lx, 1.2, lz - 1.3, this._mat(0xe8e2d4), { solid: false });
+        this._guardTower(lx, lz);
         Tableau.add(lx, lz - 0.2, 0, 'seated', { swim: true, noHat: true, coat: 0xc8342a,
             trousers: 0xc8342a, skin: 0xb98d67, hair: 0x2e2118 }, 2.32);
         /* cabanas along the back of the sand, striped */
