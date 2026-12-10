@@ -30487,6 +30487,18 @@ var Landmarks = {
        dune grass where nobody walks. One mesh for the whole West End. */
     /* ---------------------------------------------------------------- v96 */
     /* a merged kit piece: build into g with K, weld, add, distance-cull with World.detail */
+    /* v186: canvas in the sun glows through in its own colour - the underside (the faces' front) strongly, the top a little */
+    _canvasGlow: function (m) {
+        if (!m) { return; }
+        var U = this._glowU || (this._glowU = { value: new THREE.Color(1, 1, 1) });
+        m.material.onBeforeCompile = function (sh) {
+            sh.uniforms.uSunGlow = U;
+            sh.fragmentShader = sh.fragmentShader.replace('void main() {', 'uniform vec3 uSunGlow;\nvoid main() {')
+                .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * uSunGlow * (gl_FrontFacing ? 0.34 : 0.04);');
+        };
+        m.material.customProgramCacheKey = function () { return 'canvasGlow1'; };
+        m.onBeforeRender = function () { if (World.sun) { U.value.copy(World.sun.color).multiplyScalar(World.sun.position.y > 0 ? World.sun.intensity : 0); } };
+    },
     _weld: function (g, solids, cull) {
         var m = SV.util.mergeGroup(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
         if (!m) { return null; }
@@ -30901,7 +30913,8 @@ var Landmarks = {
             var geo = this._awningGeo(len + 0.3, plain ? PLAIN[Math.floor(rnd() * PLAIN.length)] : pal[0], plain ? PLAIN[Math.floor(rnd() * PLAIN.length)] : pal[1]);
             if (plain) { var cc = geo.attributes.color.array, c0 = [cc[0], cc[1], cc[2]]; for (k = 0; k < cc.length; k += 3) { cc[k] = c0[0]; cc[k + 1] = c0[1]; cc[k + 2] = c0[2]; } }
             var C1 = cell(m.x, m.z);
-            C1.K.add(geo, 0xffffff, m.x + nx * 0.07, top, m.z + nz * 0.07, 0, Math.atan2(nx, nz), 0);
+            if (!C1.A) { C1.A = new THREE.Group(); C1.KA = City._kit(C1.A); }   /* v186: awning glow - welded on their own, to light them through */
+            C1.KA.add(geo, 0xffffff, m.x + nx * 0.07, top, m.z + nz * 0.07, 0, Math.atan2(nx, nz), 0);
             aw++;
         }
         /* ---- roofs ---- */
@@ -30970,7 +30983,7 @@ var Landmarks = {
             for (k = 0; k < 2; k++) { if (rnd() < 0.5) { K.box(1.5 + rnd() * 3, 0.03, 1 + rnd() * 2, rx(), ry + 0.02, rz(), tar, 0, rnd(), 0); } }
             rf++;
         }
-        for (k in cells) { if (cells.hasOwnProperty(k)) { this._weld(cells[k].g, cells[k].S, true); } }
+        for (k in cells) { if (cells.hasOwnProperty(k)) { this._weld(cells[k].g, cells[k].S, true); if (cells[k].A) { this._canvasGlow(this._weld(cells[k].A, [], true)); } } }
         this.awningCount = aw; this.roofCount = rf;
         this._contactShade();
         this._townPoles();
