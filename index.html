@@ -14369,6 +14369,8 @@ var Tex = {
            is not lying flat is foliage somebody built by hand - a hedge, a
            planter, an old crown */
         if (!flat && h > 0.18 && h < 0.45 && s > 0.14 && l < 0.5 && sy < 4.5 && big < 8) { return [L.leaf, L.leaf]; }
+        /* v190: road paint - a pale skin a centimetre thick is paint on the road, not a paving slab */
+        if (sy < 0.02 && l > 0.55 && s < 0.3 && Math.min(sx, sz) < 0.6) { return [L.none, L.none]; }
         if (flat) {
             if (h > 0.17 && h < 0.45 && s > 0.1) { top = L.grass; }
             else if (h > 0.08 && h < 0.17 && l > 0.58) { top = L.sand; }
@@ -14420,6 +14422,7 @@ var Tex = {
     /* the same guess for a live material that has only a colour */
     patchByColour: function (mat, surf) {
         if (!mat || mat.userData.tex || mat.transparent || mat.map) { return; }
+        if (mat.polygonOffset) { return; }   /* v190: road paint - paint laid on the road (offset to win the depth test) took the guess for a 10x12m box: roof on top, stucco round it - lines like jointed planks */
         var c = mat.color.getHSL(this._hsl);
         if (c.l < 0.14) { return; }                  /* glass, shadow gaps */
         var k = this.classify(surf || 'concrete', mat.color, 10, 12, 10);
