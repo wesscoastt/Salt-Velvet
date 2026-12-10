@@ -34958,7 +34958,7 @@ var KyndPeople = {
        about 0.3ms of CPU and four draw calls (the face is 32k of its 62k triangles) */
     /* v124: PC-first - out to 45m and sixteen at once. At 20m/8 everyone across the street was
        the light figure; measured on desktop, a body is ~0.1ms of CPU to pose and a few ms once to dress */
-    NEAR: 80, FAR: 90, MAX: 28,   /* v180: 80m and 28 at once - the old figure only past where a person is a few pixels */
+    NEAR: 80, FAR: 90, MAX: 40,   /* v181b: 40 */   /* v180: 80m and 28 at once - the old figure only past where a person is a few pixels */
     _show: function (rig, on) {
         var K = rig._kynd, i;
         if (!K || !K.av || K.on === on) { return; }
@@ -34995,16 +34995,22 @@ var KyndPeople = {
             r._kyndD2 = d2;
             if (d2 < n2 && r.root.visible) { near.push(r); }
             else if (r._kynd && r._kynd.on && (d2 > f2 || !r.root.visible)) { this._show(r, false); }
+            if (r._crowd && d2 > f2) { r._crowd = false; r.hips.visible = true; }   /* v181b: far off, the light figure again */
         }
         /* v146: the story's people first - a street full of extras nearer the camera kept Lena out of the sixteen for eight seconds */
         var rank = function (r) { return r.ownerId === 'cast' ? -1e9 : (r.ownerId === 'tableau-live' ? -5e8 : 0); };   /* v180: then the tableau - unbodied they are not drawn at all */
         near.sort(function (a, b) { return rank(a) + a._kyndD2 - (rank(b) + b._kyndD2); });
         for (i = 0; i < near.length; i++) {
             r = near[i];
-            if (i >= this.MAX) { if (r._kynd && r._kynd.on) { this._show(r, false); } continue; }
+            /* v181b: past the MAX (and 30m) a person is not drawn at all rather than drawn in the old figure; the cast never */
+            if (i >= this.MAX && r._kyndD2 > 900 && r.ownerId !== 'cast') { if (r._kynd && r._kynd.on) { this._show(r, false); } if (!r._crowd) { r._crowd = true; r.hips.visible = false; } if (!r._kynd) { this.dress(r, this.lookFor(r.palette, JSON.stringify(r.palette || {}))); } continue; }
             /* the palette is the person: the same character gets the same face in every mission */
             if (!r._kynd) { this.dress(r, this.lookFor(r.palette, JSON.stringify(r.palette || {}))); }
             else if (r._kynd.av && !r._kynd.on && mayOn) { this._show(r, true); }
+            /* v181b: an extra whose body is still baking waits unseen; the cast keeps the light figure till theirs comes */
+            var wait = r.ownerId !== 'cast' && !(r._kynd && r._kynd.on);
+            if (wait && !r._crowd) { r._crowd = true; r.hips.visible = false; }
+            else if (!wait && r._crowd) { r._crowd = false; r.hips.visible = true; }
         }
     },
 
@@ -54235,7 +54241,7 @@ var Game = {
             Player.lateCamera(dt);
         } else {
             UI.update(dt);
-            if (!this.started) { this._idleCamera(dt); }
+            if (!this.started) { this._idleCamera(dt); if (typeof KyndPeople !== 'undefined') { KyndPeople.update(dt); } }   /* v181: menu bodies */
         }
 
         World.liftForRender();
