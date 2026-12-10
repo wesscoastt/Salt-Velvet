@@ -23112,6 +23112,11 @@ var Sky = {
         0xf2ead0: [1.0, 0.95, 0.8],     /* car headlamps    */
         0xfff2c8: [1.0, 0.9, 0.62]      /* pier bulb strings */
     },
+    /* v213: lamp glass - what a glowing material looks like switched off: the lamp bowls are frosted milk glass
+       by day and warm to their amber only as the glow comes up
+       (the bowl faces the ground, so lit only by the brown ground bounce it read as mud: it carries a faint
+       self-light of its own, the skylight scattered through the glass) */
+    GLOW_OFF: { 0xe8b45c: [0xdfe2e2, 0.26, 0.264, 0.264] },
     _glow: -1,
 
     /* ------------------------------------------------------ night lights --
@@ -23295,6 +23300,12 @@ var Sky = {
                     gm = City._matCache[gk];
                     if (gm && gm.emissive) {
                         gm.emissive.setRGB(G[gk][0] * glow, G[gk][1] * glow, G[gk][2] * glow);
+                        if (this.GLOW_OFF[gk]) {
+                            var gc = this._gcol || (this._gcol = new THREE.Color()), gb = this._gbase || (this._gbase = new THREE.Color());
+                            var GO = this.GLOW_OFF[gk], gon = Math.min(1, glow * 1.6);
+                            gm.color.copy(gc.setHex(GO[0])).lerp(gb.setHex(+gk), gon);
+                            gm.emissive.r += GO[1] * (1 - gon); gm.emissive.g += GO[2] * (1 - gon); gm.emissive.b += GO[3] * (1 - gon);
+                        }
                     }
                 }
             }
