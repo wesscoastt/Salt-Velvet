@@ -20530,8 +20530,17 @@ var City = {
                     var h = this._rand(7.5, 9.5), r = this._rand(3.6, 4.6);
                     World.addBox(1.1, 0.04, 1.1, tx, 0.18, tz, this._mat(0x3e3428), { solid: false, cast: false, hit: false, surface: 'gravel' });
                     /* crown held up high enough to walk and drive under */
+                    /* v224: street palms - a palm in ~45% of the pits; the oak's draws still happen (no meshes) */
+                    var palmHere = this._hh(tx, tz, 77) < 0.45, smK = this._staticMesh, tcK = this._trunkCollider;
+                    if (palmHere) { this._staticMesh = function () { return null; }; this._trunkCollider = function () {}; }
                     this._oak(tx, tz, r * 0.72, Math.max(h, 8.6),
                               [this.SHARED.green, this.TREE_GREENS[Math.floor(this._rand(0, 3)) % 3], this.TREE_GREENS[0]]);
+                    if (palmHere) {
+                        this._staticMesh = smK; this._trunkCollider = tcK;
+                        var rsK = this._rngState; this._seed(Math.floor(this._hh(tx, tz, 78) * 4294967295));
+                        this._palm(tx, tz, true);
+                        this._rngState = rsK;
+                    }
                     n++;
                 }
             }
