@@ -7869,7 +7869,7 @@ function buildBareBody(d       )       {
   });
   // v184: the neck, not the clothes' collar line - at 1.535 the clothes' measurements are 19cm across, and bare
   // (a swimmer, a bather) it stood face-wide under the chin with a shelf; the head's own neck is ~10.5cm
-  for (let i = 0; i < keys.length; i++) if (keys[i].y >= 1.52) keys[i] = { ...keys[i], rx: Math.min(keys[i].rx, 0.058), zf: Math.min(keys[i].zf, 0.05), zb: Math.min(keys[i].zb, 0.066) };
+  for (let i = 0; i < keys.length; i++) if (keys[i].y >= 1.52) keys[i] = { ...keys[i], rx: Math.min(keys[i].rx, 0.046), zf: Math.min(keys[i].zf, 0.042), zb: Math.min(keys[i].zb, 0.06) };   /* v185: inside the head's neck tube (0.0505 x +0.046..-0.066) - at 0.058 it stood out as a ring round the tube */
   const torso = new Shell([
     { y: 0.73, rx: 0.05 * w, zf: 0.04 * w, zb: 0.05 * w },
     { y: 0.77, rx: 0.12 * w, zf: 0.085 * w, zb: 0.11 * w },
@@ -34447,7 +34447,7 @@ var QHeads = {
         m.onBeforeCompile = function (sh) {
             sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vQ = position;');
             sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vQ;')
-                .replace('void main() {', 'void main() {\n float qk = smoothstep(-0.07, 0.05, vQ.y);\n if ((vQ.y < -0.085 || (vQ.y < 0.05 && vQ.z < -0.01)) && length(vec2(vQ.x / (mix(0.05, 0.078, qk) + 0.09 * qk * qk * qk * qk), (vQ.z + 0.01) / (mix(0.056, 0.1, qk) + 0.09 * qk * qk * qk * qk))) > 1.0) discard;')
+                .replace('void main() {', 'void main() {\n float qk = smoothstep(-0.07, 0.05, vQ.y); if (vQ.z < -0.01) { qk = min(qk, smoothstep(-0.01, 0.065, vQ.y)); }\n if ((vQ.y < -0.085 || (vQ.y < 0.065 && vQ.z < -0.01)) && length(vec2(vQ.x / (mix(0.05, 0.078, qk) + 0.09 * qk * qk * qk * qk), (vQ.z + 0.01) / (mix(0.056, 0.1, qk) + 0.09 * qk * qk * qk * qk))) > 1.0) discard;')
                 .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= ' + tint + ';\n' +
                     /* v143: the back and sides of the head, and under the jaw, ease into the neck tube's own flat tone above the seam, so the two meet at one colour (a lift matched by eye left a line behind the ear) */
                     ' float nkw = max(smoothstep(0.03, -0.05, vQ.y) * smoothstep(0.02, -0.03, vQ.z), smoothstep(-0.07, -0.1, vQ.y));\n' +
@@ -34458,7 +34458,7 @@ var QHeads = {
         m.onBeforeCompile = function (sh, rn) { obc.call(this, sh, rn);
             sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', 'vec3 nB0 = normal;\n#include <normal_fragment_maps>\n normal = normalize(mix(normal, nB0, smoothstep(0.075, 0.045, vQ.y) * smoothstep(0.06, 0.025, vQ.z)));');
         };
-        m.customProgramCacheKey = function () { return 'qh_skin11_' + tint; };
+        m.customProgramCacheKey = function () { return 'qh_skin12_' + tint;   /* v185: the nape stays neck-wide to the skull (it flared 17cm wide below the ears, a flap over the neck) */ };
         return (this._m[key] = m);
     },
     _hairMat: function (tex, hex) {
