@@ -34448,13 +34448,14 @@ var QHeads = {
                 .replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= ' + tint + ';\n' +
                     /* v143: the back and sides of the head, and under the jaw, ease into the neck tube's own flat tone above the seam, so the two meet at one colour (a lift matched by eye left a line behind the ear) */
                     ' float nkw = max(smoothstep(0.03, -0.05, vQ.y) * smoothstep(0.02, -0.03, vQ.z), smoothstep(-0.07, -0.1, vQ.y));\n' +
-                    ' diffuseColor.rgb = mix(diffuseColor.rgb, ' + neckC + ', nkw * 0.9);');
+                    ' diffuseColor.rgb = mix(diffuseColor.rgb, ' + neckC + ', nkw * 0.9);')
+                .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * vec3(0.10, 0.045, 0.03);');   /* v183: the Kynd skin glow, so face and body warm alike */
         };
         var obc = m.onBeforeCompile;   /* v144: nfade - the normal map's UV seam under the ear shaded as a hard step; fade the map out on the back and sides of the neck */
         m.onBeforeCompile = function (sh, rn) { obc.call(this, sh, rn);
             sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', 'vec3 nB0 = normal;\n#include <normal_fragment_maps>\n normal = normalize(mix(normal, nB0, smoothstep(0.075, 0.045, vQ.y) * smoothstep(0.06, 0.025, vQ.z)));');
         };
-        m.customProgramCacheKey = function () { return 'qh_skin9_' + tint; };
+        m.customProgramCacheKey = function () { return 'qh_skin10_' + tint; };
         return (this._m[key] = m);
     },
     _hairMat: function (tex, hex) {
@@ -34498,7 +34499,7 @@ var QHeads = {
         /* the face's average texel with the face's tint, in linear light */
         var q = new THREE.Color(hex), b = new THREE.Color(this.FACE), k = this.TK, L = new THREE.Color(this.FACE).convertSRGBToLinear();
         var c = new THREE.Color(L.r * Math.pow(q.r / b.r, k), L.g * Math.pow(q.g / b.g, k), L.b * Math.pow(q.b / b.b, k)).multiplyScalar(this.NECK_LIFT);
-        return (this._m[key] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.62, metalness: 0 }));
+        return (this._m[key] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.62, metalness: 0, emissive: new THREE.Color(c.r * 0.10, c.g * 0.045, c.b * 0.03) }));   /* v183: the skin glow */
     },
     /* v134: the women's hair, one modelled cut made into the 1959 sets the looks ask for: the bob
        taken up to the jaw, set curls, the hair drawn up into a bun at the nape or a ponytail;
