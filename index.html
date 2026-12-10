@@ -3288,7 +3288,7 @@ class KyndAvatar {
       mesh.boundingSphere = cull.clone();
       mesh.raycast = () => {};
       // Bare feet only show with the shoes off.
-      if (name === 'feet' || name === 'bare') mesh.visible = false;
+      if (name === 'feet' || name === 'bare') mesh.visible = L.outfit === 'swim';   // v182 swim: the skin body is the swimmer's
       this.root.add(mesh);
       mesh.bind(skeleton);
       this.meshes.push(mesh);
@@ -8001,7 +8001,7 @@ function buildOutfit(d       )       {
   if (outfit === 'suit' || outfit === 'police') { C.leather = col('#1a1612'); C.leatherDark = col('#100d0b'); }
   if (outfit === 'work_jacket' || outfit === 'shirtsleeves') { C.leather = col('#3a2a1e'); }
   if (outfit === 'day_dress' || outfit === 'pencil_suit' || outfit === 'evening') hoseColour = mixCol(C.skin, col('#3a2a22'), 0.18);
-  buildLegs(d.B, m, C, footwear, hoseKind, !long, hoseColour);
+  if (outfit !== 'swim') buildLegs(d.B, m, C, footwear, hoseKind, !long, hoseColour);   // v182 swim: bare legs and feet
 
   switch (outfit) {
     case 'tunic':
@@ -8040,6 +8040,34 @@ function buildOutfit(d       )       {
       return pencilSuitOutfit(d);
     case 'evening':
       return eveningOutfit(d);
+    case 'swim':
+      return swimOutfit(d);
+  }
+}
+
+/** v182 swim: 1959 beachwear over the bare body - high-waisted trunks with short legs, or a strapless one-piece. */
+function swimOutfit(d) {
+  const { C, m } = d;
+  const w = m.w, e = 0.007, kind = KIND.linen;
+  const c = m.female ? C.tunic : C.legs;
+  // the body's own keys, eased, with the crotch the bare body closes at 0.73
+  const keys = [{ y: 0.735, rx: 0.06 * w + e, zf: 0.05 * w + e, zb: 0.06 * w + e }, { y: 0.77, rx: 0.125 * w + e, zf: 0.09 * w + e, zb: 0.115 * w + e }, ...torsoKeys(m, e)];
+  const body = new Shell(keys);
+  shellMesh(d, body, m.female ? 1.4 : 1.0, 0.745, { n: 56, step: 0.02, paint: () => ({ c, kind }), lining: shade(c, 0.55), hemDepth: 0.02 });
+  if (!m.female) {
+    for (const s of [1, -1]) {
+      const x0 = s * m.hipX;
+      grid(d.B.garment, {
+        us: around(16), vs: [0.69, 0.72, 0.76, 0.8, 0.84, 0.86], wrapU: true, flip: true,
+        at: (th, y, out) => {
+          const r = LEG.at(y) * w * 1.1 + 0.005;
+          const inner = s * Math.sin(th) < 0 ? lerp(1, Math.min(1, (m.hipX - 0.003) / r), smoothstep(0.74, 0.86, y)) : 1;
+          return out.set(x0 + Math.sin(th) * r * inner - s * 0.004, y, Math.cos(th) * r * 1.05);
+        },
+        paint: (_th, y) => ({ c: y < 0.705 ? shade(c, 0.85) : c, kind }),
+        weights: (p) => footWeights(p, s),
+      });
+    }
   }
 }
 
@@ -11894,6 +11922,7 @@ const OUTFITS                                                                   
   { id: 'day_dress', label: 'Day Dress', for: 'female', minTier: 0 },
   { id: 'pencil_suit', label: 'Jacket & Pencil Skirt', for: 'female', minTier: 0 },
   { id: 'evening', label: 'Evening Gown', for: 'female', minTier: 0 },
+  { id: 'swim', label: 'Swimsuit', for: 'any', minTier: 0 },
 ];
 
                                                                                                                                                                         
@@ -20450,7 +20479,7 @@ var City = {
             pal = swimPal(i);
             /* towel runs along z; the head end is the landward (-z) end */
             if (r === 0) { Tableau.add(sp[0], sp[1] + 0.9, 0, 'lie', pal, 0.1); }
-            else if (r === 1) { Tableau.add(sp[0], sp[1] - 0.9, Math.PI, 'lieFront', pal, 0.1); }
+            else if (r === 1) { Tableau.add(sp[0], sp[1] + 0.9, Math.PI, 'lieFront', pal, 0.1); }   /* v182: feet at the towel's seaward end, the head on it */
             else { Tableau.add(sp[0] + 0.1, sp[1] - 0.4, Math.PI, 'sitSand', pal, 0.1); }
             this.sunbathers++;
         }
@@ -24877,9 +24906,9 @@ var Tableau = {
         /* face down, arms under the head */
         lieFront: function (r) {
             r.root.rotation.x = Math.PI / 2;
-            r.armL.pivot.rotation.x = r.armR.pivot.rotation.x = -2.9;
-            r.armL.fore.rotation.x = r.armR.fore.rotation.x = -1.6;
-            r.armL.pivot.rotation.z = 0.35; r.armR.pivot.rotation.z = -0.35;
+            r.armL.pivot.rotation.x = r.armR.pivot.rotation.x = 0.05;   /* v182: arms along the sides */
+            r.armL.fore.rotation.x = r.armR.fore.rotation.x = -0.1;
+            r.armL.pivot.rotation.z = 0.1; r.armR.pivot.rotation.z = -0.1;
             r.legL.shin.rotation.x = 0.5;
         },
         /* sitting on the sand, knees up, leaning back on the hands */
@@ -34769,6 +34798,7 @@ var KyndPeople = {
             if (look.beardStyle !== 'none' && look.beardStyle !== 'moustache' && look.beardStyle !== 'stubble') { look.beardStyle = 'stubble'; }
             look.beard = look.beardStyle !== 'none';
         }
+        if (pal.swim) { look.outfit = 'swim'; look.headwear = 'none'; look.tunic = this.hex(pal.coat, 0x2a6a9a); look.legs = this.hex(pal.trousers !== undefined ? pal.trousers : pal.coat, 0x2a3a5a); }   /* v182: beachwear */
         var k;
         if (o) { for (k in o) { if (o.hasOwnProperty(k)) { look[k] = o[k]; } } }
         return look;
