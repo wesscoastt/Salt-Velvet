@@ -14303,7 +14303,9 @@ var Tex = {
                     '     float rp = sin(ph); rp = rp * abs(rp);\n' +
                     '     float fwr = fwidth(ph); float amp = 1.0 - smoothstep(0.6, 2.2, fwr);\n' +
                     '     t *= 1.0 + 0.075 * rp * amp * smoothstep(0.25, 0.75, wn2 + 0.2);\n' +
-                    '     t *= mix(0.9, 1.07, smoothstep(0.2, 1.0, wn2)) * vec3(1.0, 0.99, 0.965 + 0.05 * wn); }\n' +
+                    '     t *= mix(0.9, 1.07, smoothstep(0.2, 1.0, wn2)) * vec3(1.0, 0.99, 0.965 + 0.05 * wn);\n' +
+                    /* v229: golden sand - deeper and warmer so the beach is gold, not near-white cream */
+                    '     t *= vec3(0.86, 0.76, 0.56); }\n' +
                     '   if (li == 8) { vec3 dt = texture(txArr, vec3(uv * s * 0.8, 10.0)).rgb * txGain[10] * vec3(1.15, 1.0, 0.75);\n' +
                     '     t *= vec3(0.94, 1.06, 0.9);\n' +
                     '     float pm = texture(txArr, vec3(uv * 0.012 + 0.37, 13.0)).r * txGain[13];\n' +
