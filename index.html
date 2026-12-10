@@ -19911,10 +19911,12 @@ var City = {
         }
         var G = this._cobraG, m = this._mat(0x5b6167), L = Math.sqrt(ax * ax + az * az) || 1, dx = ax / L, dz = az / L;
         var ry = Math.atan2(-dz, dx), H = 6.3;
+        var hx = x + dx * 1.88, hz = z + dz * 1.88, hy = y0 + H + 0.47;
+        /* v192: two builders put a standard on the same spot (seven pairs, two exactly coincident): the second stands down */
+        for (var li = 0; li < this.LAMPS.length; li++) { var Lq = this.LAMPS[li]; if (Math.abs(Lq[0] - hx) < 3 && Math.abs(Lq[2] - hz) < 3 && Math.hypot(Lq[0] - hx, Lq[2] - hz) < 3) { return false; } }
         this._staticMesh(G.foot, m, x, y0, z, 1, 0.55, 1, 0, 0, 0, 'metal');
         this._staticMesh(G.pole, m, x, y0 + 0.5, z, 1, H - 0.5, 1, 0, 0, 0, 'metal');
         this._staticMesh(G.arm, m, x, y0 + H, z, 1, 1, 1, 0, ry, 0, 'metal');
-        var hx = x + dx * 1.88, hz = z + dz * 1.88, hy = y0 + H + 0.47;
         this._staticMesh(G.shell, m, hx, hy, hz, 0.34, 0.16, 0.34, 0, ry, 0, 'metal').scale.set(0.36, 0.17, 0.2);
         this._staticMesh(G.lens, this._mat(0xe8b45c), hx, hy + 0.012, hz, 0.3, 0.1, 0.17, 0, ry, 0, 'glass');
         World.colliders.push({ box: new THREE.Box3(new THREE.Vector3(x - 0.16, 0, z - 0.16), new THREE.Vector3(x + 0.16, 3, z + 0.16)), tall: true });
