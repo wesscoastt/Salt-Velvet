@@ -31124,9 +31124,24 @@ var Landmarks = {
         m.material.customProgramCacheKey = function () { return 'canvasGlow1'; };
         m.onBeforeRender = function () { if (World.sun) { U.value.copy(World.sun.color).multiplyScalar(World.sun.position.y > 0 ? World.sun.intensity : 0); } };
     },
+    /* v222: welded kits - a surface per vertex from its colour, so the kits are not flat paint */
+    _weldTex: function (m) {
+        if (typeof Tex === 'undefined' || !Tex.patch || !Tex.L || (/[?&]flat/).test(window.location.search)) { return; }
+        var c = m.geometry.attributes.color; if (!c) { return; }
+        var n = c.count, a = new Float32Array(n), L = Tex.L, col = this._wtC || (this._wtC = new THREE.Color()), h = {}, i;
+        for (i = 0; i < n; i++) {
+            col.setRGB(c.getX(i), c.getY(i), c.getZ(i)); col.getHSL(h);
+            a[i] = (h.h > 0.18 && h.h < 0.45 && h.s > 0.14 && h.l < 0.5) ? L.leaf
+                 : (h.h > 0.03 && h.h < 0.13 && h.s > 0.18 && h.l < 0.42) ? L.bark
+                 : (h.s < 0.12) ? (h.l < 0.3 ? L.metal : L.concrete) : L.grime;
+        }
+        m.geometry.setAttribute('aTex', new THREE.BufferAttribute(a, 1));
+        Tex.patch(m.material, 0, 0, { attr: true });
+    },
     _weld: function (g, solids, cull) {
         var m = SV.util.mergeGroup(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
         if (!m) { return null; }
+        this._weldTex(m);
         World.scene.add(g);
         m.geometry.computeBoundingBox();
         if (cull && World.detail) { World.detail.push(m); }
