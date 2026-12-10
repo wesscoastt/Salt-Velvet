@@ -27179,6 +27179,51 @@ var Interiors = {
                   { coat: 0x8c3a3a, female: true, noHat: true, trousers: 0x2a2a2e, skin: 0xd4a57c, hair: 0x6b4a2c }, 0.02);
     },
 
+    /* v199: barber chair - a rounded box is a sphere pulled apart into its eight corners */
+    _rbox: function (w, h, d, r) {
+        var g = new THREE.SphereGeometry(r, 16, 8), p = g.attributes.position, i, x, y, z, e = 1e-6;
+        var ox = w / 2 - r, oy = h / 2 - r, oz = d / 2 - r;
+        for (i = 0; i < p.count; i++) {
+            x = p.getX(i); y = p.getY(i); z = p.getZ(i);
+            p.setXYZ(i, x + (x > e ? ox : (x < -e ? -ox : 0)), y + (y > e ? oy : (y < -e ? -oy : 0)), z + (z > e ? oz : (z < -e ? -oz : 0)));
+        }
+        return g;
+    },
+    _barberChair: function (F, u, v) {
+        var self = this, chrome = [], pad = [], M = new THREE.Matrix4(), R = new THREE.Matrix4();
+        var put = function (list, g, x, y, z, rz) { if (rz) { g.applyMatrix4(R.makeRotationZ(rz)); } g.applyMatrix4(M.makeTranslation(x, y, z)); list.push(g); };
+        /* local: +x toward the back of the chair, y up, z across */
+        put(chrome, new THREE.CylinderGeometry(0.29, 0.33, 0.05, 24), 0, 0.025, 0);
+        put(chrome, new THREE.CylinderGeometry(0.075, 0.1, 0.4, 16), 0, 0.25, 0);
+        put(chrome, new THREE.CylinderGeometry(0.16, 0.12, 0.06, 16), 0, 0.47, 0);
+        put(pad, this._rbox(0.62, 0.15, 0.62, 0.06), 0, 0.555, 0);
+        put(pad, this._rbox(0.14, 0.7, 0.6, 0.06), 0.33, 0.95, 0, -0.12);
+        put(chrome, new THREE.CylinderGeometry(0.015, 0.015, 0.22, 8), 0.39, 1.36, 0, -0.12);
+        put(pad, this._rbox(0.1, 0.15, 0.3, 0.045), 0.41, 1.49, 0, -0.12);
+        [-1, 1].forEach(function (sd) {
+            put(pad, self._rbox(0.5, 0.07, 0.1, 0.03), 0.02, 0.84, sd * 0.36);
+            put(chrome, new THREE.BoxGeometry(0.5, 0.03, 0.06), 0.02, 0.79, sd * 0.36);
+            put(chrome, new THREE.CylinderGeometry(0.018, 0.018, 0.2, 8), -0.18, 0.68, sd * 0.36);
+            put(chrome, new THREE.CylinderGeometry(0.018, 0.018, 0.2, 8), 0.2, 0.68, sd * 0.36);
+        });
+        /* the footrest: a plate out front on a bent stem */
+        put(chrome, new THREE.CylinderGeometry(0.02, 0.02, 0.42, 8), -0.42, 0.33, 0, -0.5);
+        put(chrome, new THREE.BoxGeometry(0.26, 0.025, 0.46), -0.55, 0.14, 0);
+        /* world: local x along F.t, local z along F.n (or -n: the chair is the same both ways, and a mirror would turn it inside out) */
+        var tx = F.t[0], tz = F.t[1], nx = F.n[0], nz = F.n[1];
+        if (tx * nz - nx * tz < 0) { nx = -nx; nz = -nz; }
+        var x = F.ox + F.t[0] * u + F.n[0] * v, z = F.oz + F.t[1] * u + F.n[1] * v;
+        var B = new THREE.Matrix4().set(tx, 0, nx, x, 0, 1, 0, 0, tz, 0, nz, z, 0, 0, 0, 1);
+        [[chrome, 0xc4c8cc, 'metal'], [pad, 0xc8342a, 'carpet']].forEach(function (pr) {
+            var g = Detail._mergeGeometries(pr[0]), i;
+            for (i = 0; i < pr[0].length; i++) { pr[0][i].dispose(); }
+            if (!g) { return; }
+            if (!g.attributes.uv) { g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2)); }
+            g.applyMatrix4(B);
+            City._staticMesh(g, City._mat(pr[1]), 0, 0, 0, 1, 1, 1, 0, 0, 0, pr[2], false);
+        });
+        this.barberChairs = (this.barberChairs || 0) + 1;
+    },
     _barber: function (F, W, D) {
         var i;
         /* mirror and counter along one side wall, chairs facing it */
@@ -27186,9 +27231,7 @@ var Interiors = {
         this._box(F, -W / 2 + 0.6, D * 0.5, 0.6, 0.9, D * 0.7, 0, 0xe8e4da, { surface: 'wood' });
         for (i = 0; i < 3; i++) {
             var v = D * 0.25 + i * D * 0.22;
-            this._box(F, -W / 2 + 2.0, v, 0.3, 0.45, 0.3, 0, 0xb8bcc0);
-            this._box(F, -W / 2 + 2.0, v, 0.7, 0.14, 0.7, 0.45, 0xc8342a);
-            this._box(F, -W / 2 + 2.3, v, 0.14, 0.8, 0.7, 0.55, 0xc8342a);
+            this._barberChair(F, -W / 2 + 2.05, v);
             this._box(F, -W / 2 + 1.0, v, 0.4, 0.14, 0.4, 0.9, 0xe8e4da);
         }
         /* waiting chairs and a hat stand along the other wall */
