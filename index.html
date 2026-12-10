@@ -20738,7 +20738,8 @@ var City = {
 
     _seafront: function () {
         var S = this.SHARED, x, k = 0, P = this.PIER, z;
-        var prom = this._mat(0xc4bfb2), para = this._mat(0xb0aa9c);
+        /* v220: promenade - 0xc4bfb2 rendered near-white (237,230,212), washing out the seafront; warm sandstone now */
+        var prom = this._mat(0xa79681), para = this._mat(0x9a9083);
         var cap = this._mat(0x5b6167);
 
         /* sand, cut to the coastline; a darker wet band at the waterline */
@@ -30482,7 +30483,7 @@ var Landmarks = {
         this.poi(727, -150, 'ind', 'ELEVATOR B');
 
         /* -- the seawall carried on east, and the sand -- */
-        var prom = 0xc4bfb2, para = 0xb0aa9c, cap = 0x5b6167;
+        var prom = 0xa79681, para = 0x9a9083, cap = 0x5b6167;   /* v220: promenade */
         for (x = 324; x < 1100; x += 12) {
             this.box(12.2, 0.2, 7, x, 0, 384, prom, { solid: false, cast: false, surface: 'concrete' });
             this.box(12, 0.95, 0.35, x, 0, 387.3, para, { surface: 'concrete' });
