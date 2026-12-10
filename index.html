@@ -27199,11 +27199,61 @@ var Interiors = {
                   { coat: 0x8c3a3a, female: true, noHat: true, trousers: 0x2a2a2e, skin: 0xd4a57c, hair: 0x6b4a2c }, 0.02);
     },
 
+    /* v201: stocked shelves - a counter stool (chrome lists KC, seat KS) */
+    _stool: function (F, KC, KS, u, v) {
+        this._kit(F, KC, 'c', 0.19, 0.03, 0.2, u, 0.015, v);
+        this._kit(F, KC, 'c', 0.04, 0.68, 0.05, u, 0.36, v);
+        this._kit(F, KC, 'c', 0.15, 0.025, 0.15, u, 0.27, v, 0.012);
+        this._kit(F, KC, 'c', 0.22, 0.04, 0.21, u, 0.71, v);
+        this._kit(F, KS, 'c', 0.21, 0.08, 0.215, u, 0.77, v);
+    },
+    /* an open shelf unit against u = uc (depth dep, facing +u when face > 0), boards at the given heights,
+       sides at both ends, a back panel */
+    _shelfUnit: function (F, L, uc, v0, v1, dep, h, boards, face) {
+        var len = v1 - v0, vm = (v0 + v1) / 2, k;
+        this._kit(F, L, 'b', 0.03, h, len, uc - face * (dep / 2 - 0.015), h / 2, vm);
+        this._kit(F, L, 'b', dep, h, 0.04, uc, h / 2, v0 + 0.02);
+        this._kit(F, L, 'b', dep, h, 0.04, uc, h / 2, v1 - 0.02);
+        this._kit(F, L, 'b', dep, 0.03, len, uc, h - 0.015, vm);
+        for (k = 0; k < boards.length; k++) { this._kit(F, L, 'b', dep, 0.025, len, uc, boards[k] - 0.0125, vm); }
+    },
+    /* a row of stock along v at shelf height y: boxes, cans and bottles, a hash (not the seed) picking each */
+    _stockRun: function (F, ST, u, v0, v1, y, dep, cols, seed) {
+        var v = v0, k = 0, h, c, t, w;
+        this._kitSeg = 8;   /* stock is small: eight sides a can */
+        var rnd = function (n) { var x = Math.sin((seed + 1) * 12.9898 + n * 78.233) * 43758.5453; return x - Math.floor(x); };
+        while (v < v1 - 0.05) {
+            t = rnd(k * 3); c = cols[Math.floor(rnd(k * 3 + 1) * cols.length)];
+            if (!ST[c]) { ST[c] = []; }
+            if (t < 0.45) {
+                /* a box, face out */
+                w = 0.06 + rnd(k * 3 + 2) * 0.1; h = 0.14 + rnd(k * 5) * 0.16;
+                this._kit(F, ST[c], 'b', dep * 0.6, h, w, u, y + h / 2, v + w / 2); v += w + 0.012;
+            } else if (t < 0.8) {
+                /* a few cans */
+                h = 0.1 + rnd(k * 7) * 0.05;
+                this._kit(F, ST[c], 'c', 0.035, h, 0.035, u - 0.06, y + h / 2, v + 0.04);
+                this._kit(F, ST[c], 'c', 0.035, h, 0.035, u + 0.04, y + h / 2, v + 0.04); v += 0.085;
+            } else {
+                /* a bottle and its neck */
+                h = 0.14 + rnd(k * 11) * 0.08;
+                this._kit(F, ST[c], 'c', 0.03, h, 0.032, u, y + h / 2, v + 0.035);
+                this._kit(F, ST[c], 'c', 0.012, 0.05, 0.028, u, y + h + 0.025, v + 0.035); v += 0.075;
+            }
+            k++;
+        }
+        this._kitSeg = 0;
+    },
+    _stockFlush: function (ST) {
+        var g = [], c;
+        for (c in ST) { if (ST.hasOwnProperty(c)) { g.push([ST[c], +c, 'carpet']); } }
+        this._kitFlush(g);
+    },
     /* v200: a part straight into world space: kind 'b' box, 'r' rounded box (r), 'c' cylinder (w = top radius,
        d = bottom radius, r = optional ring tube instead). u, v in the shop frame, y the centre height. */
     _kit: function (F, list, kind, w, h, d, u, y, v, r) {
         var ww = F.alongX ? w : d, dd = F.alongX ? d : w, g;
-        if (kind === 'c') { g = r ? new THREE.TorusGeometry(w, r, 6, 20) : new THREE.CylinderGeometry(w, d, h, 20); if (r) { g.rotateX(Math.PI / 2); } }
+        if (kind === 'c') { g = r ? new THREE.TorusGeometry(w, r, 6, 20) : new THREE.CylinderGeometry(w, d, h, this._kitSeg || 20); if (r) { g.rotateX(Math.PI / 2); } }
         else if (kind === 'r') { g = this._rbox(ww, h, dd, r || 0.04); }
         else { g = new THREE.BoxGeometry(ww, h, dd); }
         g.translate(F.ox + F.t[0] * u + F.n[0] * v, y, F.oz + F.t[1] * u + F.n[1] * v);
@@ -27309,18 +27359,15 @@ var Interiors = {
         this._box(F, -W / 2 + 1.7, D * 0.45, 0.8, 1.0, D * 0.5, 0, 0x2a6a4a, { surface: 'wood' });
         this._box(F, -W / 2 + 1.7, D * 0.45, 0.95, 0.06, D * 0.52, 1.0, 0xe8e4da);
         this._box(F, -W / 2 + 0.55, D * 0.45, 0.5, 2.2, D * 0.5, 0, 0x5a4030);
-        for (i = 0; i < 5; i++) {
-            this._box(F, -W / 2 + 2.6, D * 0.25 + i * D * 0.1, 0.1, 0.7, 0.1, 0, 0xb8bcc0);
-            this._box(F, -W / 2 + 2.6, D * 0.25 + i * D * 0.1, 0.44, 0.1, 0.44, 0.7, 0x2a6a4a);
-        }
+        var KC = [], KS = [], KW = [], ST = {};
+        for (i = 0; i < 5; i++) { this._stool(F, KC, KS, -W / 2 + 2.6, D * 0.25 + i * D * 0.1); }
         /* shelving on the other wall, stocked */
-        this._box(F, W / 2 - 0.55, D * 0.5, 0.5, 2.4, D * 0.7, 0, 0x5a4030);
-        for (i = 0; i < 4; i++) {
-            for (j = 0; j < 8; j++) {
-                this._box(F, W / 2 - 0.8, D * 0.18 + j * D * 0.085, 0.2, 0.28, 0.5,
-                          0.3 + i * 0.55, cols[(i * 3 + j) % cols.length]);
-            }
-        }
+        /* v201: stocked shelves - an open unit, its boards, and the stock on them a bottle at a time */
+        this._shelfUnit(F, KW, W / 2 - 0.55, D * 0.15, D * 0.85, 0.5, 2.4, [0.3, 0.85, 1.4, 1.95], -1);
+        for (i = 0; i < 4; i++) { this._stockRun(F, ST, W / 2 - 0.62, D * 0.15 + 0.08, D * 0.85 - 0.08, 0.33 + i * 0.55, 0.3, cols, i * 7 + 1); }
+        this._solid(F, 0.5, 2.4, D * 0.7, W / 2 - 0.55, 0, D * 0.5);
+        this._kitFlush([[KC, 0xc4c8cc, 'metal'], [KS, 0x2a6a4a, 'carpet'], [KW, 0x5a4030, 'wood']]);
+        this._stockFlush(ST);
         /* the pharmacy counter at the back */
         this._box(F, 0, D - 1.8, W * 0.55, 1.1, 0.7, 0, 0xe8e4da, { surface: 'wood' });
         this._box(F, 0, D - 0.6, W * 0.7, 2.2, 0.4, 0, 0x5a4030);
@@ -27391,13 +27438,19 @@ var Interiors = {
             this._box(F, -W / 2 + 1.2 + i * 0.8, -1.0, 0.6, 0.12, 0.4, 0.5, cols[i]);
         }
         /* aisles of shelving */
+        /* v201: stocked shelves - island aisles, shelves both faces, stock on each */
+        var KW = [], ST = {}, au, sd;
         for (i = 0; i < 2; i++) {
-            this._box(F, -W * 0.15 + i * W * 0.3, D * 0.55, 0.9, 1.8, D * 0.45, 0, 0x6a5a48, { surface: 'wood' });
-            for (j = 0; j < 12; j++) {
-                this._box(F, -W * 0.15 + i * W * 0.3 + ((j % 2) ? 0.47 : -0.47), D * 0.38 + Math.floor(j / 2) * D * 0.065,
-                          0.06, 0.3, 0.5, 0.35 + (j % 3) * 0.5, cols[(j + i) % cols.length]);
+            au = -W * 0.15 + i * W * 0.3;
+            this._kit(F, KW, 'b', 0.05, 1.75, D * 0.45, au, 0.875, D * 0.55);
+            for (sd = -1; sd <= 1; sd += 2) {
+                this._shelfUnit(F, KW, au + sd * 0.24, D * 0.325, D * 0.775, 0.42, 1.75, [0.12, 0.6, 1.08], sd);
+                for (j = 0; j < 3; j++) { this._stockRun(F, ST, au + sd * 0.27, D * 0.325 + 0.06, D * 0.775 - 0.06, 0.15 + j * 0.48, 0.3, cols, i * 11 + j * 3 + (sd + 1) * 17); }
             }
+            this._solid(F, 0.9, 1.8, D * 0.45, au, 0, D * 0.55);
         }
+        this._kitFlush([[KW, 0x6a5a48, 'wood']]);
+        this._stockFlush(ST);
         /* the counter with its register, and a butcher's case */
         this._box(F, W * 0.33, D * 0.22, 1.8, 1.0, 0.8, 0, 0x6a5a48, { surface: 'wood' });
         this._box(F, W * 0.33, D * 0.22, 0.5, 0.35, 0.4, 1.0, 0x8a8a8e);
