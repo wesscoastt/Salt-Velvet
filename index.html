@@ -17394,9 +17394,11 @@ var Signals = {
     approaches: [],            /* only the ones that are controlled         */
     stats: null,
 
-    RED_ON: 0xff2a1a, RED_OFF: 0x1e0d0b,
-    AMB_ON: 0xffaa1a, AMB_OFF: 0x1e170b,
-    GRN_ON: 0x2cff8a, GRN_OFF: 0x0b1a10,
+    /* v214: lens off - the lens material writes these as linear and the frame encodes them to sRGB, so the
+       'dark' 0x1e0d0b showed as a brown (110,73,60) disc: an unlit lens is dark tinted glass on screen */
+    RED_ON: 0xff2a1a, RED_OFF: 0x0f0201,
+    AMB_ON: 0xffaa1a, AMB_OFF: 0x0f0801,
+    GRN_ON: 0x2cff8a, GRN_OFF: 0x010803,
 
     /* every vertical x horizontal crossing, with the approaches that exist */
     _find: function () {
@@ -17540,8 +17542,8 @@ var Signals = {
                 else { hx = j.x + a.ux * ox; hz = j.z + rz * oz; }
                 if (City._onLand(hx, hz) && !Roads.onRoad(hx, hz)) {
                     this._pole(hx, hz, 3.9, 0.08, pole);
-                    var bx = hx - a.ux * 0.18, bz = hz - a.uz * 0.18;
-                    World.addBox(a.ux ? 0.36 : 0.62, 1.42, a.ux ? 0.62 : 0.36, bx, 2.5, bz, this._housing(), { solid: false });
+                    var bx = hx - a.ux * 0.3, bz = hz - a.uz * 0.3;
+                    this._sigHead(hx, hz, bx, bz, a);   /* v214: signal heads */
                     var yy;
                     for (yy = 0; yy < 3; yy++) {
                         var ly = 3.62 - yy * 0.44;
@@ -17572,8 +17574,25 @@ var Signals = {
         sz = S(0.035, d * 0.8);
         for (k = -1; k <= 1; k += 2) { World.addBox(sz[0], 0.2, sz[1], fx + nx * d * 0.4 + rx * k * (w / 2 - 0.02), ly - 0.01, fz + nz * d * 0.4 + rz * k * (w / 2 - 0.02), mat, o); }
     },
+    /* v214: signal heads - three cast sections (0.44 apart, on the lamps) with a seam between, each with the
+       rounded bulge of its reflector at the back; two brackets out from the pole; painted the pole's green */
+    _sigHead: function (hx, hz, bx, bz, a) {
+        var hm = this._housing(), o = { solid: false }, k, sy;
+        var D = this._domeG || (this._domeG = new THREE.CylinderGeometry(0.16, 0.2, 0.1, 16));
+        for (k = 0; k < 3; k++) {
+            sy = 3.62 - k * 0.44;
+            World.addBox(a.ux ? 0.36 : 0.5, 0.42, a.ux ? 0.5 : 0.36, bx, sy - 0.21, bz, hm, o);
+            /* the reflector's back, standing proud of the section toward the pole */
+            City._staticMesh(D, hm, bx + a.ux * 0.23, sy, bz + a.uz * 0.23, 1, 1, 1,
+                             a.uz ? (a.uz > 0 ? Math.PI / 2 : -Math.PI / 2) : 0, 0, a.ux ? (a.ux > 0 ? -Math.PI / 2 : Math.PI / 2) : 0, 'metal', true);
+        }
+        /* top and bottom brackets: pole to the back of the head */
+        for (k = 0; k < 2; k++) {
+            World.addBox(a.ux ? 0.14 : 0.06, 0.06, a.ux ? 0.06 : 0.14, hx - a.ux * 0.07, k ? 3.7 : 2.68, hz - a.uz * 0.07, hm, o);
+        }
+    },
     _housing: function () {
-        if (!this._hMat) { this._hMat = City._mat(0x1c1d20); }
+        if (!this._hMat) { this._hMat = City._mat(0x2a372d); }
         return this._hMat;
     },
     _instance: function (lamps, signs) {
