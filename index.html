@@ -14362,7 +14362,7 @@ var Tex = {
                     '     float rw = fwidth(r1) + 0.012; t *= 1.0 + 0.16 * (1.0 - smoothstep(0.0, rw, abs(r1 - 0.3))) + 0.06 * smoothstep(0.18, 0.3, 0.3 - abs(r1 - 0.2)); }\n' +
                                         /* v228: noise range 2 - grime and roof stains read the noise through txN */
                                         /* v231: canopy shade - leaves self-shadow by their world normal; sunlit tops break into leaf masses */
-                    '   if (li == 16) { float lu = vTxN.y; t *= mix(0.52, 1.12, smoothstep(-0.7, 0.75, lu));\n' +
+                    '   if (li == 16) { float lu = vTxN.y; t *= mix(0.62, 1.12, smoothstep(-0.8, 0.75, lu));\n' +
                     '     float lh = txN(texture(txArr, vec3(vTxW.xz * 0.35 + vTxW.y * 0.2, 13.0)).r * txGain[13]);\n' +
                     '     t *= mix(vec3(0.86, 0.93, 0.92), vec3(1.12, 1.07, 0.84), lh) * mix(1.0, 1.0, lu); }\n' +
                     '   float m = txN(texture(txArr, vec3(uv * 0.031, 13.0)).r * txGain[13]);\n' +
@@ -20399,7 +20399,8 @@ var City = {
         if (solid !== false) { this._trunkCollider(x, z, tr + 0.08); }
         var cy = h * 0.66;
         /* the body of the crown, then clumps round it, then a cap */
-        this._clump(x, cy, z, r * 0.62, r * 0.42, r * 0.62, G[0 % G.length]);
+        /* v232: oak shape - a rounder body and cap so a crown is not a flat mushroom cap */
+        this._clump(x, cy, z, r * 0.62, r * 0.52, r * 0.62, G[0 % G.length]);
         var n = 3 + Math.floor(this._rand(0, 2));
         for (i = 0; i < n; i++) {
             a = i / n * 6.28 + this._rand(-0.4, 0.4);
@@ -20407,7 +20408,7 @@ var City = {
             this._clump(x + Math.cos(a) * r * 0.5, cy + this._rand(-0.3, 0.6) * r * 0.35, z + Math.sin(a) * r * 0.5,
                         cr, cr * 0.72, cr, G[(i + 1) % G.length]);
         }
-        this._clump(x + this._rand(-0.3, 0.3), cy + r * 0.38, z + this._rand(-0.3, 0.3), r * 0.4, r * 0.3, r * 0.4, G[1 % G.length]);
+        this._clump(x + this._rand(-0.3, 0.3), cy + r * 0.42, z + this._rand(-0.3, 0.3), r * 0.4, r * 0.36, r * 0.4, G[1 % G.length]);
     },
     _frondGeo: function () {
         if (!this._frondG) {
