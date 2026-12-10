@@ -18599,19 +18599,21 @@ var City = {
     },
 
     /* v223: window glass - the sky by the reflected view ray (Sky.U), fresnel, a sun glint, a per-pane variation */
-    _winReflect: function (m, k) {
+    /* v225: window blinds - blind = true draws blinds and curtains behind the glass by day */
+    _winReflect: function (m, k, blind) {
         if (!m || m.userData.winRefl) { return; }
         m.userData.winRefl = true;
         m.onBeforeCompile = function (sh) {
             var U = (typeof Sky !== 'undefined' && Sky.U) ? Sky.U : null;
             if (!U) { return; }
             ['uZenith', 'uHorizon', 'uGround', 'uSunDir', 'uSunCol', 'uNight'].forEach(function (u) { sh.uniforms[u] = U[u]; });
-            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWinP; varying vec3 vWinN;')
-                .replace('#include <project_vertex>', '#include <project_vertex>\nvWinP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWinN = normalize(mat3(modelMatrix) * objectNormal);');
-            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWinP; varying vec3 vWinN; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGround; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uNight;\n#define WIN_K ' + k.toFixed(2) + '\n')
-                .replace('#include <output_fragment>', '{ vec3 V = normalize(vWinP - cameraPosition); vec3 N = normalize(vWinN); if (dot(N, V) > 0.0) { N = -N; }\n  vec3 R = reflect(V, N); float up = R.y + 0.22;\n  float hv = fract(sin(dot(floor(vWinP.xz * 0.9) + floor(vWinP.y / 3.2) * 7.1, vec2(12.9898, 78.233))) * 43758.5453);\n  vec3 sky = up > 0.0 ? mix(uHorizon, uZenith, pow(clamp(up, 0.0, 1.0), 0.5)) : mix(uHorizon * 0.6, uGround * 0.5, clamp(-up * 4.0, 0.0, 1.0));\n  sky *= mix(0.5, 1.0, smoothstep(-0.05, 0.3, up)) * mix(0.7, 1.12, hv);\n  float fr = 0.1 + 0.9 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 4.0);\n  float sg = pow(max(dot(R, normalize(uSunDir)), 0.0), 600.0) * smoothstep(0.0, 0.1, uSunDir.y);\n  outgoingLight = mix(outgoingLight, sky, clamp(fr * WIN_K * (1.0 - uNight * 0.75), 0.0, 1.0)) + uSunCol * sg * 2.5; }\n#include <output_fragment>');
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vWinP; varying vec3 vWinN; varying vec2 vWinUv;')
+                .replace('#include <project_vertex>', '#include <project_vertex>\nvWinP = (modelMatrix * vec4(transformed, 1.0)).xyz; vWinN = normalize(mat3(modelMatrix) * objectNormal); vWinUv = uv;');
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWinP; varying vec3 vWinN; varying vec2 vWinUv; uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uGround; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform float uNight;\n#define WIN_K ' + k.toFixed(2) + '\n#define WIN_BLIND ' + (blind ? 1 : 0) + '\n#define WIN_BLINDK 0.6\n')
+                .replace('#include <color_fragment>', '#include <color_fragment>\nvec3 vWinC = vWinP; { vec3 dpx = dFdx(vWinP), dpy = dFdy(vWinP); vec2 dux = dFdx(vWinUv), duy = dFdy(vWinUv); float det = dux.x * duy.y - dux.y * duy.x; if (abs(det) > 1e-10) { vec3 Tu = (dpx * duy.y - dpy * dux.y) / det; vec3 Tv = (dpy * dux.x - dpx * duy.x) / det; vWinC = vWinP - (vWinUv.x - 0.5) * Tu - (vWinUv.y - 0.5) * Tv; } }\n#if WIN_BLIND\n{ float hb = fract(sin(dot(floor(vWinC.xz * 2.0 + 0.5) + floor(vWinC.y * 2.0 + 0.5) * 7.1, vec2(39.3468, 11.135))) * 43758.5453);\n  float hc = fract(hb * 13.71);\n  vec3 bc = hc < 0.3 ? vec3(0.62, 0.55, 0.4) : (hc < 0.5 ? vec3(0.5, 0.58, 0.48) : (hc < 0.68 ? vec3(0.66, 0.46, 0.32) : (hc < 0.8 ? vec3(0.42, 0.5, 0.6) : vec3(0.64, 0.62, 0.56))));\n  float f = 0.2 + 0.5 * fract(hb * 7.31);\n  float sv = vWinUv.y * 22.0; float sl = mix(1.0, 0.82 + 0.18 * step(0.35, fract(sv)), 1.0 - smoothstep(0.08, 0.4, fwidth(sv)));\n  float bl = step(1.0 - f, vWinUv.y) * step(hb, 0.48);\n  float cw = 0.16 + 0.1 * hc; float cu = (step(vWinUv.x, cw) + step(1.0 - cw, vWinUv.x)) * step(0.52, hb) * step(hb, 0.72);\n  float fo = 0.85 + 0.15 * sin(vWinUv.x * 60.0);\n  diffuseColor.rgb = mix(diffuseColor.rgb, bc * WIN_BLINDK * (bl > 0.5 ? sl : fo), clamp(bl + cu, 0.0, 1.0) * (1.0 - uNight)); }\n#endif\n')
+                .replace('#include <output_fragment>', '{ vec3 V = normalize(vWinP - cameraPosition); vec3 N = normalize(vWinN); if (dot(N, V) > 0.0) { N = -N; }\n  vec3 R = reflect(V, N); float up = R.y + 0.22;\n  float hv = fract(sin(dot(floor(vWinC.xz * 2.0 + 0.5) + floor(vWinC.y * 2.0 + 0.5) * 7.1, vec2(12.9898, 78.233))) * 43758.5453);\n  vec3 sky = up > 0.0 ? mix(uHorizon, uZenith, pow(clamp(up, 0.0, 1.0), 0.5)) : mix(uHorizon * 0.8, uGround * 0.75 + vec3(0.03, 0.025, 0.02), clamp(-up * 3.0, 0.0, 1.0));\n  sky *= mix(0.75, 1.0, smoothstep(-0.05, 0.3, up)) * mix(0.7, 1.12, hv);\n  float fr = 0.1 + 0.9 * pow(1.0 - clamp(dot(-V, N), 0.0, 1.0), 4.0);\n  float sg = pow(max(dot(R, normalize(uSunDir)), 0.0), 600.0) * smoothstep(0.0, 0.1, uSunDir.y);\n  outgoingLight = mix(outgoingLight, sky, clamp(fr * WIN_K * (1.0 - uNight * 0.75), 0.0, 1.0)) + uSunCol * sg * 2.5; }\n#include <output_fragment>');
         };
-        m.customProgramCacheKey = function () { return 'winRefl' + k; };
+        m.customProgramCacheKey = function () { return 'winRefl' + k + (blind ? 'b' : ''); };
         m.needsUpdate = true;
     },
     build: function () {
@@ -18633,7 +18635,7 @@ var City = {
             mm.polygonOffsetFactor = -1;
             mm.polygonOffsetUnits = -2;
         });
-        this._winReflect(this._winLit, 0.85); this._winReflect(this._winDark, 0.85);   /* v223: window glass */
+        this._winReflect(this._winLit, 0.85, true); this._winReflect(this._winDark, 0.85, true);   /* v223: window glass */
         this._seed(19590413);
         this.ROADS.length = 0;
         var i, d;
