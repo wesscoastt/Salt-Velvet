@@ -17947,6 +17947,59 @@ var City = {
        air-conditioners (it is Texas), and a blade sign over a shop.
        All solid:false, all in five shared materials.
        ---------------------------------------------------------------------- */
+    /* v195: fire escape - one merged mesh per building face. Local frame: x along the wall, z out from it,
+       y absolute. Per floor: a grated landing, top and mid rails with balusters every 40cm, and from the
+       second floor up a stair (stringers + treads) down to the landing below, alternating direction; the
+       lowest landing has a drop ladder that stops 1.5m above the pavement, as the real ones do. */
+    _fireEscape: function (b, fc, cx, cz, ea, ew, lys, mat) {
+        var geos = [], SY = this.STOREY, M4 = new THREE.Matrix4(), R4 = new THREE.Matrix4();
+        var bx = function (w, h, d, x, y, z, rz) {
+            var g = new THREE.BoxGeometry(w, h, d);
+            if (rz) { g.applyMatrix4(R4.makeRotationZ(rz)); }
+            g.applyMatrix4(M4.makeTranslation(x, y, z)); geos.push(g);
+        };
+        var L = ea - ew / 2, Rr = ea + ew / 2, i, k, f;
+        for (f = 0; f < lys.length; f++) {
+            var ly = lys[f];
+            bx(ew, 0.05, 1.1, ea, ly + 0.025, 0.6);
+            /* rails: front, and both ends back to the wall */
+            [0.48, 0.94].forEach(function (ry) {
+                bx(ew, 0.04, 0.04, ea, ly + ry, 1.13);
+                bx(0.04, 0.04, 1.1, L + 0.02, ly + ry, 0.6);
+                bx(0.04, 0.04, 1.1, Rr - 0.02, ly + ry, 0.6);
+            });
+            var nb = Math.max(2, Math.round(ew / 0.4));
+            for (k = 0; k <= nb; k++) { bx(0.024, 0.94, 0.024, L + 0.02 + k * (ew - 0.04) / nb, ly + 0.47, 1.13); }
+            [0.38, 0.76].forEach(function (oz) { bx(0.024, 0.94, 0.024, L + 0.02, ly + 0.47, oz); bx(0.024, 0.94, 0.024, Rr - 0.02, ly + 0.47, oz); });
+            if (f > 0) {
+                /* the stair up from the landing below */
+                var dir = f % 2 ? 1 : -1, run = Math.min(2.7, ew - 0.9), a0 = dir > 0 ? L + 0.35 : Rr - 0.35;
+                var y0 = lys[f - 1], rise = ly - y0, ang = Math.atan2(rise, run) * dir, sl = Math.hypot(run, rise);
+                var mx = a0 + dir * run / 2, my = y0 + rise / 2;
+                bx(sl, 0.16, 0.035, mx, my, 0.33, ang);
+                bx(sl, 0.16, 0.035, mx, my, 0.91, ang);
+                bx(sl, 0.035, 0.035, mx, my + 0.9, 0.91, ang);
+                var nt = Math.max(6, Math.round(rise / 0.26));
+                for (i = 1; i < nt; i++) { bx(0.2, 0.03, 0.56, a0 + dir * run * i / nt, y0 + rise * i / nt, 0.62); }
+            }
+        }
+        /* the drop ladder under the lowest landing, short of the ground */
+        var la = Rr - 0.55, lt = lys[0], lb = Math.max(lt - 2.0, b.y + 1.5);
+        if (lt - lb > 0.5) {
+            bx(0.04, lt - lb, 0.04, la - 0.2, (lt + lb) / 2, 1.0);
+            bx(0.04, lt - lb, 0.04, la + 0.2, (lt + lb) / 2, 1.0);
+            for (k = lb + 0.15; k < lt - 0.1; k += 0.3) { bx(0.4, 0.025, 0.025, la, k, 1.0); }
+        }
+        var merged = Detail._mergeGeometries(geos);
+        for (i = 0; i < geos.length; i++) { geos[i].dispose(); }
+        if (!merged) { return; }
+        if (!merged.attributes.uv) { merged.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(merged.attributes.position.count * 2), 2)); }
+        /* local x along, local z out: a rotation (never a mirror) about y */
+        var th = Math.atan2(fc.nx, fc.nz), ox = fc.ax === 'x' ? b.x : cx, oz = fc.ax === 'x' ? cz : b.z;
+        var m = this._staticMesh(merged, mat, ox, 0, oz, 1, 1, 1, 0, th, 0, 'metal', false);
+        this.escTris = (this.escTris || 0) + merged.attributes.position.count / 3;
+        return m;
+    },
     _detailPass: function () {
         var J = this._winJobs || [], grid = this._blockerGrid(), i, n = { band: 0, esc: 0, tank: 0, ac: 0, blade: 0 };
         var stone = this._mat(0xb8ab94), iron = this._mat(0x2a2a2e), acM = this._mat(0x9a9ea2);
@@ -18025,19 +18078,13 @@ var City = {
                 } else if (dense && !escDone && b.h >= 10 && fc.span >= 7 && this._rand(0, 1) < 0.5) {
                     /* the fire escape: a landing and rail on every upper floor,
                        ladders between them */
-                    var s3, ew = Math.min(4.2, fc.span - 2), ea = this._rand(-fc.span / 4, fc.span / 4);
+                    var s3, ew = Math.min(4.2, fc.span - 2), ea = this._rand(-fc.span / 4, fc.span / 4), lys = [];
                     for (s3 = 1; s3 < storeys; s3++) {
                         var ly = b.y + s3 * this.STOREY;
                         if (ly + 1 > top) { break; }
-                        /* three boxes a floor: landing, rail, ladder - the
-                           first version's seven cost 146k triangles */
-                        put(ea, ly, 0.6, ew, 0.07, 1.1, iron);
-                        put(ea, ly + 0.86, 1.13, ew, 0.06, 0.05, iron);
-                        /* the rail stands on posts, not on air */
-                        put(ea - ew / 2 + 0.03, ly + 0.45, 1.13, 0.05, 0.8, 0.05, iron);
-                        put(ea + ew / 2 - 0.03, ly + 0.45, 1.13, 0.05, 0.8, 0.05, iron);
-                        put(ea + ew / 2 - 0.3, ly - this.STOREY + 0.07, 0.95, 0.4, this.STOREY, 0.05, iron);
+                        lys.push(ly);
                     }
+                    if (lys.length) { this._fireEscape(b, fc, cx, cz, ea, ew, lys, iron); }
                     escDone = true; n.esc++;
                 }
             }
