@@ -7867,6 +7867,9 @@ function buildBareBody(d       )       {
     const waist = k.y >= 1.2 ? 1 : k.y >= 1.0 ? 0.9 + 0.1 * smoothstep(1.0, 1.2, k.y) : 0.9 + 0.04 * smoothstep(1.0, 0.82, k.y);
     return { ...k, rx: k.rx * waist, zf: k.zf * (k.y < 1.15 && k.y > 0.9 ? 0.93 : 1) };
   });
+  // v184: the neck, not the clothes' collar line - at 1.535 the clothes' measurements are 19cm across, and bare
+  // (a swimmer, a bather) it stood face-wide under the chin with a shelf; the head's own neck is ~10.5cm
+  for (let i = 0; i < keys.length; i++) if (keys[i].y >= 1.52) keys[i] = { ...keys[i], rx: Math.min(keys[i].rx, 0.058), zf: Math.min(keys[i].zf, 0.05), zb: Math.min(keys[i].zb, 0.066) };
   const torso = new Shell([
     { y: 0.73, rx: 0.05 * w, zf: 0.04 * w, zb: 0.05 * w },
     { y: 0.77, rx: 0.12 * w, zf: 0.085 * w, zb: 0.11 * w },
@@ -34455,7 +34458,7 @@ var QHeads = {
         m.onBeforeCompile = function (sh, rn) { obc.call(this, sh, rn);
             sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_maps>', 'vec3 nB0 = normal;\n#include <normal_fragment_maps>\n normal = normalize(mix(normal, nB0, smoothstep(0.075, 0.045, vQ.y) * smoothstep(0.06, 0.025, vQ.z)));');
         };
-        m.customProgramCacheKey = function () { return 'qh_skin10_' + tint; };
+        m.customProgramCacheKey = function () { return 'qh_skin11_' + tint; };
         return (this._m[key] = m);
     },
     _hairMat: function (tex, hex) {
@@ -34498,7 +34501,7 @@ var QHeads = {
         if (this._m[key]) { return this._m[key]; }
         /* the face's average texel with the face's tint, in linear light */
         var q = new THREE.Color(hex), b = new THREE.Color(this.FACE), k = this.TK, L = new THREE.Color(this.FACE).convertSRGBToLinear();
-        var c = new THREE.Color(L.r * Math.pow(q.r / b.r, k), L.g * Math.pow(q.g / b.g, k), L.b * Math.pow(q.b / b.b, k)).multiplyScalar(this.NECK_LIFT);
+        var c = new THREE.Color(hex).convertSRGBToLinear();   /* v184: the body's own skin colour (the face average x tint x lift read as a lighter ring once the bare neck was slimmed) */
         return (this._m[key] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.62, metalness: 0, emissive: new THREE.Color(c.r * 0.10, c.g * 0.045, c.b * 0.03) }));   /* v183: the skin glow */
     },
     /* v134: the women's hair, one modelled cut made into the 1959 sets the looks ask for: the bob
