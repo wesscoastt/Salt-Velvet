@@ -14292,6 +14292,15 @@ var Tex = {
                     '   vec2 uv = an.y > an.x && an.y > an.z ? vTxW.xz : (an.x > an.z ? vec2(vTxW.z, vTxW.y) : vTxW.xy);\n' +
                     '   vec3 t = texture(txArr, vec3(uv * s, L)).rgb * txGain[li];\n' +
                     /* one big, slow grime pass over everything breaks the tiling */
+                    /* v208: sand - ripples the wind lays across the beach, bent by a slow noise, and broad drifts of paler and
+                       darker sand; the ripples fade with distance so they never shimmer */
+                    '   if (li == 9 && an.y > 0.7) { float wn = texture(txArr, vec3(uv * 0.045 + 0.21, 13.0)).r * txGain[13];\n' +
+                    '     float wn2 = texture(txArr, vec3(uv * 0.011 + 0.63, 13.0)).r * txGain[13];\n' +
+                    '     float ph = (uv.x * 0.82 + uv.y * 0.57) * 15.0 + wn * 11.0;\n' +
+                    '     float rp = sin(ph); rp = rp * abs(rp);\n' +
+                    '     float fwr = fwidth(ph); float amp = 1.0 - smoothstep(0.6, 2.2, fwr);\n' +
+                    '     t *= 1.0 + 0.075 * rp * amp * smoothstep(0.25, 0.75, wn2 + 0.2);\n' +
+                    '     t *= mix(0.9, 1.07, smoothstep(0.2, 1.0, wn2)) * vec3(1.0, 0.99, 0.965 + 0.05 * wn); }\n' +
                     '   if (li == 8) { vec3 dt = texture(txArr, vec3(uv * s * 0.8, 10.0)).rgb * txGain[10] * vec3(1.15, 1.0, 0.75);\n' +
                     '     t *= vec3(0.94, 1.06, 0.9);\n' +
                     '     float pm = texture(txArr, vec3(uv * 0.012 + 0.37, 13.0)).r * txGain[13];\n' +
@@ -17853,7 +17862,7 @@ var City = {
         walk: 0x9a938a,
         kerb: 0x8a8378,
         water: 0x27333c,
-        sand: 0xd8c9a4,
+        sand: 0xc8ad7a,   /* v208: sand - warmer and a touch deeper under the v206 sun */
         rail: 0x5a5048,
         glass: 0x2b3a42,
         dark: 0x23262c,
