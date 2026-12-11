@@ -23729,6 +23729,23 @@ var Sky = {
                distance went milky by day */
             World.scene.fog.near = 320 / w.fog;   /* v157: was 240 */
             World.scene.fog.far = Math.min(baseFar, 760 / w.fog);
+            /* v256: from up high - a roof, the wheel, the causeway, the air - the world reached 420m
+               and stopped, and everything between its edge and the true horizon was haze: a
+               pale band under the sky. The higher the eye, the further it sees: the view and
+               the haze go out with the height (four times as far at a hundred metres up). */
+            var cam0 = this.camera || (typeof Game !== 'undefined' ? Game.camera : null);
+            if (cam0 && typeof Game !== 'undefined' && Game.GAMEPLAY_FAR) {
+                var hAlt = Math.max(0, cam0.position.y - 4), kF = 1 + Math.min(3, hAlt / 32);
+                var wantFar = Math.round(Game.GAMEPLAY_FAR * kF / 10) * 10;
+                var managed = Math.abs(cam0.far - (this._autoFar || Game.GAMEPLAY_FAR)) < 0.5 || Math.abs(cam0.far - Game.GAMEPLAY_FAR) < 0.5;
+                if (managed && Math.abs(wantFar - cam0.far) >= 10) { cam0.far = wantFar; cam0.updateProjectionMatrix(); this._autoFar = wantFar; }
+                if (managed || Math.abs(cam0.far - wantFar) < 0.5) {
+                    World.scene.fog.far *= kF; World.scene.fog.near *= 1 + (kF - 1) * 0.35;
+                    /* and the far haze, seen from above, has the sea in it rather than the white of the sky's rim */
+                    var sk = Math.min(1, hAlt / 60) * 0.5;
+                    if (sk > 0) { World.scene.fog.color.r += (0.25 * w.sky - World.scene.fog.color.r) * sk; World.scene.fog.color.g += (0.42 * w.sky - World.scene.fog.color.g) * sk; World.scene.fog.color.b += (0.52 * w.sky - World.scene.fog.color.b) * sk; }
+                }
+            }
             World.scene.background = World.scene.fog.color;
             if (U) {
                 U.uFogC.value.copy(World.scene.fog.color);
