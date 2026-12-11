@@ -30155,6 +30155,7 @@ var Interiors = {
     update: function (dt) {
         if (this._cd > 0) { this._cd -= dt; }
         if (typeof Player === 'undefined' || !this.sites.length) { return; }
+        if (typeof Wardrobe !== 'undefined' && Wardrobe.open) { this._near = null; return; }
         var near = null, i, s, sv, t;
         if (!Player.driving && !Player.isDead()) {
             for (i = 0; i < this.sites.length; i++) {
@@ -30167,8 +30168,7 @@ var Interiors = {
         }
         if (near !== this._near) {
             this._near = near;
-            SV.bus.emit('vehicle:prompt', near ? this.SERVICE[near.kind].text + '  $' +
-                                                this.SERVICE[near.kind].cost : '');
+            SV.bus.emit('vehicle:prompt', near ? this.SERVICE[near.kind].text + (this.SERVICE[near.kind].cost ? '  $' + this.SERVICE[near.kind].cost : '') : '');
         }
         if (near && this._cd <= 0 && Input.pressed('interact')) {
             Input.eat && Input.eat('interact');
@@ -30182,6 +30182,7 @@ var Interiors = {
             SV.bus.emit('banner:show', { title: 'NOT NOW', sub: 'THE LAW IS ON YOU' });
             return false;
         }
+        if (sv.wardrobe && typeof Wardrobe !== 'undefined') { Wardrobe.openShop(site); return true; }
         if (M.money < sv.cost) {
             SV.bus.emit('banner:show', { title: 'NOT ENOUGH', sub: sv.text + ' IS $' + sv.cost });
             return false;
@@ -30211,6 +30212,519 @@ var Interiors = {
     }
 };
 SV.registerModule('interiors', Interiors);
+
+/* ===== 29a_wardrobe.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - clothes (v265)
+   GTA-style clothing stores, 1959: a hatter, an optician, a men's shop for
+   sport shirts and jackets, and Bruni's for suits. Walk up to the counter,
+   the camera comes round to the mirror, the arrows browse the stock and each
+   piece is tried on as you land on it; ENTER buys (or wears what you own),
+   BACKSPACE walks out in what you came in wearing. What you own and wear is
+   kept between sessions.
+
+   Hats and clothes are Kynd looks (a new body is baked for each, in the
+   worker, while a "fitting" mark shows). Glasses are not part of the Kynd kit:
+   they are built here and worn on the modelled head - browlines, wire rims,
+   horn rims, and two kinds of dark glasses. A few people in the street wear
+   them too.
+   ========================================================================== */
+var Wardrobe = {
+    open: null,           /* { site, stock, sel, cam } while at a counter            */
+    view: null,           /* the look being tried on (overrides wear)                */
+    wear: {},             /* what Vinny wears: Kynd look fields + glasses            */
+    owned: {},
+    KEY: 'sv_wardrobe',
+
+    SHOPS: {
+        hatter: { title: 'MADDOX HATS', sub: 'HATTERS SINCE 1921', close: true },
+        optician: { title: 'GULF OPTICAL', sub: 'EYES EXAMINED - FRAMES FITTED', close: true },
+        menswear: { title: "KAPLAN'S MEN'S SHOP", sub: 'SPORT SHIRTS - SLACKS - JACKETS', close: false },
+        tailor: { title: 'BRUNI & SONS, TAILORS', sub: 'MADE TO MEASURE', close: false }
+    },
+    STOCK: {
+        hatter: [
+            { id: 'h_fedora', name: 'Felt fedora', price: 12, set: { headwear: 'fedora' } },
+            { id: 'h_stetson', name: 'Stetson, cattleman crease', price: 22, set: { headwear: 'stetson' } },
+            { id: 'h_straw', name: 'Panama straw', price: 9, set: { headwear: 'straw_hat' } },
+            { id: 'h_cap', name: 'Tweed flat cap', price: 4, set: { headwear: 'flat_cap' } },
+            { id: 'h_felt', name: 'Wool cap', price: 3, set: { headwear: 'felt_cap' } },
+            { id: 'h_none', name: 'No hat', price: 0, set: { headwear: 'none' } }
+        ],
+        optician: [
+            { id: 'g_browline', name: 'Browline frames', price: 14, set: { glasses: 'browline' } },
+            { id: 'g_horn', name: 'Tortoiseshell horn rims', price: 12, set: { glasses: 'horn' } },
+            { id: 'g_wire', name: 'Round gold wire rims', price: 9, set: { glasses: 'wire' } },
+            { id: 'g_shades', name: 'Dark sunglasses', price: 8, set: { glasses: 'shades' } },
+            { id: 'g_aviator', name: 'Aviator sunglasses', price: 11, set: { glasses: 'aviator' } },
+            { id: 'g_none', name: 'No glasses', price: 0, set: { glasses: 'none' } }
+        ],
+        menswear: [
+            { id: 'm_aloha_coral', name: 'Aloha shirt, coral', price: 7, set: { outfit: 'shirtsleeves', tunic: '#c85a3a', trim: '#c85a3a', legs: '#d8ccb0', accent: '#d8ccb0' } },
+            { id: 'm_aloha_teal', name: 'Aloha shirt, lagoon', price: 7, set: { outfit: 'shirtsleeves', tunic: '#2a8a8a', trim: '#2a8a8a', legs: '#2a2e36', accent: '#2a2e36' } },
+            { id: 'm_sport_cream', name: 'Sport shirt and slacks', price: 9, set: { outfit: 'shirtsleeves', tunic: '#e8dcc0', trim: '#e8dcc0', legs: '#4a4038', accent: '#3a2a1e' } },
+            { id: 'm_bowling', name: 'Two-tone bowling shirt', price: 8, set: { outfit: 'shirtsleeves', tunic: '#1c1c20', trim: '#1c1c20', legs: '#3a3a40', accent: '#b8322a' } },
+            { id: 'm_work', name: 'Gabardine work jacket', price: 14, set: { outfit: 'work_jacket', tunic: '#5a4a32', trim: '#c8bca0', legs: '#2e3440', accent: '#3a2a1e' } },
+            { id: 'm_sportcoat', name: 'Camel sport coat', price: 24, set: { outfit: 'suit', tunic: '#a88a5a', trim: '#f0ead8', legs: '#4a3a2c', accent: '#6a2a22' } }
+        ],
+        tailor: [
+            { id: 't_charcoal', name: 'Charcoal flannel suit', price: 45, set: { outfit: 'suit', tunic: '#3b4048', trim: '#e8e2d4', legs: '#2f333a', accent: '#5b2330' } },
+            { id: 't_navy', name: 'Navy chalk-stripe suit', price: 55, set: { outfit: 'suit', tunic: '#2a3a5a', trim: '#e8e2d4', legs: '#262e40', accent: '#8a7a4a' } },
+            { id: 't_brown', name: 'Brown gabardine suit', price: 40, set: { outfit: 'suit', tunic: '#5a4a3a', trim: '#e8dcc0', legs: '#3a3028', accent: '#2a3a5a' } },
+            { id: 't_linen', name: 'Cream linen suit', price: 50, set: { outfit: 'suit', tunic: '#d0c8b0', trim: '#f0ead8', legs: '#b8b098', accent: '#5a2a2a' } },
+            { id: 't_shark', name: 'Sharkskin suit', price: 65, set: { outfit: 'suit', tunic: '#7a8088', trim: '#1c1c20', legs: '#6a7078', accent: '#1c1c20' } },
+            { id: 't_black', name: 'Black suit, red silk tie', price: 60, set: { outfit: 'suit', tunic: '#1c1c20', trim: '#e8e2d4', legs: '#1c1c20', accent: '#a81c1c' } }
+        ]
+    },
+
+    init: function () {
+        var self = this;
+        try {
+            var s = JSON.parse(window.localStorage.getItem(this.KEY) || 'null');
+            if (s && s.wear) { this.wear = s.wear; this.owned = s.owned || {}; }
+        } catch (e) { /* private mode */ }
+        SV.bus.on('game:restart', function () { self.wear = {}; self.owned = {}; self._save(); self._redress(); });
+        this._css();
+        this._hook();
+    },
+    _save: function () {
+        try { window.localStorage.setItem(this.KEY, JSON.stringify({ wear: this.wear, owned: this.owned })); } catch (e) { /* private mode */ }
+    },
+    /* KyndPeople.vinnyLook asks: the clothes on top of the authored Vinny */
+    mergeInto: function (look) {
+        var src = this.view || this.wear, k;
+        for (k in src) { if (src.hasOwnProperty(k) && k !== 'glasses') { look[k] = src[k]; } }
+        return look;
+    },
+    glassesOf: function () { var g = (this.view || this.wear).glasses; return g && g !== 'none' ? g : null; },
+
+    /* ------------------------------------------------------------ the shop */
+    openShop: function (site) {
+        if (this.open || !this.STOCK[site.kind]) { return; }
+        var stock = this.STOCK[site.kind], P = Player, k, sel = 0;
+        /* land on what he has on, if it is sold here */
+        for (k = 0; k < stock.length; k++) { if (this._wearing(stock[k])) { sel = k; break; } }
+        var sv = Interiors.SERVICE[site.kind], F = site.frame;
+        var till = Interiors.world(F, sv.till[0] * F.W, sv.till[1] * F.D - 1.0);
+        /* he steps up to the counter and faces it; the camera comes round between him and it */
+        P.pos.x = till[0]; P.pos.z = till[1]; P.vel.set(0, 0, 0); P.controlLock = true;
+        if (P.drawn) { P.drawn = false; SV.bus.emit('player:holster', false); }
+        P.yaw = Math.atan2(F.n[0], F.n[1]);
+        this.open = { site: site, stock: stock, sel: sel, fx: F.n[0], fz: F.n[1], t: 0, cam: null, was: this._lookKey() };
+        this.view = this._merge(this.wear, stock[sel].set);
+        this._redress();
+        this._ui(true);
+        SV.bus.emit('vehicle:prompt', '');
+    },
+    close: function () {
+        if (!this.open) { return; }
+        this.open = null; this.view = null; Player.controlLock = false;
+        this._redress();
+        this._ui(false);
+    },
+    _merge: function (a, b) { var o = {}, k; for (k in a) { if (a.hasOwnProperty(k)) { o[k] = a[k]; } } for (k in b) { if (b.hasOwnProperty(k)) { o[k] = b[k]; } } return o; },
+    _wearing: function (it) {
+        var k, cur = this.wear, base = (typeof KyndPeople !== 'undefined' && Player.rig) ? KyndPeople._vinnyBase() : {};
+        for (k in it.set) {
+            if (!it.set.hasOwnProperty(k)) { continue; }
+            var have = cur[k] !== undefined ? cur[k] : (k === 'glasses' ? 'none' : base[k]);
+            if (String(have).toLowerCase() !== String(it.set[k]).toLowerCase()) { return false; }
+        }
+        return true;
+    },
+    _buy: function () {
+        var O = this.open, it = O.stock[O.sel], M = typeof Missions !== 'undefined' ? Missions : { money: 0 };
+        if (this._wearing(it)) { this._flash('YOU HAVE IT ON'); return; }
+        var paid = !this.owned[it.id] && it.price > 0;
+        if (!this.owned[it.id] && it.price > 0) {
+            if (M.money < it.price) { this._flash('NOT ENOUGH - $' + it.price); return; }
+            M.money -= it.price;
+            SV.bus.emit('shop:bought', { kind: O.site.kind, cost: it.price, item: it.id });
+        }
+        this.owned[it.id] = true;
+        this.wear = this._merge(this.wear, it.set);
+        this.view = this._merge(this.wear, {});
+        this._save();
+        this._flash(paid ? 'BOUGHT - ' + it.name.toUpperCase() : 'WEARING - ' + it.name.toUpperCase());
+        /* a new suit and the law looks twice before it knows him (as the old tailor's did) */
+        if (O.site.kind === 'tailor' && typeof Police !== 'undefined' && Police.level !== 'calm' &&
+                Police.level !== 'pursuit' && Police.level !== 'manhunt') { Police._setLevel('calm'); }
+        this._paint();
+    },
+
+    /* --------------------------------------------------- dressing the body */
+    _lookKey: function () { return JSON.stringify(this.view || this.wear); },
+    _redress: function () {
+        if (typeof KyndPeople === 'undefined' || !Player.rig) { return; }
+        var look = KyndPeople.vinnyLook(), KA = KyndPeople.KA, key = KA.bodyKey(look, 'adult');
+        var cur = Player.rig._kynd;
+        if (cur && cur.key === key) { this._want = null; return; }
+        this._want = { key: key, look: look };
+        if (!KA.hasBody(key) && !KyndPeople._pending[key]) { KyndPeople._pending[key] = []; KyndPeople._post(key, look, true); }
+        this._swapIfReady();
+    },
+    _swapIfReady: function () {
+        var W = this._want, KP = KyndPeople;
+        if (!W || !KP.KA.hasBody(W.key)) { return; }
+        this._want = null;
+        var rig = Player.rig, K = rig._kynd;
+        if (K && K.av) {
+            KP._show(rig, false);
+            rig.root.remove(K.av.root);
+            var i = KP.list.indexOf(rig); if (i >= 0) { KP.list.splice(i, 1); }
+        }
+        rig._kynd = null;
+        KP.dress(rig, W.look);
+    },
+
+    /* -------------------------------------------------------------- glasses */
+    _mats: null,
+    _mat: function (k) {
+        var M = this._mats || (this._mats = {
+            acetate: new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 0.3, metalness: 0.0 }),
+            tortoise: new THREE.MeshStandardMaterial({ color: 0x5a3418, roughness: 0.35, metalness: 0.0 }),
+            gold: new THREE.MeshStandardMaterial({ color: 0xc8a050, roughness: 0.25, metalness: 0.9 }),
+            steel: new THREE.MeshStandardMaterial({ color: 0xb8bcc0, roughness: 0.25, metalness: 0.9 }),
+            clear: new THREE.MeshStandardMaterial({ color: 0xdfe8ee, roughness: 0.05, metalness: 0.0, transparent: true, opacity: 0.16, depthWrite: false }),
+            dark: new THREE.MeshStandardMaterial({ color: 0x030403, roughness: 0.12, metalness: 0.0, transparent: true, opacity: 0.94 }),
+            green: new THREE.MeshStandardMaterial({ color: 0x0a120c, roughness: 0.12, metalness: 0.0, transparent: true, opacity: 0.9 })
+        });
+        return M[k];
+    },
+    /* a lens outline, in the head's frame (metres), centred on the eye: w x h, corner shape */
+    _outline: function (kind, n) {
+        var pts = [], i, a, x, y, w, h, p;
+        for (i = 0; i < n; i++) {
+            a = i / n * Math.PI * 2; var c = Math.cos(a), s = Math.sin(a);
+            if (kind === 'wire') { x = c * 0.0215; y = s * 0.0205; }
+            else if (kind === 'aviator') {
+                /* the teardrop: wide at the top, deeper toward the nose */
+                w = 0.028; h = 0.024; p = 2.6;
+                x = w * Math.sign(c) * Math.pow(Math.abs(c), 2 / p); y = h * Math.sign(s) * Math.pow(Math.abs(s), 2 / p);
+                if (y < 0) { y *= 1.15 + 0.35 * Math.max(0, -c); x *= 1 - 0.18 * Math.max(0, -s) * Math.max(0, c); }
+            } else {
+                w = kind === 'shades' ? 0.0265 : 0.0245; h = kind === 'shades' ? 0.0195 : 0.0175; p = 3.4;
+                x = w * Math.sign(c) * Math.pow(Math.abs(c), 2 / p); y = h * Math.sign(s) * Math.pow(Math.abs(s), 2 / p);
+                /* the upper outer corner lifts a touch (the 50s cut) */
+                if (y > 0 && c > 0) { y += 0.004 * c * s; }
+            }
+            pts.push(new THREE.Vector3(x, y, 0));
+        }
+        return pts;
+    },
+    glassesMesh: function (kind) {
+        var g = new THREE.Group(), side, self = this, IPD = 0.0315, Y = 0.098, Z = 0.112;
+        var frameM = kind === 'horn' ? this._mat('tortoise') : kind === 'wire' ? this._mat('gold') : kind === 'aviator' ? this._mat('steel') : this._mat('acetate');
+        var lensM = kind === 'shades' ? this._mat('dark') : kind === 'aviator' ? this._mat('green') : this._mat('clear');
+        var rimR = kind === 'wire' || kind === 'aviator' ? 0.0016 : kind === 'browline' ? 0.0014 : 0.0034;
+        for (side = -1; side <= 1; side += 2) {
+            var pts = this._outline(kind, 40), cx = side * IPD, k;
+            var sh = new THREE.Shape(); for (k = 0; k < pts.length; k++) { if (k) { sh.lineTo(pts[k].x, pts[k].y); } else { sh.moveTo(pts[k].x, pts[k].y); } }
+            var lens = new THREE.Mesh(new THREE.ShapeGeometry(sh, 2), lensM);
+            lens.position.set(cx, Y, Z); lens.renderOrder = 3; g.add(lens);
+            /* the rim: a tube round the lens, wrapped a touch round the face */
+            var rp = pts.map(function (p) { return new THREE.Vector3(cx + p.x, Y + p.y, Z - Math.pow(Math.abs(p.x + side * 0.004) / 0.03, 2) * 0.003 * (side * p.x > 0 ? 1 : 0)); });
+            var rim = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rp, true), 48, rimR, 5, true), kind === 'browline' ? this._mat('gold') : frameM);
+            g.add(rim);
+            if (kind === 'browline' || kind === 'horn' || kind === 'shades') {
+                /* the brow: a heavy bar along the top of the rim */
+                var top = rp.filter(function (p) { return p.y > Y + 0.004; }).sort(function (a, b) { return a.x - b.x; });
+                if (top.length > 2) {
+                    var bar = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(top.map(function (p) { return new THREE.Vector3(p.x, p.y + 0.0012, p.z + 0.0006); })), 20,
+                                                                    kind === 'browline' ? 0.0046 : 0.0036, 6, false), frameM);
+                    bar.scale.set(1, 1, 0.7); g.add(bar);
+                }
+            }
+            /* the temple: back along the side of the head to the ear */
+            var tx = side * (IPD + (kind === 'aviator' ? 0.03 : 0.028));
+            var arm = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+                new THREE.Vector3(tx, Y + 0.008, Z - 0.004), new THREE.Vector3(side * 0.071, Y + 0.008, Z - 0.03),
+                new THREE.Vector3(side * 0.074, Y + 0.004, 0.02), new THREE.Vector3(side * 0.07, Y - 0.012, -0.004)]), 16,
+                kind === 'wire' || kind === 'aviator' ? 0.0009 : 0.0018, 5, false), frameM);
+            g.add(arm);
+        }
+        /* the bridge (a double bar on the aviators) */
+        var br = function (y, r, z) {
+            return new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([
+                new THREE.Vector3(-IPD + 0.02, Y + y, Z), new THREE.Vector3(0, Y + y + 0.003, Z + 0.002), new THREE.Vector3(IPD - 0.02, Y + y, Z)]), 8, r, 5, false), frameM);
+        };
+        g.add(br(0.004, kind === 'wire' || kind === 'aviator' ? 0.001 : 0.0022, Z));
+        if (kind === 'aviator') { g.add(br(0.021, 0.0009, Z)); }
+        g.traverse(function (o) { if (o.isMesh) { o.castShadow = false; o.userData.part = 'glasses'; } });
+        g.name = 'glasses';
+        return g;
+    },
+    /* a few in the street wear them: browlines and wire rims on the older men, dark glasses by day */
+    _npcGlasses: function (rig) {
+        var K = rig._kynd; if (!K || !K.look || K.look.sex === 'female') { return null; }
+        var n = KyndPeople.seedOf(K.key) % 100;
+        if (n < 7) { return 'browline'; } if (n < 10) { return 'horn'; } if (n < 12) { return 'wire'; } if (n < 15) { return 'shades'; }
+        return null;
+    },
+    _glassesTick: function () {
+        if (typeof KyndPeople === 'undefined') { return; }
+        var L = KyndPeople.list, i, rig, av, want, P = Player.rig, pv = typeof Vehicles !== 'undefined' && Vehicles.active, ds = null;
+        if (pv && typeof Drivers !== 'undefined' && Drivers.seats[pv.id]) { ds = Drivers.seats[pv.id].rig; }
+        for (i = 0; i < L.length; i++) {
+            rig = L[i]; av = rig._kynd && rig._kynd.av;
+            if (!av || !av.qhead) { continue; }
+            want = (rig === P || rig === ds) ? this.glassesOf() : this._npcGlasses(rig);
+            if ((av._glKind || null) === want) { continue; }
+            if (av._gl) { av.qhead.remove(av._gl); av._gl = null; }
+            av._glKind = want;
+            if (want) { av._gl = this.glassesMesh(want); av.qhead.add(av._gl); }
+        }
+    },
+
+    /* --------------------------------------------------------------- update */
+    _hook: function () {
+        if (this._hooked || typeof KyndPeople === 'undefined' || typeof Player === 'undefined') { return; }
+        this._hooked = true;
+        var KP = KyndPeople, orig = KP.vinnyLook, self = this;
+        KP._vinnyBase = function () { return orig.call(KP); };
+        KP.vinnyLook = function () { return self.mergeInto(orig.call(KP)); };
+        var late = Player.lateCamera;
+        Player.lateCamera = function (dt) { late.call(this, dt); self._cam(dt); };
+        if (Player.rig && Player.rig._kynd) { this._redress(); }
+    },
+    update: function (dt) {
+        this._hook();
+        this._swapIfReady();
+        this._glassesTick();
+        var O = this.open;
+        if (!O) { return; }
+        var P = Player;
+        if (P.isDead() || P.driving || (typeof Cinema !== 'undefined' && Cinema.playing)) { this.close(); return; }
+        O.t += dt;
+        var n = O.stock.length, moved = false;
+        if (Input.menuPressed('down') || Input.menuPressed('right')) { O.sel = (O.sel + 1) % n; moved = true; }
+        if (Input.menuPressed('up') || Input.menuPressed('left')) { O.sel = (O.sel + n - 1) % n; moved = true; }
+        if (moved) { this.view = this._merge(this.wear, O.stock[O.sel].set); this._redress(); this._paint(); }
+        if (Input.menuPressed('a')) { this._buy(); }
+        if (Input.menuPressed('b')) { this.close(); return; }
+        /* at the counter he stands still: nothing else reads the keys this frame */
+        var k; for (k in Input._cur) { if (Input._cur.hasOwnProperty(k)) { Input._cur[k] = false; } }
+        Input.moveX = 0; Input.moveY = 0;
+        P.vel.set(0, 0, 0);
+        var fit = document.getElementById('wdFit'); if (fit) { fit.style.opacity = this._want ? '1' : '0'; }
+    },
+    /* the mirror's view, after the player's own camera: close on the head for hats and glasses, the whole man for clothes */
+    _cam: function (dt) {
+        var O = this.open, C = Game.camera;
+        if (!O || !C) { return; }
+        var P = Player, S = this.SHOPS[O.site.kind], d = S.close ? 0.95 : 2.45, hy = S.close ? 1.53 : 1.2;
+        /* the shop lights up for the mirror */
+        if (World.hemi) { World.hemi.intensity = Math.max(World.hemi.intensity, 0.62); }
+        P.rig.root.rotation.y = P.yaw;
+        var rx = O.fz, rz = -O.fx;
+        var cx = P.pos.x + O.fx * d + rx * (S.close ? 0.22 : 0.55), cz = P.pos.z + O.fz * d + rz * (S.close ? 0.22 : 0.55), cy = P.pos.y + hy + (S.close ? 0.04 : 0.25);
+        var lx = P.pos.x - rx * (S.close ? 0.08 : 0.4), lz = P.pos.z - rz * (S.close ? 0.08 : 0.4), ly = P.pos.y + hy + (S.close ? 0.02 : -0.08);
+        var k = O.cam ? Math.min(1, dt * 5) : 1;
+        O.cam = O.cam || { x: C.position.x, y: C.position.y, z: C.position.z };
+        O.cam.x += (cx - O.cam.x) * k; O.cam.y += (cy - O.cam.y) * k; O.cam.z += (cz - O.cam.z) * k;
+        C.position.set(O.cam.x, O.cam.y, O.cam.z);
+        C.lookAt(lx, ly, lz);
+        if (this._fov === undefined) { this._fov = C.fov; }
+        if (C.fov !== 40) { C.fov = 40; C.updateProjectionMatrix(); }
+    },
+
+    /* ------------------------------------------------------------------- UI */
+    _css: function () {
+        if (document.getElementById('wdCss')) { return; }
+        var st = document.createElement('style'); st.id = 'wdCss';
+        st.textContent =
+            '#wardrobe{position:fixed;left:48px;top:84px;width:380px;max-height:calc(100vh - 330px);overflow:auto;z-index:60;font-family:var(--sans);color:var(--bone,#efe6d2);' +
+            'background:linear-gradient(180deg,rgba(14,12,10,.86),rgba(14,12,10,.78));border-left:3px solid var(--amber,#d8a24a);padding:22px 22px 16px;display:none;' +
+            'box-shadow:0 18px 50px rgba(0,0,0,.45)}' +
+            '#wardrobe .wd-t{font-family:var(--display);font-size:26px;letter-spacing:.06em;line-height:1}' +
+            '#wardrobe .wd-s{font-size:10px;letter-spacing:.24em;opacity:.6;margin:6px 0 16px}' +
+            '#wardrobe .wd-i{display:flex;justify-content:space-between;align-items:baseline;padding:9px 10px;margin:0 -10px;font-size:15px;letter-spacing:.02em;cursor:pointer}' +
+            '#wardrobe .wd-i.on{background:rgba(216,162,74,.18);box-shadow:inset 3px 0 0 var(--amber,#d8a24a)}' +
+            '#wardrobe .wd-p{font-family:var(--display);font-size:16px;color:var(--amber,#d8a24a);letter-spacing:.04em;white-space:nowrap;margin-left:12px}' +
+            '#wardrobe .wd-p.own{color:var(--bone,#efe6d2);opacity:.55;font-family:var(--sans);font-size:10px;letter-spacing:.2em}' +
+            '#wardrobe .wd-m{margin-top:14px;padding-top:12px;border-top:1px solid rgba(239,230,210,.14);display:flex;justify-content:space-between;font-size:10px;letter-spacing:.2em;opacity:.75}' +
+            '#wardrobe .wd-m b{font-family:var(--display);font-size:18px;letter-spacing:.04em;color:var(--amber,#d8a24a);font-weight:400}' +
+            '#wardrobe .wd-k{margin-top:10px;font-size:9px;letter-spacing:.14em;white-space:nowrap;opacity:.55;line-height:1.9}' +
+            '#wardrobe .wd-f{position:absolute;right:20px;top:22px;font-size:10px;letter-spacing:.22em;color:var(--amber,#d8a24a);opacity:0;transition:opacity .2s}' +
+            '#wardrobe .wd-x{height:16px;margin-top:8px;font-size:11px;letter-spacing:.18em;color:var(--amber,#d8a24a)}';
+        document.head.appendChild(st);
+    },
+    _ui: function (on) {
+        var el = document.getElementById('wardrobe'), self = this;
+        if (!el) {
+            el = document.createElement('div'); el.id = 'wardrobe'; document.body.appendChild(el);
+            el.addEventListener('click', function (e) {
+                var t = e.target; while (t && t !== el && !t.getAttribute('data-i')) { t = t.parentNode; }
+                if (!t || t === el || !self.open) { return; }
+                var i = +t.getAttribute('data-i');
+                if (i === self.open.sel) { self._buy(); } else { self.open.sel = i; self.view = self._merge(self.wear, self.open.stock[i].set); self._redress(); self._paint(); }
+            });
+        }
+        el.style.display = on ? 'block' : 'none';
+        if (!on && this._fov !== undefined && Game.camera) { Game.camera.fov = this._fov; Game.camera.updateProjectionMatrix(); this._fov = undefined; }
+        if (on) { this._paint(); }
+    },
+    _paint: function () {
+        var el = document.getElementById('wardrobe'), O = this.open; if (!el || !O) { return; }
+        var S = this.SHOPS[O.site.kind], h = '', i, it, M = typeof Missions !== 'undefined' ? Missions : { money: 0 };
+        h += '<div class="wd-f" id="wdFit">FITTING</div><div class="wd-t">' + S.title + '</div><div class="wd-s">' + S.sub + '</div>';
+        for (i = 0; i < O.stock.length; i++) {
+            it = O.stock[i];
+            var tag = this._wearing(it) ? '<span class="wd-p own">WEARING</span>' : this.owned[it.id] || !it.price ? '<span class="wd-p own">OWNED</span>' : '<span class="wd-p">$' + it.price + '</span>';
+            h += '<div class="wd-i' + (i === O.sel ? ' on' : '') + '" data-i="' + i + '"><span>' + it.name + '</span>' + tag + '</div>';
+        }
+        h += '<div class="wd-x" id="wdMsg">' + (this._msg || '') + '</div>';
+        h += '<div class="wd-m"><span>YOUR MONEY</span><b>$' + Math.floor(M.money || 0) + '</b></div>';
+        h += '<div class="wd-k">' + (Input.lastDevice === 'pad' ? 'D-PAD BROWSE &nbsp; A BUY / WEAR &nbsp; B LEAVE' : '&uarr; &darr; BROWSE &nbsp; ENTER BUY / WEAR &nbsp; BACKSPACE LEAVE') + '</div>';
+        el.innerHTML = h;
+    },
+    _flash: function (m) {
+        var self = this; this._msg = m; this._paint();
+        clearTimeout(this._msgT); this._msgT = setTimeout(function () { self._msg = ''; self._paint(); }, 1800);
+    }
+};
+
+/* ---------------------------------------------------------------- the shops */
+(function () {
+    var K = Interiors.KINDS;
+    K.hatter = { name: 'MADDOX HATS', paper: 0x8a9a8a, floor: 0x4a3a2c, sign: 0x2a2a2e, awn: [0x2a4a3a, 0xe8e2d4] };
+    K.optician = { name: 'GULF OPTICAL', paper: 0xdcd8cc, floor: 0x8a8478, sign: 0x2a5a8a, awn: [0x2a5a8a, 0xf0ece0] };
+    K.menswear = { name: "KAPLAN'S MEN'S SHOP", paper: 0xc8b89a, floor: 0x6a5038, sign: 0x8a2a22, awn: [0x8a2a22, 0xf0e6d0] };
+    var S = Interiors.SERVICE;
+    S.hatter = { till: [0.0, 0.5], text: 'TRY ON HATS', cost: 0, wardrobe: true };
+    S.optician = { till: [0.08, 0.5], text: 'TRY ON FRAMES', cost: 0, wardrobe: true };
+    S.menswear = { till: [-0.05, 0.5], text: 'BROWSE THE RACKS', cost: 0, wardrobe: true };
+    S.tailor.text = 'SEE THE TAILOR'; S.tailor.cost = 0; S.tailor.wardrobe = true;
+    Interiors.WANT.push({ kind: 'hatter', road: 'SILK ROW', t: -40, side: 1 });
+    Interiors.WANT.push({ kind: 'optician', road: 'BROADWAY', t: 150, side: 1 });
+    Interiors.WANT.push({ kind: 'menswear', road: 'HARBOR BOULEVARD', t: 108, side: 1 });
+
+    /* a fitted room built in the shop's own frame (u along the front, v in), welded into one mesh */
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var wood = 0x5a4030, dark = 0x2a2018, brass = 0xb89a4a, glass = 0xc8d8e0;
+    /* a mirror on a stand: frame, glass, feet */
+    var mirror = function (Kt, u, v, ry) {
+        Kt.box(0.62, 1.7, 0.05, u, 1.05, v, wood, 0, ry, 0); Kt.box(0.52, 1.56, 0.06, u, 1.05, v, 0xa8b8c0, 0, ry, 0);
+        Kt.box(0.7, 0.05, 0.4, u, 0.03, v, wood, 0, ry, 0);
+    };
+
+    Interiors._hatter = function (F, W, D) {
+        /* the counter, a glass case of hat bands under it */
+        this._box(F, 0, D * 0.5 + 0.6, W * 0.42, 0.95, 0.7, 0, 0x4a3424, { surface: 'wood' });
+        this._box(F, 0, D * 0.5 + 0.6, W * 0.44, 0.04, 0.74, 0.95, 0x2a2018);
+        room(F, function (Kt, W, D, H) {
+            var k, j, cols = [0x3a3a3e, 0x5a4a3a, 0x2a3a4a, 0x6a5a48, 0x1c1c20, 0x7a6a50, 0x4a3a32, 0x3a4a3a];
+            /* the hat wall: shelves to the ceiling along both sides, a hat on a block on each */
+            for (var sd = -1; sd <= 1; sd += 2) {
+                for (j = 0; j < 5; j++) {
+                    Kt.box(0.42, 0.035, D * 0.62, sd * (W / 2 - 0.32), 0.55 + j * 0.55, D * 0.5, wood);
+                    for (k = 0; k < 7; k++) {
+                        var z = D * 0.22 + k * D * 0.085, c = cols[(k * 3 + j * 5 + (sd + 1)) % cols.length];
+                        if ((k + j) % 4 === 3) { continue; }
+                        var hx = sd * (W / 2 - 0.34), hy = 0.57 + j * 0.55;
+                        if ((k + j * 2) % 5 === 0) {
+                            /* a straw */
+                            Kt.cyl(0.17, 0.17, 0.012, hx, hy + 0.012, z, 0xd8c490, 0, 0, 14); Kt.cyl(0.085, 0.095, 0.09, hx, hy + 0.06, z, 0xd8c490, 0, 0, 12);
+                            Kt.cyl(0.097, 0.097, 0.022, hx, hy + 0.03, z, 0x2a2a2e, 0, 0, 12);
+                        } else {
+                            Kt.cyl(0.165, 0.17, 0.012, hx, hy + 0.012, z, c, 0, 0, 14); Kt.cyl(0.08, 0.1, 0.13, hx, hy + 0.08, z, c, 0, 0, 12);
+                            Kt.cyl(0.102, 0.102, 0.024, hx, hy + 0.035, z, 0x1c1c1c, 0, 0, 12);
+                        }
+                    }
+                }
+            }
+            /* hat blocks and a steamer on the back bench, the brass rail */
+            Kt.box(W * 0.6, 0.9, 0.6, 0, 0.45, D - 0.6, wood);
+            for (k = 0; k < 4; k++) { Kt.soft(0.18, 0.16, 0.22, -W * 0.2 + k * 0.5, 1.0, D - 0.6, 0x8a7a5a, 0.06); }
+            Kt.cyl(0.12, 0.14, 0.3, W * 0.22, 1.05, D - 0.6, 0x8a8a8e, 0, 0, 12); Kt.rod([W * 0.22, 1.2, D - 0.6], [W * 0.22, 1.5, D - 0.75], 0.015, 0x3a3a3c);
+            Kt.rod([-W * 0.21, 1.0, D * 0.5 + 0.25], [W * 0.21, 1.0, D * 0.5 + 0.25], 0.012, brass);
+            /* a round table of boaters in the middle, and two mirrors */
+            Kt.cyl(0.6, 0.6, 0.04, -W * 0.18, 0.8, D * 0.3, wood, 0, 0, 20); Kt.cyl(0.06, 0.1, 0.78, -W * 0.18, 0.39, D * 0.3, dark, 0, 0, 10);
+            for (k = 0; k < 4; k++) { var a = k * 1.57 + 0.4; Kt.cyl(0.16, 0.16, 0.012, -W * 0.18 + Math.cos(a) * 0.32, 0.83, D * 0.3 + Math.sin(a) * 0.32, 0xd8c490, 0, 0, 14); Kt.cyl(0.08, 0.09, 0.08, -W * 0.18 + Math.cos(a) * 0.32, 0.87, D * 0.3 + Math.sin(a) * 0.32, 0xd8c490, 0, 0, 12); }
+            mirror(Kt, W * 0.2, D * 0.33, 0.3); mirror(Kt, W * 0.28, D * 0.62, -0.5);
+        });
+        this._fig(F, 0, D * 0.5 + 1.15, 0, 'stand', { coat: 0x3a3a3e, shirt: 0xe8e4da, tie: 0x2a4a3a, trousers: 0x3a3a3e, noHat: true, skin: 0xd0a07c, hair: 0x8a8a8a }, 0);
+    };
+
+    Interiors._optician = function (F, W, D) {
+        this._box(F, W * 0.08, D * 0.5 + 0.6, W * 0.38, 0.95, 0.7, 0, 0xe8e4da);
+        this._box(F, W * 0.08, D * 0.5 + 0.6, W * 0.4, 0.04, 0.74, 0.95, 0x8a8a8e);
+        room(F, function (Kt, W, D, H) {
+            var k, j, fr = [0x141210, 0x5a3418, 0xc8a050, 0x141210, 0xb8bcc0, 0x3a2a1a];
+            /* frame boards on the walls: rows of frames on felt */
+            for (var sd = -1; sd <= 1; sd += 2) {
+                for (j = 0; j < 3; j++) {
+                    var bz = D * 0.24 + j * D * 0.2;
+                    Kt.box(0.04, 1.1, 1.6, sd * (W / 2 - 0.33), 1.7, bz, 0x2a3a4a);
+                    Kt.box(0.05, 1.18, 1.68, sd * (W / 2 - 0.3), 1.7, bz, wood);
+                    for (k = 0; k < 12; k++) {
+                        var fy = 1.32 + Math.floor(k / 3) * 0.24, fz = bz - 0.5 + (k % 3) * 0.5, c = fr[(k + j * 2) % fr.length];
+                        Kt.ring(0.028, 0.004, sd * (W / 2 - 0.36), fy, fz - 0.035, c, 0, Math.PI / 2);
+                        Kt.ring(0.028, 0.004, sd * (W / 2 - 0.36), fy, fz + 0.035, c, 0, Math.PI / 2);
+                        Kt.box(0.006, 0.006, 0.02, sd * (W / 2 - 0.36), fy + 0.006, fz, c);
+                    }
+                }
+            }
+            /* the eye chart on the back wall, the refractor on its arm, the examination chair */
+            Kt.box(0.9, 1.3, 0.03, -W * 0.24, 1.9, D - 0.33, 0xf4f0e4);
+            for (k = 0; k < 8; k++) { var lw = 0.6 * (1 - k * 0.1), lh = 0.11 * (1 - k * 0.1); Kt.box(lw, lh * 0.5, 0.034, -W * 0.24, 2.4 - k * 0.14, D - 0.33, 0x141414); }
+            Kt.box(0.5, 0.48, 0.55, W * 0.2, 0.42, D - 1.6, 0x6a2a22); Kt.box(0.5, 0.7, 0.12, W * 0.2, 0.95, D - 1.33, 0x6a2a22);
+            Kt.cyl(0.05, 0.05, 1.5, W * 0.2 + 0.45, 0.75, D - 1.3, 0x8a8a8e, 0, 0, 8);
+            Kt.box(0.34, 0.16, 0.1, W * 0.2, 1.32, D - 1.85, 0x2a2a2e); Kt.rod([W * 0.2 + 0.45, 1.4, D - 1.3], [W * 0.2 + 0.1, 1.36, D - 1.82], 0.02, 0x8a8a8e);
+            /* the display cases down the middle */
+            for (k = 0; k < 2; k++) {
+                var cu = -W * 0.2 + k * 0.05, cv = D * 0.2 + k * 2.0;
+                Kt.box(0.9, 0.9, 0.6, cu, 0.45, cv, wood); Kt.box(0.86, 0.04, 0.56, cu, 0.93, cv, glass);
+                for (j = 0; j < 6; j++) { Kt.ring(0.024, 0.004, cu - 0.3 + j * 0.12, 0.9, cv - 0.06, fr[j % fr.length], Math.PI / 2, 0); }
+            }
+            mirror(Kt, W * 0.32, D * 0.3, -0.4);
+        });
+        this._fig(F, W * 0.08, D * 0.5 + 1.15, 0, 'stand', { coat: 0xf0ece0, shirt: 0xe8e4da, tie: 0x2a5a8a, trousers: 0x3a3a40, noHat: true, skin: 0xc09872, hair: 0x2e2118 }, 0);
+    };
+
+    Interiors._menswear = function (F, W, D) {
+        this._box(F, -W * 0.05, D * 0.5 + 0.6, W * 0.4, 0.95, 0.7, 0, 0x5a4030, { surface: 'wood' });
+        this._box(F, -W * 0.05, D * 0.5 + 0.6, W * 0.42, 0.04, 0.74, 0.95, 0x3a2a1c);
+        room(F, function (Kt, W, D, H) {
+            var k, j, shirts = [0xc85a3a, 0x2a8a8a, 0xe8dcc0, 0x1c1c20, 0xd8b048, 0x6a8ab0, 0xb8322a, 0xf0ece0, 0x5a7a4a];
+            /* chrome rails along both walls, shirts on hangers */
+            for (var sd = -1; sd <= 1; sd += 2) {
+                var x = sd * (W / 2 - 0.5);
+                Kt.rod([x, 1.62, D * 0.15], [x, 1.62, D * 0.85], 0.015, 0xb8bcc0);
+                Kt.rod([x, 0, D * 0.15], [x, 1.62, D * 0.15], 0.02, 0xb8bcc0); Kt.rod([x, 0, D * 0.85], [x, 1.62, D * 0.85], 0.02, 0xb8bcc0);
+                for (k = 0; k < 22; k++) {
+                    var z = D * 0.17 + k * D * 0.031, c = shirts[(k * 4 + (sd + 1) * 3) % shirts.length];
+                    Kt.box(0.5, 0.62, 0.035, x, 1.3, z, c); Kt.box(0.16, 0.06, 0.04, x, 1.6, z, c);
+                    Kt.rod([x, 1.62, z], [x, 1.66, z], 0.004, 0x8a8a8e);
+                }
+                /* slacks folded on the shelves beneath */
+                Kt.box(0.5, 0.03, D * 0.7, x, 0.45, D * 0.5, wood);
+                for (k = 0; k < 9; k++) { Kt.box(0.36, 0.08, 0.3, x, 0.5, D * 0.2 + k * D * 0.075, [0x3a3a40, 0x4a4038, 0xd8ccb0, 0x2a2e36][k % 4]); }
+            }
+            /* a table of folded sport shirts, two dummies dressed for the beach and the office */
+            Kt.box(1.6, 0.8, 0.9, 0, 0.4, D * 0.25, wood);
+            for (k = 0; k < 8; k++) { Kt.box(0.32, 0.06, 0.26, -0.6 + (k % 4) * 0.4, 0.83 + Math.floor(k / 4) * 0.06, D * 0.25 - 0.18 + Math.floor(k / 4) * 0.36, shirts[(k * 2) % shirts.length]); }
+            [[-W * 0.18, D * 0.72, 0xc85a3a, 0xd8ccb0], [W * 0.2, D * 0.72, 0xa88a5a, 0x4a3a2c]].forEach(function (m) {
+                Kt.cyl(0.18, 0.2, 0.05, m[0], 0.03, m[1], dark, 0, 0, 12); Kt.rod([m[0], 0, m[1]], [m[0], 0.95, m[1]], 0.02, dark);
+                Kt.soft(0.4, 0.5, 0.24, m[0], 1.25, m[1], m[2], 0.08); Kt.soft(0.34, 0.45, 0.2, m[0], 0.78, m[1], m[3], 0.06);
+                Kt.cyl(0.06, 0.07, 0.1, m[0], 1.55, m[1], 0xd8c8a8, 0, 0, 8);
+            });
+            mirror(Kt, W * 0.3, D * 0.35, -0.4);
+            /* a tie rack behind the counter */
+            Kt.box(1.2, 0.04, 0.06, -W * 0.05, 1.8, D - 0.34, brass);
+            for (k = 0; k < 14; k++) { Kt.box(0.05, 0.55, 0.012, -W * 0.05 - 0.55 + k * 0.085, 1.5, D - 0.36, shirts[(k * 5) % shirts.length]); }
+        });
+        this._fig(F, -W * 0.05, D * 0.5 + 1.15, 0, 'stand', { coat: 0x5a4a32, shirt: 0xe8e4da, tie: 0x8a2a22, trousers: 0x3a3a40, noHat: true, skin: 0xb98d67, hair: 0x1a1410 }, 0);
+    };
+})();
+
+SV.registerModule('wardrobe', Wardrobe);
 
 
 /* ===== 29b_nightlife.js ===== */
@@ -37972,7 +38486,7 @@ var QHeads = {
         var G = function (k, d) { return self._morph(k, self._geo(k, d), S); };
         if (sx === 'f') { hair = 'Hair_Long'; }
         /* under a fedora, short back and sides: the parted hair stood up through the crown (v121) */
-        else { hair = look.hairStyle === 'cropped' || look.headwear === 'fedora' ? 'Hair_Buzzed' : (look.hairStyle === 'bald' ? null : 'Hair_SimpleParted'); }
+        else { hair = look.hairStyle === 'cropped' || (look.headwear && look.headwear !== 'none') ? 'Hair_Buzzed' : (look.hairStyle === 'bald' ? null : 'Hair_SimpleParted'); }
         g.add(new THREE.Mesh(G(sx + 'skin', D.skin), this._skinMat(sx, look.skin || '#c09872')));
         g.add(new THREE.Mesh(G(sx + 'eyes', D.eyes), this._eyeMat()));
         var hc = look.hair || '#2a1d14';
@@ -38044,6 +38558,25 @@ var QHeads = {
         });
     },
     /* put the head on a Kynd avatar already added under its rig */
+    /* v265: the Kynd hats were cut for the Kynd head and its hair, a size up on the modelled
+       head. The band stays the size of the head; the brim comes in (b) outside the band (r0, as a
+       share of the brim's reach) and the crown comes down (c) above it. */
+    HAT_FIT: { fedora: [0.6, 0.7, 0.86, 0.95], stetson: [0.55, 0.64, 0.84, 0.88], straw_hat: [0.5, 0.62, 0.84, 0.88],
+               flat_cap: [0.8, 0.72, 0.88], felt_cap: [0.6, 0.72, 0.8, 0.85], police_cap: [0.85, 0.82, 0.92], pillbox: [1, 1, 0.62] },
+    _fitHat: function (g, F) {
+        if (!F || g.userData.qhFit) { return; }
+        g.computeBoundingBox();
+        var B = g.boundingBox, P = g.attributes.position, i, cx = (B.min.x + B.max.x) / 2, cz = (B.min.z + B.max.z) / 2;
+        var hx = (B.max.x - B.min.x) / 2 || 1, hz = (B.max.z - B.min.z) / 2 || 1, r0 = F[0], kb = F[1], kc = F[2];
+        var py = B.min.y + (B.max.y - B.min.y) * 0.18, kw = F[3] || 1, top = B.max.y;
+        for (i = 0; i < P.count; i++) {
+            var dx = P.getX(i) - cx, dz = P.getZ(i) - cz, y = P.getY(i), rn = Math.sqrt(dx * dx / (hx * hx) + dz * dz / (hz * hz)), f = 1;
+            if (rn > r0) { f = (r0 + (rn - r0) * kb) / rn; }
+            else if (y > py) { var t = Math.min(1, (y - py) / ((top - py) || 1)); f = 1 + (kw - 1) * t * t * (3 - 2 * t); }   /* the crown tapers to the top */
+            P.setXYZ(i, cx + dx * f, y > py ? py + (y - py) * kc : y, cz + dz * f);
+        }
+        P.needsUpdate = true; g.computeBoundingBox(); g.computeBoundingSphere(); g.userData.qhFit = true;
+    },
     fit: function (av, look, BI, scale) {
         if (!this.ready() || !av || av.qhead) { return; }
         try {
@@ -38062,9 +38595,9 @@ var QHeads = {
                rebuilt as a fitted one (kynd-fedora.js, v121), sized from the Kynd hat it replaces */
             av.root.traverse(function (o) {
                 if (o.name !== 'hat' || !o.geometry) { return; }
-                if (look.headwear === 'fedora' && typeof Fedora !== 'undefined') { o.geometry = Fedora.fit(o.geometry); return; }
-                if (o.geometry.userData.qhSeat) { return; }
-                o.geometry.translate(0, -QHeads.HAT_DROP, 0); o.geometry.userData.qhSeat = true;
+                if (look.headwear === 'fedora' && typeof Fedora !== 'undefined') { o.geometry = Fedora.fit(o.geometry); }
+                else if (!o.geometry.userData.qhSeat) { o.geometry.translate(0, -QHeads.HAT_DROP, 0); o.geometry.userData.qhSeat = true; }
+                QHeads._fitHat(o.geometry, QHeads.HAT_FIT[look.headwear]);
             });
             av.qhead = head;
         } catch (e) { if (window.console) { console.warn('qheads', e); } }
