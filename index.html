@@ -14530,7 +14530,7 @@ var Tex = {
                     '     float q1 = txN(texture(txArr, vec3(vTxW.xz * 0.0011 + 0.83, 13.0)).r * txGain[13]);\n' +
                     '     float q2 = txN(texture(txArr, vec3(vTxW.xz * 0.0047 + 0.29, 13.0)).r * txGain[13]);\n' +
                     '     float rural = max(smoothstep(-1450.0, -2050.0, vTxW.x), smoothstep(-1180.0, -1420.0, vTxW.z));\n' +
-                    '     vec3 lawn = mix(vec3(0.353, 0.455, 0.220), vec3(0.40, 0.46, 0.24), smoothstep(0.3, 0.8, q2));\n' +
+                    '     vec3 lawn = mix(vec3(0.34, 0.43, 0.215), vec3(0.40, 0.45, 0.25), smoothstep(0.3, 0.8, q2));\n' +
                     '     vec3 prai = mix(vec3(0.5, 0.48, 0.28), vec3(0.58, 0.52, 0.32), smoothstep(0.35, 0.85, q2));\n' +
                     '     prai = mix(prai, vec3(0.30, 0.38, 0.215), smoothstep(0.55, 0.85, q1) * 0.85);\n' +
                     '     vec3 reg = mix(lawn, prai, rural);\n' +
@@ -14539,7 +14539,7 @@ var Tex = {
                     '   }\n' +
                     '   /* v250: the fields across the bay (rice country): plowed rows and stubble run one way per field, a grass verge\n' +
                     '      round each one; a teal-tinted field is a flooded rice paddy - dark water between rows of green shoots */\n' +
-                    '   if (li == 10 && an.y > 0.7 && vTxW.y < 0.1 && vTxW.z < -1250.0) {\n' +
+                    '   if (li == 10 && an.y > 0.7 && vTxW.y < 0.05 && vTxW.z < -1250.0) {\n' +
                     '     vec2 cl = (vTxW.xz - vec2(-1654.0, -1324.0)) / vec2(132.0, 92.0); vec2 cid = floor(cl); vec2 cf = fract(cl);\n' +
                     '     float hs = fract(sin(dot(cid, vec2(12.9898, 78.233))) * 43758.5453);\n' +
                     '     float ang = (hs < 0.5 ? 0.0 : 1.5708) + (hs - 0.5) * 0.12;\n' +
@@ -14830,7 +14830,7 @@ var World = {
             if (g.vc) {
                 if (surfIdx[surf] === undefined) { surfIdx[surf] = S.length; S.push(surf); }
                 si = surfIdx[surf];
-                kk = (cc && vc) || typeof Tex === 'undefined' ? [0, 0] : (m.geometry.userData && m.geometry.userData.hull ? [Tex.L.metal, Tex.L.metal] : m.geometry.userData && m.geometry.userData.rock ? [Tex.L.stone, Tex.L.stone] : Tex.classify(surf, m.material.color, sz.x, sz.y, sz.z, ctr.x, ctr.z));
+                kk = (cc && vc) || typeof Tex === 'undefined' ? [0, 0] : (m.geometry.userData && m.geometry.userData.hull ? [Tex.L.metal, Tex.L.metal] : m.geometry.userData && m.geometry.userData.rock ? [Tex.L.stone, Tex.L.stone] : m.geometry.userData && m.geometry.userData.gable ? [Tex.L.roof, Tex.L.siding] : Tex.classify(surf, m.material.color, sz.x, sz.y, sz.z, ctr.x, ctr.z));
             }
             recs.push([m, g, hz, kk, si, vc]);
         }
@@ -21647,7 +21647,7 @@ var City = {
        (carriageway + pavement). Unclipped, these lanes ran straight over
        the main carriageways 1cm below them and flickered at distance, and
        across the pavements as dark stripes. */
-    _laneStrip: function (w, d, cx, cz, alongX, hex) {
+    _laneStrip: function (w, d, cx, cz, alongX, hex, shell) {
         var a0 = alongX ? cx - w / 2 : cz - d / 2;
         var a1 = alongX ? cx + w / 2 : cz + d / 2;
         var c0 = alongX ? cz - d / 2 : cx - w / 2;       /* across span */
@@ -21676,7 +21676,7 @@ var City = {
             World.addBox(alongX ? len : w, 0.06, alongX ? d : len,
                          alongX ? mid : cx, 0.06, alongX ? cz : mid,
                          this._mat(hex),
-                         { solid: false, cast: false, surface: 'asphalt',
+                         { solid: false, cast: false, surface: shell ? 'gravel' : 'asphalt',
                            face: { ny: 1 } });
         }
     },
@@ -21744,10 +21744,20 @@ var City = {
                 this._groundPatch(d.style, bx, bz, block + street);
                 /* the lane around each block - clipped so it stops at a
                    main road's pavement instead of running across it */
-                this._laneStrip(block + street, street, bx,
-                                bz + block / 2 + street / 2, true, S.road);
-                this._laneStrip(street, block, bx + block / 2 + street / 2,
-                                bz, false, S.road);
+                /* v251: Galveston blocks - where people live a street comes every second block and the lane between
+                   is a narrow shell alley (or nothing: the yards run on); out past the bayou and across the bay the
+                   streets themselves are oyster shell, not blacktop */
+                var homes = d.style === 'house' || d.style === 'stilt' || d.style === 'mansion' || d.style === 'camp';
+                var shellRd = homes && (d.x < -620 || d.mainland || d.z < -1100);
+                var rdHex = shellRd ? 0x7f7868 : S.road, rdW = shellRd ? 7 : street;
+                if (!homes) {
+                    this._laneStrip(block + street, street, bx, bz + block / 2 + street / 2, true, S.road);
+                    this._laneStrip(street, block, bx + block / 2 + street / 2, bz, false, S.road);
+                } else {
+                    if (iz % 2 === 1 || iz === nz - 1) { this._laneStrip(block + street, rdW, bx, bz + block / 2 + street / 2, true, rdHex, shellRd); }
+                    else { this._laneStrip(block + street, 3.0, bx, bz + block / 2 + street / 2, true, 0x857e6c, true); }
+                    if (ix % 2 === 1 || ix === nx - 1) { this._laneStrip(rdW, block, bx + block / 2 + street / 2, bz, false, rdHex, shellRd); }
+                }
             }
         }
     },
@@ -22131,6 +22141,7 @@ var City = {
                 p.setXYZ(i + 2, tx, ty, tz);
             }
         }
+        g.userData.gable = true;   /* v251: shingles on the slopes, clapboard on the gable ends - not deck planks */
         var m = new THREE.Mesh(g, this._mat(hex));
         m.position.set(x, y, z);
         if (rotY) { m.rotation.y = rotY; }
