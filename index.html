@@ -50657,6 +50657,9 @@ var Missions = {
         bayard: { name: 'HAROLD BAYARD', pal: { shirtsleeves: true, coat: 0x6a5a48, trousers: 0x3a3a42, hat: 0x4a3c2e, skin: 0xe0b894, hair: 0x8c8c88, kit: 'heavy' } },
         mae: { name: 'MAE PETTIBONE', pal: { dress: true, sleeves: true, coat: 0x8a3a2a, shirt: 0xf0ece0, hair: 0xb5956a, skin: 0xe0b894, noHat: true } },
         walt: { name: 'WALT KOVAC', pal: { shirtsleeves: true, coat: 0xd8ccb0, trousers: 0x3a4a5a, hat: 0xd8c890, kit: 'straw', skin: 0xd4a57c, hair: 0x6b4a2c } },
+        tolliver: { name: 'CLEVE TOLLIVER', pal: { shirtsleeves: true, coat: 0x8a6a4a, trousers: 0x3a4a6a, hat: 0xb8946a, kit: 'cowboy', skin: 0xc8946a, hair: 0x5a4a3a } },
+        holt: { name: 'DUB HOLT', pal: { shirtsleeves: true, coat: 0xd8d4c8, trousers: 0x3a4250, hat: 0x2a3a5a, kit: 'cap', skin: 0xe0b894, hair: 0x8c8c88 } },
+        boudreaux: { name: 'TI-JEAN BOUDREAUX', pal: { shirtsleeves: true, coat: 0xe8e2d0, trousers: 0x4a4a44, hat: 0x7a2a22, kit: 'cap', skin: 0xb8865e, hair: 0x2a1e14 } },
         pruitt: { name: 'ADELINE PRUITT', pal: { dress: true, sleeves: true, coat: 0x3a2a3a, shirt: 0xe8e2d4, kit: 'shawl', shawl: 0x6a5a6a, hair: 0xc8c8c4, skin: 0xe0b894, noHat: true } }
     },
     _castAt: function (key, x, z, fx, fz, extra) {
@@ -50888,6 +50891,97 @@ var Missions = {
                   ], undefined, undefined, APV) }
             ]
         };
+
+        /* ---- v257: the country. Strangers out past the end of the seawall and across the causeway ---- */
+        /* park one of the island's own cars (not traffic, not police, not yours) at a spot for a job */
+        var park = function (spec, at, yaw) {
+            if (typeof Vehicles === 'undefined') { return null; }
+            var v = null, i;
+            for (i = 0; i < Vehicles.list.length; i++) { var q = Vehicles.list[i]; if (q.spec.name === spec && !q.traffic && !q.unit && q !== Vehicles.active) { v = q; break; } }
+            if (v) { v.dormant = false; v.root.visible = true; if (v.repair) { v.repair(); } v.driver = null; v.cold = false;
+                v.pos.set(at[0], World.groundY ? (World.groundY(at[0], at[1]) || 0) : 0, at[1]); v.yaw = yaw; v.vel.set(0, 0, 0);
+                if (v._updateVisual) { v._updateVisual(0.016, 0); } if (v._updateColliderBox) { v._updateColliderBox(); } }
+            return v;
+        };
+
+        /* -- STRAYS: the Cross T -- */
+        var TO = this._clear(-3694, 64, 2), TOV = [TO[0] + 2.2, TO[1] + 1.6], RU = this._clear(-4250, -165, 2.5), RT = [-4241, -110], CT = [-3602, 40];
+        this.JOBS.x_strays = {
+            id: 'x_strays', number: 0, chapter: 'ODD JOB \u00b7 THE CROSS T', name: 'STRAYS', odd: true,
+            giver: 'CLEVE TOLLIVER', marker: [TO[0] + 3, TO[1]],
+            brief: 'Six Herefords went missing off the Cross T in the night. Cleve Tolliver followed the tyre tracks as far as his temper.',
+            pay: 300,
+            onStart: function () { park('TITAN BOX TRUCK', RT, Math.PI / 2); },
+            opening: meet('tolliver', TO, [
+                ['CLEVE TOLLIVER', 'Six head of white-face Hereford. Gone in the night, gate shut behind \u2019em. Polite rustlers. That\u2019s the worst kind.'],
+                ['VINCENT MORETTI', 'You know who?'],
+                ['CLEVE TOLLIVER', 'Boys from Hitchcock, workin\u2019 the San Luis Pass road. They pen \u2019em in the salt grass west of here, then run \u2019em to the auction barn in a box truck.'],
+                ['CLEVE TOLLIVER', 'Get my cattle back in that truck before the sun cooks \u2019em. I\u2019ll be at the corral, countin\u2019.']
+            ], 'ODD JOB', 'STRAYS', TOV),
+            steps: [
+                { type: 'fight', text: 'THE RUSTLERS\u2019 PEN', sub: 'Run off {the rustlers} in the salt grass.', at: RU, radius: 45, spawns: ring(RU, 15) },
+                { type: 'drive', text: 'TAKE THEIR TRUCK', sub: 'Get in [the cattle truck] on the road.', at: RT, radius: 14, needSpec: 'TITAN BOX TRUCK' },
+                { type: 'deliver', text: 'CATTLE TO THE CROSS T', sub: 'Drive {the herd} back to the Cross T. It is hot in the box.', at: CT, radius: 22, needSpec: 'TITAN BOX TRUCK', timeLimit: 150, failText: 'THE CATTLE COULDN\u2019T TAKE THE HEAT' },
+                { type: 'reach', text: 'SEE CLEVE', sub: 'Walk over to {Cleve Tolliver} at the corral.', at: TO, radius: 7,
+                  scene: meet('tolliver', TO, [
+                      ['CLEVE TOLLIVER', 'Six. All six, and the brindle one\u2019s still mean. Good.'],
+                      ['CLEVE TOLLIVER', 'Three hundred, and you keep that truck off my road. Mister Kempner don\u2019t like strange trucks, and he don\u2019t like me much either.']
+                  ], undefined, undefined, TOV) }
+            ]
+        };
+
+        /* -- FULL SERVICE: Holt's, at the crossroads -- */
+        var HO = this._clear(-2586, -1569, 2), HOV = [HO[0] + 2.1, HO[1] - 1.8], DR = [-2596, -1890], CB = this._clear(-2604, -1900, 1.5);
+        this.JOBS.x_full_service = {
+            id: 'x_full_service', number: 0, chapter: 'ODD JOB \u00b7 HOLT\u2019S SERVICE', name: 'FULL SERVICE', odd: true,
+            giver: 'DUB HOLT', marker: [HO[0] + 3, HO[1]],
+            brief: 'A man in a convertible bought a full tank, a cold Grapette and Dub Holt\u2019s cash box. He paid for the Grapette.',
+            pay: 200,
+            onStart: function () { park('CORWIN RAGTOP', [DR[0] + 3, DR[1] - 4], 0.2); },
+            opening: meet('holt', HO, [
+                ['DUB HOLT', 'Fella in a red ragtop. Says fill her up, check the oil. I check the oil. He checks my cash box, all the way out the door.'],
+                ['DUB HOLT', 'Forty years I\u2019ve run this station. Never once been robbed by a man in two-tone shoes.'],
+                ['VINCENT MORETTI', 'Which way?'],
+                ['DUB HOLT', 'South, toward the rice. Thing is, I only gave him a dollar\u2019s worth. He won\u2019t get far on a dollar.']
+            ], 'ODD JOB', 'FULL SERVICE', HOV),
+            steps: [
+                { type: 'drive', text: 'AFTER THE RAGTOP', sub: 'Drive south on the farm road after {the red ragtop}.', at: DR, radius: 30 },
+                { type: 'reach', text: 'THE CASH BOX', sub: 'He ran dry. Get {Holt\u2019s cash box} out of the car.', at: CB, radius: 4 },
+                { type: 'escape', text: 'HIS FRIENDS CAME TO GET HIM', sub: 'Two cars from Texas City. {Lose them.}', tails: 2, loseDist: 150, loseTime: 5, at: null },
+                { type: 'reach', text: 'BACK TO HOLT\u2019S', sub: 'Bring the box back to {Dub Holt}.', at: HO, radius: 7,
+                  scene: meet('holt', HO, [
+                      ['DUB HOLT', 'Every dime. Even the Canadian one. Who pays in Canadian?'],
+                      ['DUB HOLT', 'Two hundred, and your gas is free till Christmas. Don\u2019t tell my wife about either.']
+                  ], undefined, undefined, HOV) }
+            ]
+        };
+
+        /* -- CRAB WAR: the Jamaica Beach bait camp -- */
+        var BO = this._clear(-4781, 313, 2), BOV = [BO[0] - 2.2, BO[1] + 1.8], BD = [-4649, 351], BF2 = this._clear(-4640, 392, 2.5);
+        this.JOBS.x_crab_war = {
+            id: 'x_crab_war', number: 0, chapter: 'ODD JOB \u00b7 JAMAICA BEACH', name: 'CRAB WAR', odd: true,
+            giver: 'TI-JEAN BOUDREAUX', marker: [BO[0] + 3, BO[1]],
+            brief: 'Somebody is pulling Ti-Jean Boudreaux\u2019s crab traps on West Bay, and selling his crabs back to him.',
+            pay: 250,
+            opening: meet('boudreaux', BO, [
+                ['TI-JEAN BOUDREAUX', 'Forty traps I got on the bay. Every morning, empty. Then a boy come by the camp, he sell me crab. My crab. I know my crab.'],
+                ['VINCENT MORETTI', 'How do you know your crab?'],
+                ['TI-JEAN BOUDREAUX', 'They look at me like they know me, cher.'],
+                ['TI-JEAN BOUDREAUX', 'It\u2019s the Delacroix boys, up the shore by the old pilings. Go talk to them. Talk loud.']
+            ], 'ODD JOB', 'CRAB WAR', BOV),
+            steps: [
+                { type: 'drive', text: 'UP THE BAY SHORE', sub: 'Head up the shore road toward {the old pilings}.', at: BD, radius: 30 },
+                { type: 'fight', text: 'THE DELACROIX BOYS', sub: 'Have a loud talk with {the Delacroix boys} on the bay shore.', at: BF2, radius: 45, spawns: ring(BF2, 14) },
+                { type: 'reach', text: 'BACK TO THE BAIT CAMP', sub: 'Tell {Ti-Jean} his traps are his again.', at: BO, radius: 7,
+                  scene: meet('boudreaux', BO, [
+                      ['TI-JEAN BOUDREAUX', 'Them Delacroix, they come by just now. Very polite. Very wet.'],
+                      ['TI-JEAN BOUDREAUX', 'Two-fifty, and a sack of crab. Not my crab - better crab. Don\u2019t ask whose.']
+                  ], undefined, undefined, BOV) }
+            ]
+        };
+        /* the establishing shots look at the place: Holt's from the road, the bait camp from up the shore */
+        this.JOBS.x_full_service.opening.shots[0]._est.a = Math.PI - 0.45;
+        this.JOBS.x_crab_war.opening.shots[0]._est.a = -0.75;
     },
 
     _defineChapterTwo: function () {
