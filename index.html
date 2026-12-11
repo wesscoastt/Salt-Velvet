@@ -14406,7 +14406,8 @@ var Tex = {
             for (i = 0; i < this.SCALE.length; i++) { sc.push(1 / this.SCALE[i]); }
             var rb = [], rl = [];
             for (i = 0; i < 12; i++) { rb.push(new THREE.Vector4(0, 0, 0, 0)); rl.push(0); }
-            this._u = { txArr: { value: this.array }, txScale: { value: sc }, txGain: { value: this.gain }, txRooms: { value: rb }, txRoomL: { value: rl } };
+            var sb = [], IB = (typeof Interiors !== 'undefined' && Interiors.boxes) || []; for (i = 0; i < 16; i++) { sb.push(IB[i] ? new THREE.Vector4(IB[i][0], IB[i][1], IB[i][2], IB[i][3]) : new THREE.Vector4(0, 0, 0, 0)); }
+            this._u = { txArr: { value: this.array }, txScale: { value: sc }, txGain: { value: this.gain }, txRooms: { value: rb }, txRoomL: { value: rl }, txShops: { value: sb } };
         }
         return this._u;
     },
@@ -14422,7 +14423,7 @@ var Tex = {
             sh.uniforms.txArr = U.txArr;
             sh.uniforms.txScale = U.txScale;
             sh.uniforms.txGain = U.txGain;
-            sh.uniforms.txRooms = U.txRooms; sh.uniforms.txRoomL = U.txRoomL;
+            sh.uniforms.txRooms = U.txRooms; sh.uniforms.txRoomL = U.txRoomL; sh.uniforms.txShops = U.txShops;
             sh.uniforms.txTop = { value: mat.userData.txTop };
             sh.uniforms.txSide = { value: mat.userData.txSide };
             /* v238: night sand - the sky's night level, shared */
@@ -14444,7 +14445,7 @@ var Tex = {
             sh.fragmentShader = sh.fragmentShader
                 .replace('#include <common>', 'precision highp sampler2DArray;\n#include <common>\n' +
                     'uniform sampler2DArray txArr; uniform float txScale[18]; uniform float txGain[18]; uniform float txNight;\n' +
-                    'uniform vec4 txRooms[12]; uniform float txRoomL[12];\n' +
+                    'uniform vec4 txRooms[12]; uniform float txRoomL[12]; uniform vec4 txShops[16];\n' +
                     'varying vec3 vTxW; varying vec3 vTxN; varying float vTxL;\n' +
                     /* v227: noise range - layer 13 * gain spans 0.78..0.95 (median 0.867); txN maps it to 0..1 */
                     'float txN(float r) { return clamp((r - 0.78) / 0.17, 0.0, 1.0); }\n')
@@ -14452,7 +14453,11 @@ var Tex = {
                 .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float rg = 0.0;\n' +
                     ' if (vTxW.y < 3.45 && vTxW.y > -0.5) { for (int ri = 0; ri < 12; ri++) { vec4 rb = txRooms[ri];\n' +
                     '  if (vTxW.x > rb.x && vTxW.x < rb.z && vTxW.z > rb.y && vTxW.z < rb.w) { rg = max(rg, txRoomL[ri]); } } }\n' +
-                    ' reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.4, 0.35, 0.27) * rg; }\n')
+                    ' reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.4, 0.35, 0.27) * rg;\n' +
+                    ' if (vTxW.y < 4.3 && vTxW.y > -0.5) { bool inS = false; for (int si = 0; si < 16; si++) { vec4 sq = txShops[si];\n' +
+                    '  if (vTxW.x > sq.x && vTxW.x < sq.z && vTxW.z > sq.y && vTxW.z < sq.w) { inS = true; } }\n' +
+                    '  if (inS) { vec3 irr = reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.03));\n' +
+                    '   reflectedLight.indirectDiffuse = diffuseColor.rgb * dot(irr, vec3(0.3, 0.59, 0.11)) * vec3(1.16, 1.02, 0.84); } } }\n')
                 .replace('#include <color_fragment>', '#include <color_fragment>\n' +
                     '{ float L = floor(vTxL + 0.5);\n' +
                     '  if (L > 0.5) {\n' +
@@ -30115,6 +30120,9 @@ var Interiors = {
                 break;
             }
             if (k >= 40) { continue; }
+            var hw0 = (v ? this.D : this.W) / 2 - 0.15, hd0 = (v ? this.W : this.D) / 2 - 0.15, bx0 = [cx - hw0, cz - hd0, cx + hw0, cz + hd0];
+            (this.boxes = this.boxes || []).push(bx0);
+            if (typeof Tex !== 'undefined' && Tex._u && Tex._u.txShops && this.boxes.length <= 16) { Tex._u.txShops.value[this.boxes.length - 1].set(bx0[0], bx0[1], bx0[2], bx0[3]); }
             face = v ? (o.side > 0 ? '-x' : '+x') : (o.side > 0 ? '-z' : '+z');
             var d = City._districtNear(cx, cz);
             var upper = 3.4 * (1 + (i % 2));
@@ -30191,6 +30199,7 @@ var Interiors = {
         }
         M.money -= sv.cost;
         if (sv.heal) { Player.health = Math.min(Player.maxHealth, Player.health + sv.heal); }
+        if (sv.nerve) { Player.nerve = Math.min(100, (Player.nerve || 0) + sv.nerve); }
         if (sv.ammo) { Player.reserve = (Player.reserve || 0) + sv.ammo; }
         if (sv.fresh) {
             Player.nerve = 100;
@@ -30214,6 +30223,233 @@ var Interiors = {
     }
 };
 SV.registerModule('interiors', Interiors);
+
+/* ===== 29b_shops2.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - more shops with their own fit-out (v275)
+   The Athena Coney Island on the Strand: the griddle in the window where the
+   street can watch, a long counter down the wall with chrome stools, the back
+   bar of urns, pies and a root beer barrel, white tile with a Greek blue
+   band. Spindle Records on Broadway: bins of LPs down the floor, sleeves on
+   the walls, a hi-fi console in the window and three listening booths at the
+   back with a turntable in each.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.coney = { name: 'ATHENA CONEY ISLAND', paper: 0xe8e2d0, floor: 0xe0d8c4, sign: 0x2a4a8a, awn: [0x2a4a8a, 0xf0ece0] };
+    K.records = { name: 'SPINDLE RECORDS', paper: 0xc8b088, floor: 0x8a6a4c, sign: 0xc8342a, awn: [0xc8342a, 0x1c1c20] };
+    S.coney = { till: [-0.2857, 0.5], text: 'TWO CONEYS AND A ROOT BEER', cost: 1, heal: 25 };
+    S.records = { till: [0.22, 0.5], text: 'A STACK OF 45s FOR THE CAR', cost: 3, nerve: 40 };
+    Interiors.WANT.push({ kind: 'coney', road: 'STRAND STREET', t: 40, side: 1 });
+    Interiors.WANT.push({ kind: 'records', road: 'BROADWAY', t: -60, side: -1 });
+
+    /* the fittings are all indoors: lit by the room, not the blue sky */
+    if (!Interiors._furnMat) {
+        Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
+        Interiors._furnMat.onBeforeCompile = function (sh) {
+            sh.fragmentShader = sh.fragmentShader.replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ vec3 irr = reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.03));\n reflectedLight.indirectDiffuse = diffuseColor.rgb * dot(irr, vec3(0.3, 0.59, 0.11)) * vec3(1.16, 1.02, 0.84); }\n');
+        };
+        Interiors._furnMat.customProgramCacheKey = function () { return 'furnWarm'; };
+    }
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var chrome = 0xc4c8cc, tile = 0xf0ece4, greek = 0x2a4a8a, wood = 0x5a4030, dark = 0x1c1c20;
+
+    Interiors._coney = function (F, W, D) {
+        var cu = -W / 2 + 1.9, tU = -0.2857 * W;
+        /* the counter down the left wall, the griddle station in the window */
+        this._box(F, cu, 8.0, 0.7, 1.0, 10.0, 0, 0xe8e4da);
+        this._box(F, cu, 8.0, 0.8, 0.05, 10.1, 1.0, 0xc8342a);
+        this._solid(F, 0.8, 1.05, 10.1, cu, 0, 8.0);
+        this._box(F, -0.9, 1.3, 3.6, 0.92, 0.8, 0, 0xb8bcc0);
+        this._solid(F, 3.6, 1.0, 0.8, -0.9, 0, 1.3);
+        room(F, function (Kt, W, D, H) {
+            var k, j, sd;
+            /* white tile to the dado on the side walls, a Greek blue band */
+            for (sd = -1; sd <= 1; sd += 2) {
+                Kt.box(0.03, 1.5, D - 0.8, sd * (W / 2 - 0.37), 0.75, D / 2, tile);
+                Kt.box(0.035, 0.12, D - 0.8, sd * (W / 2 - 0.385), 1.44, D / 2, greek);
+                for (k = 0; k < 40; k++) { Kt.box(0.037, 0.05, 0.12, sd * (W / 2 - 0.39), 1.44 + (k % 2 ? 0.03 : -0.03), 0.6 + k * 0.38, tile); }
+            }
+            /* chrome trim on the counter, the stools along it */
+            Kt.box(0.03, 0.06, 10.0, cu + 0.36, 0.94, 8.0, chrome);
+            Kt.box(0.03, 0.12, 10.0, cu + 0.36, 0.08, 8.0, chrome);
+            for (k = 0; k < 11; k++) {
+                var sv = 3.5 + k * 0.9, su = cu + 0.85;
+                if (Math.abs(sv - 7.0) < 0.6) { continue; }
+                Kt.cyl(0.05, 0.05, 0.66, su, 0.33, sv, chrome, 0, 0, 8);
+                Kt.cyl(0.17, 0.2, 0.03, su, 0.015, sv, chrome, 0, 0, 12);
+                Kt.cyl(0.19, 0.19, 0.08, su, 0.7, sv, 0xc8342a, 0, 0, 14);
+                Kt.ring(0.19, 0.012, su, 0.66, sv, chrome, Math.PI / 2, 0);
+            }
+            /* on the counter: napkin holders, mustard and ketchup, sugar */
+            for (k = 0; k < 5; k++) {
+                var nv = 3.8 + k * 2.1;
+                Kt.box(0.1, 0.12, 0.08, cu + 0.1, 1.09, nv, chrome);
+                Kt.cyl(0.025, 0.025, 0.16, cu + 0.1, 1.11, nv + 0.14, 0xd8b030, 0, 0, 8);
+                Kt.cyl(0.025, 0.025, 0.16, cu + 0.1, 1.11, nv + 0.22, 0xb8322a, 0, 0, 8);
+                Kt.cyl(0.035, 0.04, 0.1, cu + 0.1, 1.08, nv - 0.14, 0xe8ecef, 0, 0, 8);
+            }
+            /* plates of coneys down the counter */
+            for (k = 0; k < 3; k++) {
+                var pv = 4.4 + k * 3.1;
+                Kt.cyl(0.13, 0.11, 0.015, cu + 0.05, 1.035, pv, 0xf4f0e8, 0, 0, 14);
+                for (j = 0; j < 2; j++) {
+                    Kt.soft(0.07, 0.05, 0.2, cu + 0.01 + j * 0.08, 1.07, pv, 0xd8a868, 0.02);
+                    Kt.cyl(0.018, 0.018, 0.22, cu + 0.01 + j * 0.08, 1.1, pv, 0x9a4a32, Math.PI / 2, 0, 8);
+                    Kt.box(0.05, 0.015, 0.16, cu + 0.01 + j * 0.08, 1.12, pv, 0x6a2a1a);
+                }
+            }
+            /* the back bar against the wall: urns, the pie case, the root beer barrel, a mirror strip */
+            var bu = -W / 2 + 0.65;
+            Kt.box(0.6, 0.95, 10.0, bu, 0.475, 8.0, 0x8a8478);
+            Kt.box(0.64, 0.04, 10.04, bu, 0.97, 8.0, 0xe8e4da);
+            Kt.box(0.03, 0.7, 9.0, -W / 2 + 0.33, 2.05, 8.0, 0xa8b8c0);
+            Kt.box(0.04, 0.78, 9.1, -W / 2 + 0.32, 2.05, 8.0, chrome);
+            for (k = 0; k < 2; k++) {
+                var uv = 4.0 + k * 1.0;
+                Kt.cyl(0.18, 0.18, 0.62, bu, 1.3, uv, chrome, 0, 0, 14); Kt.cyl(0.1, 0.18, 0.12, bu, 1.67, uv, chrome, 0, 0, 14);
+                Kt.cyl(0.03, 0.03, 0.06, bu + 0.16, 1.12, uv, dark, 0, Math.PI / 2, 8);
+            }
+            Kt.box(0.55, 0.5, 1.2, bu, 1.25, 7.0, 0xc8d8e0);
+            for (k = 0; k < 4; k++) { Kt.cyl(0.13, 0.13, 0.05, bu, 1.04 + (k % 2) * 0.24, 6.7 + Math.floor(k / 2) * 0.6, [0xc8884a, 0x8a2a3a][k % 2], 0, 0, 12); }
+            Kt.cyl(0.32, 0.32, 0.7, bu, 1.35, 9.2, 0x8a5a2a, Math.PI / 2, 0, 14);
+            Kt.ring(0.33, 0.02, bu, 1.35, 9.0, 0x3a3a3c, 0, 0); Kt.ring(0.33, 0.02, bu, 1.35, 9.4, 0x3a3a3c, 0, 0);
+            Kt.cyl(0.02, 0.02, 0.15, bu + 0.36, 1.35, 9.2, chrome, 0, Math.PI / 2, 8);
+            /* the steam table: the chili kettle, the onions, the bun warmer */
+            Kt.box(0.5, 0.06, 2.2, bu, 1.02, 11.5, chrome);
+            Kt.cyl(0.2, 0.18, 0.3, bu, 1.2, 10.9, 0x8a8a8e, 0, 0, 14); Kt.cyl(0.18, 0.18, 0.02, bu, 1.34, 10.9, 0x6a2418, 0, 0, 14);
+            Kt.box(0.3, 0.12, 0.3, bu, 1.1, 11.5, 0x8a8a8e); Kt.box(0.26, 0.02, 0.26, bu, 1.16, 11.5, 0xe8e0c0);
+            Kt.box(0.4, 0.3, 0.6, bu, 1.2, 12.2, chrome);
+            /* the griddle in the window: rows of franks, the bun stack, the cook's spatula */
+            var gu = -0.9, gv = 1.3;
+            Kt.box(3.4, 0.05, 0.7, gu, 0.95, gv, 0x2a2a2c);
+            Kt.box(3.6, 0.12, 0.05, gu, 1.0, gv - 0.4, chrome);
+            for (k = 0; k < 36; k++) {
+                Kt.cyl(0.022, 0.022, 0.17, gu - 1.5 + (k % 12) * 0.13, 1.0, gv - 0.2 + Math.floor(k / 12) * 0.2, k % 5 === 0 ? 0x7a3a24 : 0x9a4a32, 0, Math.PI / 2, 8);
+            }
+            for (k = 0; k < 8; k++) { Kt.soft(0.18, 0.07, 0.09, gu + 1.2 + (k % 2) * 0.05, 1.0 + k * 0.07, gv + 0.2, 0xd8a868, 0.03); }
+            Kt.box(0.12, 0.01, 0.1, gu - 0.4, 1.02, gv + 0.3, chrome); Kt.rod([gu - 0.4, 1.03, gv + 0.35], [gu - 0.4, 1.06, gv + 0.6], 0.012, dark);
+            /* the hood over the griddle and its pipe */
+            Kt.box(3.6, 0.35, 0.9, gu, 2.6, gv, 0xb8bcc0);
+            Kt.cyl(0.14, 0.14, 1.4, gu, 3.4, gv, 0xb8bcc0, 0, 0, 10);
+            /* the menu board high on the back wall */
+            Kt.box(4.4, 1.3, 0.04, 1.0, 3.25, D - 0.34, dark);
+            Kt.box(4.5, 1.4, 0.03, 1.0, 3.25, D - 0.33, wood);
+            Kt.box(3.6, 0.16, 0.045, 1.0, 3.72, D - 0.36, 0xe8c84a);
+            for (k = 0; k < 6; k++) {
+                Kt.box(2.1 - (k % 3) * 0.3, 0.07, 0.046, 0.0 - (k % 3) * 0.15, 3.48 - k * 0.14, D - 0.36, 0xf0ece0);
+                Kt.box(0.35, 0.07, 0.046, 2.6, 3.48 - k * 0.14, D - 0.36, 0xf0ece0);
+            }
+            /* marble-top tables and bentwood chairs down the right */
+            for (k = 0; k < 3; k++) {
+                var tv = 5.0 + k * 3.2, tu2 = W / 2 - 1.8;
+                Kt.cyl(0.42, 0.42, 0.04, tu2, 0.76, tv, 0xe8e4dc, 0, 0, 16);
+                Kt.cyl(0.04, 0.05, 0.74, tu2, 0.37, tv, dark, 0, 0, 8); Kt.cyl(0.22, 0.26, 0.03, tu2, 0.015, tv, dark, 0, 0, 12);
+                for (j = -1; j <= 1; j += 2) {
+                    var cv2 = tv + j * 0.62;
+                    Kt.cyl(0.19, 0.19, 0.04, tu2, 0.46, cv2, 0x4a2a1a, 0, 0, 12);
+                    for (var lg = 0; lg < 4; lg++) { var a = lg * Math.PI / 2 + 0.78; Kt.rod([tu2 + Math.cos(a) * 0.15, 0.45, cv2 + Math.sin(a) * 0.15], [tu2 + Math.cos(a) * 0.19, 0.0, cv2 + Math.sin(a) * 0.19], 0.012, 0x4a2a1a); }
+                    Kt.ring(0.17, 0.014, tu2, 0.78, cv2 + j * 0.17, 0x4a2a1a, 0, 0, Math.PI);
+                    Kt.rod([tu2 - 0.17, 0.46, cv2 + j * 0.17], [tu2 - 0.17, 0.78, cv2 + j * 0.17], 0.012, 0x4a2a1a);
+                    Kt.rod([tu2 + 0.17, 0.46, cv2 + j * 0.17], [tu2 + 0.17, 0.78, cv2 + j * 0.17], 0.012, 0x4a2a1a);
+                }
+                Kt.cyl(0.12, 0.1, 0.015, tu2 + 0.15, 0.79, tv - 0.1, 0xf4f0e8, 0, 0, 12);
+                Kt.cyl(0.035, 0.03, 0.13, tu2 - 0.15, 0.84, tv + 0.1, 0x5a3418, 0, 0, 8);
+            }
+        });
+        var cook = { coat: 0xf0ece0, shirt: 0xf0ece0, tie: 0xf0ece0, trousers: 0xe8e4da, hat: 0xf0ece0, band: 0xf0ece0, skin: 0xb8865e };
+        this._fig(F, -0.9, 2.05, Math.PI, 'stand', cook, 0);
+        this._fig(F, -W / 2 + 1.1, 7.0, -Math.PI / 2, 'stand', { coat: 0xf0ece0, shirt: 0xe8e4da, tie: 0x2a4a8a, trousers: 0x2a2a2e, noHat: true, skin: 0xb8865e, hair: 0x2a2018 }, 0);
+        this._fig(F, cu + 0.85, 4.4, Math.PI / 2, 'seated', { coat: 0x4a5a6a, trousers: 0x3a3a40, hat: 0x2f3438, skin: 0xc09872 }, 0.3);
+        this._fig(F, cu + 0.85, 10.6, Math.PI / 2, 'seated', { coat: 0x7a5a3a, shirt: 0xe8e4da, trousers: 0x3a3028, noHat: true, skin: 0x8a5a3a, hair: 0x1c1410 }, 0.3);
+        this._fig(F, W / 2 - 1.8, 5.62, Math.PI, 'seated', { coat: 0x5a8a8a, female: true, noHat: true, trousers: 0x2a2a2e, skin: 0xd4a57c, hair: 0x8a5a2c }, 0.06);
+    };
+
+    Interiors._records = function (F, W, D) {
+        var tu = 0.22 * W;
+        this._box(F, tu, D * 0.5 + 0.6, 3.6, 0.95, 0.7, 0, 0x8a6a48, { surface: 'wood' });
+        this._box(F, tu, D * 0.5 + 0.6, 3.7, 0.04, 0.76, 0.95, 0x2a2018);
+        room(F, function (Kt, W, D, H) {
+            var k, j, sd;
+            var cov = [0xc8342a, 0xe8c84a, 0x2a6a9a, 0xf0ece0, 0x1c1c20, 0xe88a2a, 0x4a8a5a, 0xb84a8a, 0x8ab8d8, 0x6a2a6a, 0xd8d0b8, 0x2a2a5a];
+            var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+            /* LP bins down the floor, each a wooden trough of sleeves */
+            for (k = 0; k < 6; k++) {
+                var bu = -4.3 + (k % 2) * 2.9, bv = 2.4 + Math.floor(k / 2) * 2.2;
+                Kt.box(2.2, 0.7, 0.72, bu, 0.35, bv, 0x8a6a48);
+                Kt.box(2.24, 0.04, 0.76, bu, 0.71, bv, 0x5a4030);
+                for (j = 0; j < 17; j++) {
+                    var c = cov[Math.floor(hsh(k * 31 + j) * cov.length)], c2 = cov[Math.floor(hsh(k * 7 + j * 3 + 1) * cov.length)];
+                    var su = bu - 0.96 + j * 0.12, tilt = (j === 6 ? 0.45 : 0.12) * (hsh(j + k) > 0.5 ? 1 : -1);
+                    Kt.box(0.012, 0.31, 0.31, su, 0.82, bv, c, 0, 0, tilt);
+                    if (hsh(j * 5 + k) > 0.45) { Kt.box(0.014, 0.12, 0.2, su, 0.84, bv, c2, 0, 0, tilt); }
+                }
+                /* the divider card */
+                Kt.box(0.01, 0.36, 0.32, bu - 0.2, 0.88, bv, 0xf0ece0);
+            }
+            /* sleeves on the walls: three rows on the left, two low on the right */
+            for (sd = -1; sd <= 1; sd += 2) {
+                var rows = sd < 0 ? 3 : 2;
+                for (j = 0; j < rows; j++) {
+                    for (k = 0; k < 18; k++) {
+                        var wv = 1.6 + k * 0.42, wy = (sd < 0 ? 1.9 : 1.25) + j * 0.44;
+                        if (sd > 0 && wv > 9.2) { continue; }
+                        var cc = cov[Math.floor(hsh(j * 40 + k + (sd + 1) * 7) * cov.length)];
+                        Kt.box(0.02, 0.31, 0.31, sd * (W / 2 - 0.39), wy, wv, cc);
+                        if (hsh(k + j * 9) > 0.4) { Kt.add(new THREE.CircleGeometry(0.09, 14), cov[(k + j) % cov.length], sd * (W / 2 - 0.405), wy, wv, 0, -sd * Math.PI / 2, 0); }
+                    }
+                    Kt.box(0.08, 0.025, 7.6, sd * (W / 2 - 0.42), (sd < 0 ? 1.9 : 1.25) + j * 0.44 - 0.17, sd < 0 ? 5.3 : 5.0, 0x5a4030);
+                }
+            }
+            /* the counter: the cash register, a turntable to play you the record, a rack of 45s */
+            var cv = D * 0.5 + 0.6;
+            Kt.box(0.42, 0.28, 0.4, tu + 1.2, 1.11, cv, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, tu + 1.2, 1.31, cv + 0.08, 0x6a6a6e, -0.4, 0, 0);
+            Kt.box(0.5, 0.1, 0.42, tu - 0.6, 1.02, cv, 0x6a4a2e);
+            Kt.cyl(0.16, 0.16, 0.012, tu - 0.62, 1.075, cv, dark, 0, 0, 20); Kt.cyl(0.05, 0.05, 0.013, tu - 0.62, 1.077, cv, 0xc8342a, 0, 0, 10);
+            Kt.rod([tu - 0.4, 1.09, cv + 0.15], [tu - 0.55, 1.09, cv - 0.02], 0.008, chrome);
+            Kt.cyl(0.02, 0.02, 0.5, tu + 0.3, 1.2, cv, chrome, 0, 0, 8);
+            for (k = 0; k < 8; k++) { var a = k / 8 * Math.PI * 2; Kt.box(0.18, 0.18, 0.01, tu + 0.3 + Math.cos(a) * 0.1, 1.2 + (k % 2) * 0.16, cv + Math.sin(a) * 0.1, cov[k % cov.length], 0, -a + Math.PI / 2, 0); }
+            /* the back counter: stock in racks, a poster of the week's hits */
+            Kt.box(4.2, 1.6, 0.4, tu, 0.8, cv + 2.0, 0x5a4030);
+            for (k = 0; k < 30; k++) { Kt.box(0.012, 0.3, 0.3, tu - 1.9 + k * 0.13, 1.75, cv + 2.0, cov[Math.floor(hsh(k + 99) * cov.length)], 0, 0, 0.1); }
+            Kt.box(1.1, 0.8, 0.02, tu, 2.9, cv + 2.2, 0xf0ece0); Kt.box(1.0, 0.14, 0.025, tu, 3.18, cv + 2.2, 0xc8342a);
+            for (k = 0; k < 6; k++) { Kt.box(0.8, 0.05, 0.025, tu, 3.0 - k * 0.09, cv + 2.2, dark); }
+            /* the hi-fi console in the window */
+            Kt.box(2.0, 0.62, 0.5, -3.0, 0.55, 0.9, 0xb8946a);
+            Kt.box(1.9, 0.4, 0.02, -3.4, 0.55, 0.64, 0x8a7a5a);
+            Kt.box(0.6, 0.3, 0.02, -2.3, 0.6, 0.64, 0xd8c8a0);
+            for (k = 0; k < 4; k++) { Kt.rod([-3.9 + (k % 2) * 1.8, 0.24, 0.75 + Math.floor(k / 2) * 0.3], [-3.95 + (k % 2) * 1.9, 0.0, 0.72 + Math.floor(k / 2) * 0.36], 0.014, dark); }
+            for (k = 0; k < 3; k++) { Kt.box(0.012, 0.31, 0.31, -3.6 + k * 0.6, 1.02, 0.95, cov[k * 3 % cov.length], 0.3, 0, 0); }
+            /* three listening booths at the back, each with a turntable, a stool and a speaker */
+            for (k = 0; k < 3; k++) {
+                var lu = -4.6 + k * 4.6, lv0 = D - 3.3;
+                Kt.box(0.07, 2.5, 3.0, lu - 1.15, 1.25, D - 1.8, 0x8a6a48);
+                Kt.box(0.07, 2.5, 3.0, lu + 1.15, 1.25, D - 1.8, 0x8a6a48);
+                Kt.box(2.37, 0.08, 3.0, lu, 2.5, D - 1.8, 0x8a6a48);
+                Kt.box(1.5, 0.08, 0.06, lu - 0.38, 0.78, lv0, 0x8a6a48); Kt.box(1.5, 0.08, 0.06, lu - 0.38, 2.32, lv0, 0x8a6a48);
+                Kt.box(0.08, 2.5, 0.06, lu + 0.33, 1.25, lv0, 0x8a6a48);
+                Kt.box(1.5, 0.75, 0.04, lu - 0.38, 0.39, lv0, 0x8a6a48);
+                Kt.box(0.8, 0.22, 0.04, lu, 2.72, lv0, 0xf0ece0);
+                Kt.box(0.6, 0.05, 0.045, lu, 2.72, lv0, [0xc8342a, 0x2a6a9a, 0x4a8a5a][k]);
+                Kt.box(1.2, 0.05, 0.45, lu, 1.0, D - 0.6, 0x5a4030);
+                Kt.box(0.45, 0.1, 0.38, lu, 1.08, D - 0.6, 0x6a4a2e);
+                Kt.cyl(0.15, 0.15, 0.012, lu, 1.135, D - 0.6, dark, 0, 0, 18);
+                Kt.box(0.6, 0.5, 0.05, lu, 1.85, D - 0.36, 0x6a5038); Kt.add(new THREE.CircleGeometry(0.2, 16), 0x3a3028, lu, 1.85, D - 0.39, 0, Math.PI, 0);
+                Kt.cyl(0.17, 0.17, 0.05, lu - 0.3, 0.62, D - 1.3, 0xc8342a, 0, 0, 12); Kt.cyl(0.03, 0.03, 0.6, lu - 0.3, 0.3, D - 1.3, chrome, 0, 0, 8);
+            }
+        });
+        this._fig(F, tu, D * 0.5 + 1.15, 0, 'stand', { coat: 0x2a2a2e, shirt: 0xe8e4da, tie: 0xc8342a, trousers: 0x3a3a40, noHat: true, skin: 0xd0a07c, hair: 0x1c1410 }, 0);
+        this._fig(F, -4.3, 3.15, Math.PI, 'stand', { coat: 0xd8b048, shirt: 0xf0ece0, trousers: 0x3a4a6a, noHat: true, skin: 0xc8966e, hair: 0x2a1c14 }, 0);
+        this._fig(F, -1.4, 5.1, 0, 'stand', { coat: 0xe88aa8, female: true, noHat: true, trousers: 0x2a3a5a, skin: 0xe0b08a, hair: 0xc89a4a }, 0);
+        this._fig(F, 0.0 - 0.3, D - 1.3, 0, 'seated', { coat: 0x4a8a8a, female: true, noHat: true, trousers: 0x2a2a2e, skin: 0x9a6a48, hair: 0x1c1410 }, 0.08);
+    };
+})();
 
 /* ===== 29a_wardrobe.js ===== */
 /* ==========================================================================
