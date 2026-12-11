@@ -21154,8 +21154,9 @@ var City = {
                 return;
             }
         }
+        /* v235: paved ground - trade districts are paving, not lawn (the grass texture on grey read teal) */
         World.addBox(size, 0.02, size, x, 0.01 + g[1] * 0.01, z, this._mat(g[0]),
-                     { solid: false, cast: false, hit: false, surface: 'grass',
+                     { solid: false, cast: false, hit: false, surface: (style === 'industrial' || style === 'commercial') ? 'concrete' : 'grass',
                        face: { ny: 1 } });
     },
 
