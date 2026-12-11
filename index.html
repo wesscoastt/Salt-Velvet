@@ -20409,6 +20409,15 @@ var City = {
                         cr, cr * 0.72, cr, G[(i + 1) % G.length]);
         }
         this._clump(x + this._rand(-0.3, 0.3), cy + r * 0.42, z + this._rand(-0.3, 0.3), r * 0.4, r * 0.36, r * 0.4, G[1 % G.length]);
+        /* v233: oak skirt - drooping lower clumps under the rim, off a position hash (no seeded draws) */
+        var sk = 3 + Math.floor(this._hh(x, z, 91) * 2), a0 = this._hh(x, z, 92) * 6.28, q;
+        for (q = 0; q < sk; q++) {
+            var sa = a0 + q / sk * 6.28 + (this._hh(x + q, z, 93) - 0.5) * 0.8, sr = r * (0.28 + this._hh(x, z + q, 94) * 0.1);
+            var sy = Math.max(cy - r * 0.3 - this._hh(x + q, z + q, 95) * r * 0.12, 4.0 + sr * 0.6);
+            this._staticMesh(this._leafGeo(Math.floor(this._hh(x - q, z, 96) * 8) % 8, sr >= 1.3 ? 2 : (sr >= 0.6 ? 1 : 0)), this._mat(G[(q + 2) % G.length]),
+                             x + Math.cos(sa) * r * 0.56, sy, z + Math.sin(sa) * r * 0.56, sr * 1.1, sr * 0.62, sr * 1.1,
+                             (this._hh(x, z - q, 97) - 0.5) * 0.6, sa, (this._hh(x - q, z - q, 98) - 0.5) * 0.6, 'leaf');
+        }
     },
     _frondGeo: function () {
         if (!this._frondG) {
