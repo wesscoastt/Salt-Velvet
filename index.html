@@ -18010,6 +18010,8 @@ var City = {
     /* ground that is never built on: the promenade and the beach. The
        island outline now includes the sand, so without this the generator
        stood hotels on it. [x0, x1, z0, z1] */
+    /* v246: lots kept free of scrub for things built after the bake (the Kustom shops) */
+    KEEP_CLEAR: [[252, 276, 242, 266], [574, 598, -70, -50]],
     NO_BUILD: [[-345, 335, 379, 440], [-402, 262, -290, -209], [-882, -788, -272, -238], [-2560, -1575, -350, 300]],
     _clear: function (px, pz, w, d) {
         var i, r;
@@ -18776,6 +18778,9 @@ var City = {
                 if (this._inside(px, pz, this.BEACH) || this._noBuild(px, pz)) { continue; }
                 if (this._heroAt(px, pz)) { continue; }
                 if (px > -44 && px < 114 && pz > 36 && pz < 84) { continue; }   /* v242: Halcyon Commons */
+                var kci, kcb = false;
+                for (kci = 0; kci < this.KEEP_CLEAR.length; kci++) { var KC = this.KEEP_CLEAR[kci]; if (px > KC[0] && px < KC[1] && pz > KC[2] && pz < KC[3]) { kcb = true; } }
+                if (kcb) { continue; }
                 if (this._nearRoad(px, pz, 3.5)) { continue; }
                 /* the built-up districts are paved yards and alleys, not scrub */
                 var dst = Districts.at(px, pz);
@@ -26615,6 +26620,258 @@ var Properties = {
     }
 };
 SV.registerModule('properties', Properties);
+
+/* ===== 27b_kustom.js (v246) ===== */
+/* ==========================================================================
+   PORT HALCYON - Kustom & Paint. Drive onto the ring in a shop and open
+   the menu: a factory colour, a two-tone roof, whitewalls or chrome, then
+   the go-faster work - engine, brakes, suspension - and armour and run-flat
+   tyres for the kind of work the car does. A respray loses the law the way
+   it does in the films. Every change stays with the car: a car you have
+   worked on is never put back into the traffic pool.
+   ========================================================================== */
+var Kustom = {
+    SITES: [ { x: 264, z: 256, face: '-z', name: 'BROADWAY KUSTOM & PAINT' }, { x: 584, z: -60, face: '+x', name: 'HARBORSIDE KUSTOM & PAINT' } ],
+    PAINTS: [ ['TROPIC TURQUOISE', 0x3fa8a0], ['FLAMINGO PINK', 0xe08898], ['CANDY APPLE RED', 0xa8161c], ['ONYX BLACK', 0x16171a],
+              ['HORIZON BLUE', 0x6a9ac8], ['CANARY YELLOW', 0xe0c040], ['SEAFOAM GREEN', 0x8ac8a8], ['INDIA IVORY', 0xece6d2],
+              ['SILVER MIST', 0xa8acb0], ['ROYAL PLUM', 0x5a2a4a], ['MOJAVE TAN', 0xc8a878], ['MIDNIGHT NAVY', 0x1e2a48] ],
+    ROOFS: [ ['ROOF IN THE BODY COLOUR', null], ['IVORY ROOF', 0xf0ece0], ['BLACK ROOF', 0x1c1d22], ['SILVER ROOF', 0xb8bcc0], ['TURQUOISE ROOF', 0x3fa8a0] ],
+    WHEELS: [ ['WHITEWALLS', 'white', 150], ['BLACKWALLS', 'black', 150], ['CHROME HUBCAPS', 'chrome', 400], ['RED STEEL WHEELS', 'red', 300] ],
+    LEVELS: {
+        engine:   { name: 'ENGINE', steps: ['STAGE ONE  ·  CARBS AND HEADERS', 'STAGE TWO  ·  CAM AND DUAL QUADS', 'STAGE THREE  ·  BLOWN'], prices: [1500, 4000, 9000] },
+        brakes:   { name: 'BRAKES', steps: ['RACE SHOES', 'FINNED DRUMS, ALL ROUND'], prices: [800, 2200] },
+        handling: { name: 'SUSPENSION', steps: ['HEAVY-DUTY SPRINGS AND SWAY BARS'], prices: [1400] },
+        armor:    { name: 'ARMOUR', steps: ['STEEL IN THE DOORS', 'PLATE AND BULLET GLASS'], prices: [2500, 6500] }
+    },
+    CATS: ['PAINT', 'ROOF', 'WHEELS', 'ENGINE', 'BRAKES', 'SUSPENSION', 'ARMOUR', 'TYRES', 'REPAIR'],
+    shops: [], saved: {}, open: false, _cat: 0, _row: 0, _msg: '',
+
+    init: function () {
+        var i;
+        if (typeof Interiors === 'undefined') { return; }
+        for (i = 0; i < this.SITES.length; i++) { this._build(this.SITES[i]); }
+        if (typeof Properties !== 'undefined' && Properties._roomsUpload) { Properties._roomsUpload(); }
+        if (typeof UI !== 'undefined' && UI.POI) {
+            for (i = 0; i < this.shops.length; i++) { UI.POI.push([this.shops[i].x, this.shops[i].z, 'garage', this.shops[i].name]); }
+            if (UI.POI_COLOURS && !UI.POI_COLOURS.garage) { UI.POI_COLOURS.garage = '#e8823a'; }
+        }
+        var d = document.createElement('div');
+        d.style.cssText = 'position:fixed;right:4vw;top:50%;transform:translateY(-50%);z-index:40;display:none;width:min(440px,92vw);' +
+            'background:linear-gradient(#24262a,#141518);border:3px solid #4a4e56;border-radius:10px;box-shadow:0 0 0 2px #e8823a,0 20px 60px rgba(0,0,0,.7);' +
+            'padding:16px 20px;color:#f4ecd4;font:600 13px Oswald,Impact,sans-serif;letter-spacing:.1em;text-shadow:0 2px 4px #000';
+        document.body.appendChild(d);
+        this.el = d;
+    },
+
+    _mat: function (hex, top, side) {
+        var m = new THREE.MeshLambertMaterial({ color: hex });
+        if (typeof Tex !== 'undefined' && Tex.patch) { Tex.patch(m, top || 0, side || 0); }
+        return m;
+    },
+    _build: function (S) {
+        var I = Interiors, W = 12, D = 12, H = 4.6, F = I._frame(S.x, S.z, W, D, S.face), L = (typeof Tex !== 'undefined' && Tex.L) ? Tex.L : {};
+        var B = function (u, v, w, h, d, y, m, o) { I._box(F, u, v, w, h, d, y, m, o || { solid: false }); };
+        var brick = this._mat(0x8a5a44, L.roof, L.brick), conc = this._mat(0x8e8c86, L.concrete, L.concrete), roof = this._mat(0x3a3a3e, L.tin, L.tin);
+        var NS = { solid: false };
+        B(0, D / 2, W, 0.06, D, 0.01, conc, { solid: false, cast: false, surface: 'concrete' });
+        B(0, D - 0.15, W, H, 0.3, 0, brick, { surface: 'brick' });
+        B(-W / 2 + 0.15, D / 2, 0.3, H, D, 0, brick, { surface: 'brick' });
+        B(W / 2 - 0.15, D / 2, 0.3, H, D, 0, brick, { surface: 'brick' });
+        B(0, D / 2, W + 0.6, 0.4, D + 0.6, H, roof, NS);
+        B(0, 0.15, W, H - 3.7, 0.3, 3.7, brick, NS);
+        /* inside: a bench and its pegboard, a tyre stack, oil drums, a hoist, a calendar, the strip lights */
+        var wood = this._mat(0x6a4a30, L.planks, L.planks), red = this._mat(0xa8241e), steel = this._mat(0x5a5e64, L.metal, L.metal), M = function (h) { return City._mat(h); };
+        B(-W / 2 + 0.7, D * 0.6, 0.9, 0.9, 3.0, 0, wood, { surface: 'wood' });
+        B(-W / 2 + 0.33, D * 0.6, 0.04, 1.2, 3.0, 1.2, M(0xc8b890), NS);
+        var k;
+        for (k = 0; k < 7; k++) { B(-W / 2 + 0.36, D * 0.6 - 1.2 + k * 0.4, 0.04, 0.3, 0.06, 1.4 + (k % 3) * 0.3, M(0x2a2a2e), NS); }
+        for (k = 0; k < 5; k++) {
+            var tp = I.world(F, W / 2 - 0.9, D - 1.0);
+            City._staticMesh(new THREE.CylinderGeometry(0.36, 0.36, 0.24, 16), M(0x1d1e21), tp[0], 0.12 + k * 0.25, tp[1], 1, 1, 1, 0, 0, 0, 'concrete', true);
+        }
+        for (k = 0; k < 3; k++) {
+            var dp = I.world(F, W / 2 - 0.7, 2.0 + k * 0.75);
+            City._staticMesh(new THREE.CylinderGeometry(0.3, 0.3, 0.9, 14), k === 1 ? steel : red, dp[0], 0.45, dp[1], 1, 1, 1, 0, 0, 0, 'metal', true);
+        }
+        B(-2.6, D - 1.4, 0.25, 2.6, 0.25, 0, this._mat(0xd8a020), NS); B(2.6, D - 1.4, 0.25, 2.6, 0.25, 0, this._mat(0xd8a020), NS);
+        B(0, D - 1.4, 5.4, 0.2, 0.25, 2.5, this._mat(0xd8a020), NS);
+        B(0, D - 0.32, 0.9, 1.2, 0.03, 1.6, M(0xe8e0c8), NS); B(0, D - 0.34, 0.8, 0.6, 0.02, 1.9, M(0xd87a6a), NS);
+        var glow = new THREE.MeshBasicMaterial({ color: 0xf4f8ff });
+        for (k = -1; k <= 1; k += 2) { B(k * 2.2, D / 2, 0.25, 0.08, D - 2, H - 0.3, glow, NS); }
+        /* the sign over the door */
+        var cv = document.createElement('canvas'); cv.width = 512; cv.height = 96;
+        var g = cv.getContext('2d');
+        g.fillStyle = '#16171a'; g.fillRect(0, 0, 512, 96);
+        g.strokeStyle = '#e8823a'; g.shadowColor = '#e8823a'; g.shadowBlur = 10; g.lineWidth = 5; g.strokeRect(6, 6, 500, 84);
+        g.fillStyle = '#f4ecd4'; g.shadowColor = '#ffcc88'; g.font = 'bold 44px Oswald, Impact, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.fillText('KUSTOM  ·  PAINT  ·  SPEED', 256, 50);
+        var tex = new THREE.CanvasTexture(cv), sm = new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: 0x333333 });
+        var sg = new THREE.Mesh(new THREE.PlaneGeometry(W - 1.4, (W - 1.4) * 96 / 512), sm);
+        var sp = I.world(F, 0, -0.04), out = Math.atan2(-F.n[0], -F.n[1]);
+        sg.position.set(sp[0], 4.15, sp[1]); sg.rotation.y = out;
+        World.scene.add(sg);
+        /* the ring the car stops on */
+        var rp = I.world(F, 0, D / 2 - 0.5);
+        var ring = new THREE.Mesh(new THREE.RingGeometry(2.0, 2.3, 40), new THREE.MeshBasicMaterial({ color: 0xe8823a, transparent: true, opacity: 0.6, depthWrite: false, side: THREE.DoubleSide }));
+        ring.rotation.x = -Math.PI / 2; ring.position.set(rp[0], 0.07, rp[1]);
+        World.scene.add(ring);
+        /* the shop is lit inside (the room light in the shader) */
+        if (typeof Properties !== 'undefined' && Properties.ROOMS) {
+            var a = I.world(F, -W / 2 + 0.3, 0.2), b = I.world(F, W / 2 - 0.3, D - 0.3);
+            Properties.ROOMS.push({ b: [Math.min(a[0], b[0]), Math.min(a[1], b[1]), Math.max(a[0], b[0]), Math.max(a[1], b[1])], glow: glow, on: true, shop: true });
+        }
+        this.shops.push({ x: rp[0], z: rp[1], name: S.name, ring: ring, sign: sm });
+    },
+
+    _car: function () { return (Player.driving && typeof Vehicles !== 'undefined') ? Vehicles.active : null; },
+    _livery: function (v) {
+        var L = v.livery || {}, o = {}, k;
+        for (k in L) { if (L.hasOwnProperty(k)) { o[k] = L[k]; } }
+        return o;
+    },
+    /* what a level of work does to the car's numbers */
+    applyMods: function (v) {
+        if (!v.mods) { return; }
+        if (!v._baseSpec) { v._baseSpec = v.spec; }
+        var b = v._baseSpec, s = {}, k, m = v.mods;
+        for (k in b) { if (b.hasOwnProperty(k)) { s[k] = b[k]; } }
+        var e = m.engine || 0, br = m.brakes || 0, h = m.handling || 0;
+        s.power = b.power * [1, 1.15, 1.32, 1.5][e];
+        s.topSpeed = b.topSpeed * [1, 1.06, 1.12, 1.2][e];
+        s.brake = b.brake * [1, 1.22, 1.45][br];
+        s.latGrip = b.latGrip * [1, 1.15][h];
+        s.understeer = b.understeer * [1, 0.8][h];
+        v.spec = s;
+    },
+    _rows: function (v) {
+        var c = this.CATS[this._cat], rows = [], i, self = this, m = v.mods || {}, L = v.livery || {};
+        if (c === 'PAINT') {
+            for (i = 0; i < this.PAINTS.length; i++) { rows.push({ label: this.PAINTS[i][0], price: 300, on: L.paint === this.PAINTS[i][1], col: this.PAINTS[i][1], k: 'paint', val: this.PAINTS[i][1] }); }
+        } else if (c === 'ROOF') {
+            for (i = 0; i < this.ROOFS.length; i++) { var rv = this.ROOFS[i][1] === null ? L.paint : this.ROOFS[i][1]; rows.push({ label: this.ROOFS[i][0], price: 150, on: L.paint2 === rv, col: rv, k: 'roof', val: rv }); }
+        } else if (c === 'WHEELS') {
+            for (i = 0; i < this.WHEELS.length; i++) { rows.push({ label: this.WHEELS[i][0], price: this.WHEELS[i][2], on: (L.wheels || 'white') === this.WHEELS[i][1], k: 'wheels', val: this.WHEELS[i][1] }); }
+        } else if (c === 'TYRES') {
+            rows.push({ label: 'RUN-FLAT TYRES  ·  BULLETS DO NOT FLATTEN THEM', price: 3000, on: !!m.runflat, k: 'runflat', val: true });
+        } else if (c === 'REPAIR') {
+            var dmg = Math.max(0, 100 - v.health), flats = 0;
+            for (i = 0; i < 4; i++) { if (v.tires[i] < 1) { flats++; } }
+            rows.push({ label: dmg > 0.5 || flats || v.engineDead || v.radiatorLeak ? 'FIX THE BODY, ENGINE AND TYRES' : 'NOTHING TO FIX', price: Math.round(dmg * 6 + flats * 40 + (v.engineDead ? 300 : 0) + (v.radiatorLeak ? 60 : 0)), on: false, k: 'repair' });
+        } else {
+            var key = { ENGINE: 'engine', BRAKES: 'brakes', SUSPENSION: 'handling', ARMOUR: 'armor' }[c], D = this.LEVELS[key];
+            for (i = 0; i < D.steps.length; i++) { rows.push({ label: D.steps[i], price: D.prices[i], on: (m[key] || 0) >= i + 1, k: key, val: i + 1, locked: (m[key] || 0) < i }); }
+        }
+        return rows;
+    },
+    _buy: function (v, r) {
+        if (r.on) { this._msg = 'ALREADY ON THE CAR.'; return; }
+        if (r.locked) { this._msg = 'DO THE STAGE BEFORE IT FIRST.'; return; }
+        if (r.k === 'repair' && r.price <= 0) { this._msg = 'SHE IS FINE.'; return; }
+        if (Missions.money < r.price) { this._msg = 'COME BACK WITH $' + r.price + '.'; return; }
+        Missions.money -= r.price;
+        v.mods = v.mods || {};
+        var L;
+        if (r.k === 'paint' || r.k === 'roof' || r.k === 'wheels') {
+            L = this._livery(v);
+            if (r.k === 'paint') { if (L.paint2 === L.paint) { L.paint2 = r.val; } L.paint = r.val; }
+            else if (r.k === 'roof') { L.paint2 = r.val; }
+            else { L.wheels = r.val; }
+            v.restyle(L);
+            v.mods.look = L;
+            if (r.k === 'paint' && typeof Wanted !== 'undefined' && Wanted.stars > 0) { Wanted.clear(); this._msg = 'NEW COLOUR. THE LAW IS LOOKING FOR ANOTHER CAR.'; }
+            else { this._msg = 'DONE. ' + r.label + '.'; }
+        } else if (r.k === 'repair') {
+            v.repair(); this._msg = 'GOOD AS NEW.';
+        } else {
+            v.mods[r.k] = r.val;
+            this.applyMods(v);
+            this._msg = 'FITTED. ' + r.label + '.';
+        }
+        this._remember(v);
+        SV.bus.emit('shop:bought', { what: 'kustom_' + r.k });
+        if (typeof SFX !== 'undefined' && SFX.play) { try { SFX.play('cash'); } catch (e) { /* no such sound */ } }
+    },
+    _remember: function (v) { this.saved[v.num] = { mods: v.mods }; },
+
+    update: function (dt) {
+        var v = this._car(), i, n = typeof Nightlife !== 'undefined' ? Nightlife.night() : 0;
+        for (i = 0; i < this.shops.length; i++) {
+            this.shops[i].ring.material.opacity = 0.35 + 0.25 * Math.sin(SV.clock.elapsed * 3);
+            this.shops[i].sign.emissive.setScalar(0.03 + n * 0.9);
+        }
+        if (this._pending && typeof Vehicles !== 'undefined' && Vehicles.list && Vehicles.list.length) { this._restore(); }
+        if (this.open) {
+            if (!v) { this._close(); return; }
+            if (Input.menuPressed('left')) { this._cat = (this._cat + this.CATS.length - 1) % this.CATS.length; this._row = 0; this._msg = ''; }
+            if (Input.menuPressed('right') || Input.menuPressed('rb')) { this._cat = (this._cat + 1) % this.CATS.length; this._row = 0; this._msg = ''; }
+            if (Input.menuPressed('lb')) { this._cat = (this._cat + this.CATS.length - 1) % this.CATS.length; this._row = 0; this._msg = ''; }
+            var rows = this._rows(v);
+            if (Input.menuPressed('up')) { this._row = (this._row + rows.length - 1) % rows.length; }
+            if (Input.menuPressed('down')) { this._row = (this._row + 1) % rows.length; }
+            if (Input.menuPressed('a') && rows[this._row]) { this._buy(v, rows[this._row]); rows = this._rows(v); }
+            if (Input.pressed('interact') || Input.menuPressed('b')) { Input.eat('interact'); this._close(); return; }
+            this._render(v, rows);
+            return;
+        }
+        var near = null;
+        if (v && !Missions.talking && !(typeof Cinema !== 'undefined' && Cinema.playing) && Math.abs(v.speed()) < 2) {
+            for (i = 0; i < this.shops.length; i++) {
+                var dx = v.pos.x - this.shops[i].x, dz = v.pos.z - this.shops[i].z;
+                if (dx * dx + dz * dz < 3.2 * 3.2) { near = this.shops[i]; }
+            }
+        }
+        if (near !== this._near) {
+            this._near = near;
+            SV.bus.emit('vehicle:prompt', near ? (v.livery && v.livery.police ? 'NO WORK ON POLICE CARS' : 'KUSTOM & PAINT  ·  WORK ON THE CAR') : '');
+        }
+        if (near && v && !(v.livery && v.livery.police) && Input.pressed('interact')) {
+            Input.eat('interact');
+            this.open = true; this._cat = 0; this._row = 0; this._msg = ''; v._garageLock = true;
+            this._near = null; SV.bus.emit('vehicle:prompt', '');
+            this.el.style.display = 'block';
+        }
+    },
+    _close: function () {
+        this.open = false; this.el.style.display = 'none';
+        var v = typeof Vehicles !== 'undefined' ? Vehicles.active : null, i;
+        if (v) { v._garageLock = false; }
+        if (Vehicles && Vehicles.list) { for (i = 0; i < Vehicles.list.length; i++) { Vehicles.list[i]._garageLock = false; } }
+    },
+    _render: function (v, rows) {
+        var pad = Input.lastDevice === 'pad', i, h = '<div style="font:italic bold 24px Georgia,serif;color:#e8823a;letter-spacing:.03em;margin-bottom:6px">Kustom &amp; Paint</div>';
+        h += '<div style="font-size:11px;opacity:.8;margin-bottom:8px">' + (v.spec.name || '') + '</div><div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px">';
+        for (i = 0; i < this.CATS.length; i++) {
+            var s = i === this._cat;
+            h += '<span style="padding:3px 7px;border-radius:3px;font-size:10px;background:' + (s ? '#e8823a' : 'rgba(255,255,255,.08)') + ';color:' + (s ? '#16171a' : '#f4ecd4') + '">' + this.CATS[i] + '</span>';
+        }
+        h += '</div>';
+        for (i = 0; i < rows.length; i++) {
+            var r = rows[i], sel = i === this._row, afford = Missions.money >= r.price;
+            var sw = r.col !== undefined ? '<span style="display:inline-block;width:14px;height:14px;border-radius:3px;margin-right:8px;vertical-align:-2px;border:1px solid #000;background:#' + ('000000' + r.col.toString(16)).slice(-6) + '"></span>' : '';
+            h += '<div style="display:flex;justify-content:space-between;padding:7px 10px;margin:3px 0;border-radius:4px;background:' + (sel ? 'rgba(232,130,58,.25)' : 'rgba(0,0,0,.2)') +
+                 ';border:1px solid ' + (sel ? '#e8823a' : 'transparent') + ';opacity:' + (afford || r.on ? 1 : 0.5) + '"><span>' + sw + r.label + '</span><span style="color:' + (r.on ? '#e8c88a' : '#8fe08a') + '">' + (r.on ? 'FITTED' : '$' + r.price) + '</span></div>';
+        }
+        h += '<div style="margin-top:10px;color:#e8c88a;min-height:16px">' + (this._msg || '') + '</div>';
+        h += '<div style="margin-top:8px;font-size:10px;opacity:.75">' + (pad ? 'D-PAD' : 'A / D') + ': SECTION  ·  ' + (pad ? '' : 'W / S: CHOOSE  ·  ') + (pad ? 'A' : 'ENTER') + ': BUY  ·  ' + (pad ? 'B' : Input.say('interact')) + ': DONE' +
+             '<span style="float:right;color:#8fe08a">$' + Missions.money + '</span></div>';
+        this.el.innerHTML = h;
+    },
+    _restore: function () {
+        var k, v;
+        this._pending = false;
+        for (k in this.saved) {
+            if (!this.saved.hasOwnProperty(k)) { continue; }
+            v = Vehicles.list[+k];
+            if (!v || !this.saved[k].mods) { continue; }
+            v.mods = this.saved[k].mods;
+            if (v.mods.look) { v.restyle(v.mods.look); }
+            this.applyMods(v);
+        }
+    },
+    serialize: function () { return { saved: this.saved }; },
+    deserialize: function (s) { if (s && s.saved) { this.saved = s.saved; this._pending = true; } }
+};
+SV.registerModule('kustom', Kustom);
 
 /* ===== 27c_fishing.js ===== */
 /* ==========================================================================
@@ -37769,7 +38026,7 @@ Vehicle.prototype._buildMesh = function (scene, quality) {
     var wpos = Vehicles.WHEELS[p];
     var i;
     for (i = 0; i < 4; i++) {
-        var w = new THREE.Mesh(Vehicles.wheelGeo(s.tyre, wpos[i][0] < 0 ? -1 : 1), Vehicles.paintMat(null));
+        var w = new THREE.Mesh(Vehicles.wheelGeo(s.tyre, wpos[i][0] < 0 ? -1 : 1, L.wheels), Vehicles.paintMat(null));
         w.position.set(wpos[i][0], s.tyre, wpos[i][1]);
         w.castShadow = false;
         w.userData.part = 'tire';
@@ -37791,11 +38048,30 @@ Vehicle.prototype._buildMesh = function (scene, quality) {
     World.hitMeshes.push(body);
     World.hitMeshes.push(glass);
     for (i = 0; i < 4; i++) { World.hitMeshes.push(this.wheels[i]); }
+    this._q = quality; this._ownKids = this.root.children.slice();
+};
+
+/* v246: a new look (Kustom): the car is rebuilt in its new livery; anything hung on it from outside (the player at the wheel, story props) moves across */
+Vehicle.prototype.restyle = function (L) {
+    var old = this.root, sc = old.parent || World.scene, own = this._ownKids || [], extra = [], i, hm = World.hitMeshes;
+    for (i = 0; i < old.children.length; i++) { if (own.indexOf(old.children[i]) < 0) { extra.push(old.children[i]); } }
+    var gone = [this.bodyMesh, this.glassMesh].concat(this.wheels || []);
+    for (i = hm.length - 1; i >= 0; i--) { if (gone.indexOf(hm[i]) >= 0) { hm.splice(i, 1); } }
+    var drv = this.driverMesh ? this.driverMesh.visible : false, vis = old.visible;
+    sc.remove(old);
+    Vehicles._forceLivery = L;
+    this._buildMesh(sc, this._q || 'high');
+    for (i = 0; i < extra.length; i++) { this.root.add(extra[i]); }
+    if (this.driverMesh) { this.driverMesh.visible = drv; }
+    this.root.visible = vis;
+    this._updateVisual(0.016, 0);
+    if (typeof Combat !== 'undefined') { Combat._dirty = true; }
 };
 
 /* ---------------------------------------------------------------- damage -- */
 Vehicle.prototype.takeDamage = function (amount, part, dir, point, byId) {
     if (part === 'tire' || (point && point.y < 0.5 && this._nearWheel(point) >= 0)) {
+        if (this.mods && this.mods.runflat) { return; }
         var ti = this._nearWheel(point);
         if (ti >= 0 && this.tires[ti] > 0.5) {
             this.tires[ti] = 0.45;
@@ -37807,7 +38083,7 @@ Vehicle.prototype.takeDamage = function (amount, part, dir, point, byId) {
     if (this.driver === 'ai' && point && this._driverHit(point, part)) {
         this._killDriver(dir, byId);
     }
-    this.health -= amount * 0.5;
+    this.health -= amount * 0.5 * (this.mods ? [1, 0.6, 0.35][this.mods.armor || 0] : 1);
     if (part === 'body' && point && this._isFrontal(point)) {
         this.radiatorLeak += amount * 0.02;
     }
@@ -38916,8 +39192,8 @@ var Vehicles = {
         return out;
     },
     /* a tyre with a whitewall and a hubcap, on the outer face */
-    wheelGeo: function (r, side) {
-        var key = r.toFixed(2) + side;
+    wheelGeo: function (r, side, style) {
+        var key = r.toFixed(2) + side + (style || '');
         this._wheelCache = this._wheelCache || {};
         if (this._wheelCache[key]) { return this._wheelCache[key]; }
         /* lathe profiles, [radius, axial] with axial + toward the outer face; colour, channel, segments */
@@ -38930,6 +39206,9 @@ var Vehicles = {
             [[[r * 0.5, w - 0.03], [r * 0.49, w - 0.004], [r * 0.41, w + 0.022], [r * 0.24, w + 0.04], [r * 0.1, w + 0.046], [0.001, w + 0.047]], 0xc8ccd0, 2, 20],
             [[[r * 0.1, w + 0.047], [r * 0.08, w + 0.056], [0.001, w + 0.058]], 0x9a2a24, 4, 12]
         ];
+        if (style === 'black') { LATHES[1][1] = 0x1d1e21; LATHES[1][2] = 3; }
+        else if (style === 'chrome') { LATHES[2][1] = 0xf2f4f6; LATHES[3][1] = 0xb8bcc2; LATHES[3][2] = 2; LATHES[4][1] = 0xf4f6f8; }
+        else if (style === 'red') { LATHES[3][1] = 0xa01e1a; LATHES[4][1] = 0xb8241e; LATHES[4][2] = 4; LATHES[2][1] = 0xb8241e; }
         var pos = [], nor = [], col = [], mt = [], i, j, k, c = new THREE.Color();
         for (i = 0; i < LATHES.length; i++) {
             var pts = [];
@@ -39631,7 +39910,7 @@ var Vehicles = {
         for (i = 0; i < this.list.length; i++) {
             v = this.list[i];
             if (!v.parkPool) { continue; }
-            if (v._story) { continue; }   /* v157 */
+            if (v._story || v.mods) { continue; }   /* v157; v246: a Kustom car is yours */
             if (this.active === v) { v._claimed = true; continue; }
             var dx = v.pos.x - P.x, dz = v.pos.z - P.z, d2 = dx * dx + dz * dz;
             if (!v.dormant && d2 < 130 * 130) { continue; }
@@ -39720,6 +39999,8 @@ var Vehicles = {
                     v.cold = false;
                     SV.bus.emit('vehicle:started', { id: v.id });
                 }
+            } else if (v._garageLock) {
+                v.throttle = 0; v.brake = 1; v.steer = 0; v.handbrake = true;
             } else {
                 v.throttle = SV.util.clamp(Input.moveY, 0, 1);
                 if (Input.fireAxis > 0.1) { v.throttle = Math.max(v.throttle, Input.fireAxis); }
@@ -39882,7 +40163,7 @@ var Vehicles = {
         if (v.impactCd > 0) { return; }
         v.impactCd = 0.35;
         var dmg = Math.max(0, sp - 3) * 5 * (v.unit || v.chase ? 0.35 : 1);
-        v.health -= dmg;
+        v.health -= dmg * (v.mods ? [1, 0.6, 0.35][v.mods.armor || 0] : 1);
         /* a real hit on the nose holes the radiator */
         var f = v.forward(v._tmp), front = (cx - v.pos.x) * f.x + (cz - v.pos.z) * f.z;
         if (front > v.spec.halfLen * 0.6 && sp > 7) { v.radiatorLeak += (sp - 7) * 0.05; }
@@ -42731,7 +43012,7 @@ var Traffic = {
         for (i = 0; i < cars.length; i++) { if (!cars[i].dormant) { active++; } }
         for (i = 0; i < cars.length; i++) {
             v = cars[i]; c = this.ctl[i];
-            if (!c || v === Vehicles.active || v.chase || v.resumeWhenClear) { continue; }
+            if (!c || v === Vehicles.active || v.chase || v.resumeWhenClear || v.mods) { continue; }
             var police = v.livery && v.livery.police;
             if (v.dormant) {
                 if (active < want) {
