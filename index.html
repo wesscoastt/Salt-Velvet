@@ -25814,10 +25814,13 @@ var Ocean = {
         for (i = 0; i < n; i++) {
             /* sand under the Gulf beach, grey mud in the bay and channel */
             var beach = which === 0 && P[i][1] > 360;
+            /* v237: deep quays - the harbour frontage drops off at the wall into dark mud, no sand slope */
+            var quay = which === 0 && P[i][1] < -150 && P[i][0] > -450 && P[i][0] < 1050, QY = [-1.9, -2.3, -2.8];
             for (r = 0; r < rows; r++) {
-                pos.push(P[i][0] + N[i][0] * R[r][0], R[r][1], P[i][1] + N[i][1] * R[r][0]);
+                pos.push(P[i][0] + N[i][0] * R[r][0], (quay && r < 3) ? Math.min(R[r][1], QY[r]) : R[r][1], P[i][1] + N[i][1] * R[r][0]);
                 c.setHex(C[r]);
                 if (!beach && r < 2) { c.lerp(new THREE.Color(0x7a7560), 0.55); }
+                if (quay && r < 3) { c.setHex(0x3f473f); }
                 col.push(c.r, c.g, c.b);
             }
         }
