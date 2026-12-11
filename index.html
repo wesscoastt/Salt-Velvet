@@ -56713,6 +56713,227 @@ var SFX = {
 };
 
 SV.registerModule('sfx', SFX);
+
+/* ------------------------------------------------------------------ stunt jumps ---
+   v258: plank ramps on oil drums out where the land is open - the kind of thing the
+   boys built behind the drive-in on a Saturday night. Hit one fast and the car leaves
+   the ground: a real arc (the car flies on, the wheel does nothing in the air), the
+   nose follows the arc, the world slows, a camera at the roadside watches it go, and
+   it lands with a thump. Clear one far enough for the first time: UNIQUE STUNT BONUS.
+   The car engine is flat (no vertical motion), so the height lives here: v.lift. */
+var Stunts = {
+    /* [x, z, yaw (the way you jump), goal metres, name] - found clear on the map: open
+       run-up, open landing, nothing solid for 70m */
+    SITES: [
+        [-4660, 320, 3.534, 30, 'JAMAICA BEACH'],
+        [-3860, -40, 0, 28, 'THE CROSS T'],
+        [-2760, 360, 3.534, 30, 'SKYLINE COURT'],
+        [-2540, -1620, 2.749, 32, 'HOLT’S CROSSROADS'],
+        [-2360, -1560, 0.785, 30, 'THE RICE ROAD'],
+        [2560, -800, 3.534, 30, 'BOLIVAR'],
+        [460, -740, 1.571, 26, 'PELICAN ISLAND'],
+        [1190, 270, 2.749, 28, 'EAST BEACH']
+    ],
+    L: 7.5, H: 2.0, W: 3.8, G: 10.5, PAY: 100,
+    ramps: [], done: [], built: false, j: null, _t: 0,
+
+    init: function () {
+        var self = this;
+        /* the drive camera: lifted with the car, and the roadside shot during a jump */
+        if (typeof Player !== 'undefined' && Player._updateDriveCamera && !Player._stuntWrap) {
+            var orig = Player._updateDriveCamera;
+            Player._stuntWrap = true;
+            Player._updateDriveCamera = function (dt, v) {
+                orig.call(this, dt, v);
+                try { self._camera(this, dt, v); } catch (e) { /* never break the drive camera */ }
+            };
+        }
+    },
+
+    _build: function () {
+        this.built = true;
+        var i, S, g, mat = function (hex, surf) { var m = new THREE.MeshLambertMaterial({ color: hex }); if (typeof Tex !== 'undefined' && Tex.patchByColour) { try { Tex.patchByColour(m, surf); } catch (e) { } } return m; };
+        var deck = mat(0x8a7458, 'wood'), side = mat(0x6e5c46, 'wood'), drum = mat(0x7a3a26, 'metal'), drum2 = mat(0x2e4a5e, 'metal'), dirt = mat(0x5e5040, 'dirt');
+        var L = this.L, H = this.H, W = this.W, ang = Math.atan2(H, L), len = Math.sqrt(L * L + H * H);
+        for (i = 0; i < this.SITES.length; i++) {
+            S = this.SITES[i];
+            g = new THREE.Group();
+            /* the deck: planks laid across, a gap between each */
+            var pl, n = 11, k;
+            for (k = 0; k < n; k++) {
+                var t0 = (k + 0.5) / n, pw = len / n - 0.05;
+                pl = new THREE.Mesh(new THREE.BoxGeometry(W + (k % 3 === 1 ? 0.12 : 0), 0.07, pw), deck);
+                pl.position.set((k % 2 ? 0.04 : -0.03), H * t0 + 0.035, L * t0);
+                pl.rotation.x = -ang + (k % 4 === 2 ? 0.012 : 0);
+                pl.castShadow = true; pl.receiveShadow = true;
+                g.add(pl);
+            }
+            /* two stringers under the edges, and the posts that hold the lip */
+            for (k = -1; k <= 1; k += 2) {
+                var st = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.22, len), side);
+                st.position.set(k * (W / 2 - 0.25), H / 2 - 0.08, L / 2); st.rotation.x = -ang; g.add(st);
+                var po = new THREE.Mesh(new THREE.BoxGeometry(0.16, H - 0.1, 0.16), side);
+                po.position.set(k * (W / 2 - 0.25), (H - 0.1) / 2, L - 0.3); g.add(po);
+                var pm = new THREE.Mesh(new THREE.BoxGeometry(0.14, H * 0.5, 0.14), side);
+                pm.position.set(k * (W / 2 - 0.25), H * 0.25, L * 0.5); g.add(pm);
+            }
+            /* oil drums stacked under the high end */
+            var dg = new THREE.CylinderGeometry(0.29, 0.29, 0.88, 14);
+            [[-1.05, 0.44, L - 1.0, drum], [0.0, 0.44, L - 1.05, drum2], [1.05, 0.44, L - 0.95, drum], [-0.5, 1.33, L - 1.0, drum2], [0.55, 1.33, L - 1.0, drum]].forEach(function (d) {
+                var m = new THREE.Mesh(dg, d[3]); m.position.set(d[0], d[1], d[2]); m.rotation.y = d[0]; m.castShadow = true; g.add(m);
+            });
+            /* the dirt kicked up at the foot where the cars come on */
+            var ft = new THREE.Mesh(new THREE.BoxGeometry(W - 0.2, 0.04, 1.3), dirt);
+            ft.position.set(0, 0.02, -0.6); ft.receiveShadow = true; g.add(ft);
+            g.position.set(S[0], World.groundY ? (World.groundY(S[0], S[1]) || 0) : 0, S[1]);
+            g.rotation.y = S[2];
+            World.scene.add(g);
+            this.ramps.push({ x: S[0], z: S[1], yaw: S[2], fx: Math.sin(S[2]), fz: Math.cos(S[2]), goal: S[3], name: S[4], g: g, i: i });
+        }
+    },
+
+    update: function (dt) {
+        if (!this.built) { if (typeof World !== 'undefined' && World.baked && World.scene) { this._build(); } return; }
+        this._t += dt;
+        var v = (typeof Player !== 'undefined' && Player.driving && typeof Vehicles !== 'undefined') ? Vehicles.active : null;
+        if (this.j && (!v || v !== this.j.v)) { this._end(true); }
+        if (!v) { return; }
+        var J = this.j;
+        if (J && J.air) { this._fly(dt, v, J); return; }
+        if (J && J.land > 0) { this._settle(dt, v, J); return; }
+        /* on a ramp? */
+        var i, R, on = null, u = 0, w = 0, vF = 0;
+        for (i = 0; i < this.ramps.length; i++) {
+            R = this.ramps[i];
+            var dx = v.pos.x - R.x, dz = v.pos.z - R.z;
+            if (dx * dx + dz * dz > 400) { continue; }
+            u = dx * R.fx + dz * R.fz; w = dx * R.fz - dz * R.fx;
+            if (u > -0.6 && u < this.L + 2 && Math.abs(w) < this.W / 2 + 0.3) { on = R; break; }
+        }
+        if (!on) { if (v.lift) { v.lift = 0; } return; }
+        vF = v.vel.x * on.fx + v.vel.z * on.fz;
+        /* yaw first, then pitch about the car's own axle (the default order pitched about the world's x) */
+        if (v.root.rotation.order !== 'YXZ') { v.root.rotation.order = 'YXZ'; }
+        if (vF < 0.5) { v.lift = 0; return; }   /* backing down it, or crawling: nothing */
+        if (u < this.L) {
+            /* climbing the deck */
+            v.lift = Math.max(0, this.H * u / this.L);
+            v.root.position.y = v.lift;
+            v.root.rotation.x = -Math.atan2(this.H, this.L) * Math.min(1, (u + 0.6) / 2.2);
+            return;
+        }
+        /* off the lip */
+        this._launch(v, on, vF);
+    },
+
+    _launch: function (v, R, vF) {
+        var ang = Math.atan2(this.H, this.L), sp = Math.sqrt(v.vel.x * v.vel.x + v.vel.z * v.vel.z);
+        var big = vF > 15;
+        this.j = { v: v, R: R, air: true, y: this.H, vy: sp * Math.sin(ang) * 1.08, vx: v.vel.x, vz: v.vel.z, yaw: v.yaw,
+                   x0: R.x + R.fx * this.L, z0: R.z + R.fz * this.L, t: 0, big: big, pitch: -ang, roll: 0, rollV: (Math.random() - 0.5) * 0.25, land: 0 };
+        if (big && typeof SV !== 'undefined') {
+            /* the roadside camera: off to one side of the flight, ahead of the lip, low */
+            var sd = (Math.random() < 0.5 ? 1 : -1), mid = 14;
+            this.j.cam = [R.x + R.fx * (this.L + mid) + R.fz * 13 * sd, 2.6, R.z + R.fz * (this.L + mid) - R.fx * 13 * sd];
+        }
+    },
+
+    _fly: function (dt, v, J) {
+        J.t += dt;
+        J.vy -= this.G * dt;
+        J.y += J.vy * dt;
+        /* in the air the wheels hold nothing: the car keeps its heading and its speed */
+        v.vel.x = J.vx; v.vel.z = J.vz; v.yaw = J.yaw; v.yawRate = 0;
+        v.pos.x += 0;   /* (the car's own step has already moved it along) */
+        var hs = Math.sqrt(J.vx * J.vx + J.vz * J.vz) || 1;
+        var want = -Math.atan2(J.vy, hs) * 0.85;
+        J.pitch += (want - J.pitch) * Math.min(1, dt * 3.2);
+        J.roll += J.rollV * dt; J.rollV *= 0.995;
+        v.lift = Math.max(0, J.y);
+        v.root.position.y = v.lift;
+        v.root.rotation.y = v.yaw;
+        v.root.rotation.x = J.pitch;
+        v.root.rotation.z = J.roll;
+        if (J.big && typeof SV !== 'undefined') { SV.clock.timeScale = J.t < 0.12 ? 0.6 : 0.38; }
+        if (J.y <= 0 && J.t > 0.1) { this._touch(v, J); }
+    },
+
+    _touch: function (v, J) {
+        J.air = false; J.land = 0.55; J.y = 0; v.lift = 0;
+        var dx = v.pos.x - J.x0, dz = v.pos.z - J.z0, dist = Math.sqrt(dx * dx + dz * dz);
+        var hard = Math.min(1, Math.abs(J.vy) / 9);
+        J.bounce = -0.09 * hard; J.dist = dist;
+        if (typeof Player !== 'undefined') { Player.shake = Math.max(Player.shake || 0, 0.25 + hard * 0.5); }
+        if (v.takeDamage && hard > 0.75) { try { v.takeDamage(4 * hard, 'body'); } catch (e) { } }
+        this._thump(v, hard);
+        /* scored on the first landing */
+        var R = J.R, first = this.done.indexOf(R.i) < 0;
+        if (J.big) {
+            if (dist >= R.goal && first) {
+                this.done.push(R.i);
+                if (typeof Missions !== 'undefined') { Missions.money += this.PAY; }
+                SV.bus.emit('banner:show', { title: 'UNIQUE STUNT BONUS!', sub: '$' + this.PAY + '  ·  ' + Math.round(dist) + ' M  ·  ' + this.done.length + ' OF ' + this.ramps.length });
+                if (typeof SFX !== 'undefined' && SFX.cash) { try { SFX.cash(); } catch (e) { } }
+            } else if (dist >= R.goal) {
+                SV.bus.emit('hud:note', { text: 'STUNT  ·  ' + Math.round(dist) + ' M' });
+            } else {
+                SV.bus.emit('hud:note', { text: 'STUNT FAILED  ·  ' + Math.round(dist) + ' M OF ' + R.goal });
+            }
+        }
+    },
+
+    _settle: function (dt, v, J) {
+        J.land -= dt;
+        if (typeof SV !== 'undefined') { SV.clock.timeScale = 1; }
+        /* the springs take it: the nose drops, bounces once, the roll comes out */
+        J.pitch += (J.bounce - J.pitch) * Math.min(1, dt * 14);
+        J.bounce *= Math.max(0, 1 - dt * 6);
+        J.roll *= Math.max(0, 1 - dt * 9);
+        v.root.position.y = 0;
+        v.root.rotation.x = J.pitch;
+        v.root.rotation.z = J.roll;
+        if (J.land <= 0) { this._end(false); }
+    },
+
+    _end: function (lost) {
+        var J = this.j; this.j = null;
+        if (typeof SV !== 'undefined') { SV.clock.timeScale = 1; }
+        if (J && J.v) { J.v.lift = 0; if (J.v.root) { J.v.root.position.y = 0; } }
+    },
+
+    _thump: function (v, hard) {
+        if (typeof Sfx === 'undefined' || !Sfx.ctx || !Sfx.busSfx) { return; }
+        try {
+            var C = Sfx.ctx, t = C.currentTime, o = C.createOscillator(), g = C.createGain(), n = C.createBufferSource(), ng = C.createGain(), lp = C.createBiquadFilter();
+            o.type = 'sine'; o.frequency.setValueAtTime(70, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.25);
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.5 + hard * 0.5, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.4);
+            var len = Math.floor(C.sampleRate * 0.35), b = C.createBuffer(1, len, C.sampleRate), d = b.getChannelData(0), i;
+            for (i = 0; i < len; i++) { d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3); }
+            n.buffer = b; lp.type = 'lowpass'; lp.frequency.value = 900 + hard * 900;
+            ng.gain.value = 0.25 + hard * 0.35;
+            o.connect(g); g.connect(Sfx.busSfx); n.connect(lp); lp.connect(ng); ng.connect(Sfx.busSfx);
+            o.start(t); o.stop(t + 0.45); n.start(t);
+        } catch (e) { /* no audio */ }
+    },
+
+    /* after the game has placed its drive camera */
+    _camera: function (G, dt, v) {
+        var J = this.j, C = G.camera;
+        if (J && J.v === v && J.cam && (J.air || J.land > 0.25)) {
+            C.position.set(J.cam[0], J.cam[1], J.cam[2]);
+            C.lookAt(v.pos.x, (v.lift || 0) + 0.9, v.pos.z);
+            G._snapCam = true;
+            return;
+        }
+        var L = v.lift || 0;
+        if (L > 0.001) { C.position.y += L; }
+    },
+
+    serialize: function () { return { done: this.done.slice() }; },
+    deserialize: function (d) { if (d && d.done) { this.done = d.done.slice(); } }
+};
+SV.registerModule('stunts', Stunts);
+
 /* the newer systems call it Sfx */
 var Sfx = SFX;
 
