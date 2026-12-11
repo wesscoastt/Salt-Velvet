@@ -21447,6 +21447,8 @@ var City = {
         [-1140, -1770, 80, 110], [-1318, -1925, 100, 80], [-1340, -1620, 44, 44],
         /* mid-island: Fort Crockett's batteries, barracks and parade ground */
         [-745, 290, 160, 110],
+        /* v266: the Sandpiper Drive Inn on the seawall */
+        [-638, 344, 58, 28],
         /* the country club inside Bayou Shore Drive, and 61st Street's motor court and burger stand */
         [-1225, -215, 400, 300], [-832, 85, 64, 170],
         /* the West End's landmarks */
@@ -30726,6 +30728,101 @@ var Wardrobe = {
 
 SV.registerModule('wardrobe', Wardrobe);
 
+/* ===== 29c_drivein.js ===== */
+/* v266: curb service. Pull into a stall under the Sandpiper's canopy, stop, and honk:
+   a carhop brings a hamburger, fries and a malt on a tray hooked over the window.
+   On foot, the hatch serves the same over the counter. */
+var DriveIn = {
+    stalls: [], hatch: null, name: 'SANDPIPER DRIVE INN',
+    COST: 1, HEAL: 45, WAIT: 5,
+    order: null, tray: null, _near: null,
+    init: function () {
+        var self = this;
+        SV.bus.on('game:restart', function () { self._dropTray(); self.order = null; });
+    },
+    _stallOf: function (v) {
+        var i, s, dx, dz;
+        for (i = 0; i < this.stalls.length; i++) {
+            s = this.stalls[i]; dx = v.pos.x - s.x; dz = v.pos.z - s.z;
+            if (Math.abs(dx) < 1.6 && Math.abs(dz) < 2.6) { return s; }
+        }
+        return null;
+    },
+    update: function (dt) {
+        if (!this.stalls.length || typeof Player === 'undefined') { return; }
+        var P = Player, v = P.driving ? P.vehicle : null, near = null;
+        if (v && Math.abs(v.speed()) < 1.2 && this._stallOf(v)) { near = 'car'; }
+        else if (!P.driving && !P.isDead() && this.hatch && (P.pos.x - this.hatch[0]) * (P.pos.x - this.hatch[0]) + (P.pos.z - this.hatch[1]) * (P.pos.z - this.hatch[1]) < 4.4) { near = 'foot'; }
+        if (this.order) { near = near === 'car' ? 'wait' : near; }
+        if (near !== this._near) {
+            this._near = near;
+            SV.bus.emit('vehicle:prompt', near === 'car' ? 'HONK FOR CURB SERVICE  $' + this.COST : near === 'foot' ? 'A HAMBURGER, FRIES AND A MALT  $' + this.COST : '');
+        }
+        if (near === 'car' && !this.tray && Input.pressed('horn')) { this._ask(v); }
+        if (near === 'foot' && Input.pressed('interact')) { Input.eat && Input.eat('interact'); if (this._pay()) { this._eat('AT THE HATCH'); } }
+        if (this.order) {
+            var O = this.order;
+            if (!P.driving || P.vehicle !== O.v || Math.abs(O.v.speed()) > 2.5) {
+                SV.bus.emit('banner:show', { title: this.name, sub: 'YOU DROVE OFF BEFORE SHE GOT THERE' }); this.order = null;
+            } else if ((O.t -= dt) <= 0) {
+                this.order = null;
+                if (this._pay()) { this._hang(O.v); this._eat('ON A TRAY ON YOUR WINDOW'); }
+            }
+        }
+        /* the tray comes off when you pull away (as it did, now and then, for real) */
+        if (this.tray && (this.tray.v.pos.distanceTo(this.tray.at) > 3 || !this.tray.v.root.visible)) { this._dropTray(); }
+    },
+    _ask: function (v) {
+        if (typeof Missions !== 'undefined' && Missions.money < this.COST) { SV.bus.emit('banner:show', { title: 'NOT ENOUGH', sub: 'CURB SERVICE IS $' + this.COST }); return; }
+        this.order = { v: v, t: this.WAIT };
+        SV.bus.emit('banner:show', { title: this.name, sub: 'A CARHOP IS COMING OUT' });
+    },
+    _pay: function () {
+        var M = typeof Missions !== 'undefined' ? Missions : null;
+        if (M && M.money < this.COST) { SV.bus.emit('banner:show', { title: 'NOT ENOUGH', sub: 'IT IS $' + this.COST }); return false; }
+        if (M) { M.money -= this.COST; }
+        SV.bus.emit('shop:bought', { kind: 'drivein', cost: this.COST });
+        return true;
+    },
+    _eat: function (where) {
+        Player.health = Math.min(Player.maxHealth, Player.health + this.HEAL);
+        SV.bus.emit('banner:show', { title: this.name, sub: 'A HAMBURGER, FRIES AND A CHOCOLATE MALT · ' + where });
+    },
+    /* the tray: chrome, hooked over the driver's door, a burger, a carton of fries, a malt with a straw */
+    _hang: function (v) {
+        this._dropTray();
+        var g = new THREE.Group(), M = function (c, o) { return new THREE.MeshStandardMaterial(Object.assign({ color: c, roughness: 0.6 }, o || {})); };
+        var chrome = M(0xc8ccd0, { metalness: 0.9, roughness: 0.25 });
+        var add = function (geo, m, x, y, z) { var o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+        add(new THREE.BoxGeometry(0.34, 0.015, 0.46), chrome, 0, 0, 0);
+        add(new THREE.BoxGeometry(0.36, 0.03, 0.012), chrome, 0, 0.015, 0.23); add(new THREE.BoxGeometry(0.36, 0.03, 0.012), chrome, 0, 0.015, -0.23);
+        add(new THREE.BoxGeometry(0.012, 0.03, 0.46), chrome, 0.17, 0.015, 0);
+        /* the hook back over the door top */
+        add(new THREE.BoxGeometry(0.03, 0.16, 0.3), chrome, -0.17, 0.08, 0);
+        var bun = M(0xc8823a), meat = M(0x4a2a1a);
+        add(new THREE.CylinderGeometry(0.055, 0.06, 0.03, 14), bun, 0.04, 0.025, 0.12);
+        add(new THREE.CylinderGeometry(0.058, 0.058, 0.018, 14), meat, 0.04, 0.048, 0.12);
+        var top = add(new THREE.SphereGeometry(0.058, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), bun, 0.04, 0.056, 0.12); top.scale.y = 0.55;
+        add(new THREE.BoxGeometry(0.08, 0.09, 0.06), M(0xc8342a), 0.04, 0.052, -0.02);
+        for (var f = 0; f < 7; f++) { add(new THREE.BoxGeometry(0.008, 0.07, 0.008), M(0xf0c04a), 0.015 + (f % 4) * 0.016, 0.11, -0.03 + Math.floor(f / 4) * 0.02); }
+        add(new THREE.CylinderGeometry(0.038, 0.03, 0.17, 14), M(0xf4ecdc, { roughness: 0.3 }), 0.05, 0.093, -0.15);
+        add(new THREE.CylinderGeometry(0.004, 0.004, 0.14, 6), M(0xc8342a), 0.06, 0.2, -0.15).rotation.z = 0.25;
+        var seat = Vehicles._seatOf(v), sd = seat.x >= 0 ? 1 : -1, hw = v.spec.halfWid || 0.95;
+        g.position.set(sd * (hw + 0.16), (v._drv && v._drv.belt) || 0.98, seat.z + 0.05);
+        if (sd < 0) { g.rotation.y = Math.PI; }
+        v.root.add(g);
+        this.tray = { g: g, v: v, at: v.pos.clone() };
+    },
+    _dropTray: function () {
+        if (!this.tray) { return; }
+        this.tray.v.root.remove(this.tray.g);
+        this.tray.g.traverse(function (o) { if (o.geometry) { o.geometry.dispose(); } if (o.material) { o.material.dispose(); } });
+        this.tray = null;
+    }
+};
+SV.registerModule('drivein', DriveIn);
+
+
 
 /* ===== 29b_nightlife.js ===== */
 /* ==========================================================================
@@ -32687,7 +32784,7 @@ var Landmarks = {
         fort: [-262, -128, 40, 34], ballpark: [-1008, -1804, 60, 60],
         greyhound: [-1177, -1512, 84, 48], channel6: [-1205, -1823, 28, 22],
         palms: [-1201, -1791, 36, 30], fair: [-1503, -1506, 80, 60],
-        hospital: [172, 159, 40, 30],
+        hospital: [172, 159, 40, 30], drivein: [-638, 344, 56, 26],
         castle: [-47, 217, 24, 24], villa: [-75, 211, 28, 24], mansion: [-20, 218, 26, 22],
         library: [41, -37, 30, 22], tremont: [-258, 80, 34, 28], ironrow: [79, -41, 30, 14],
         church: [117, 134, 24, 34], monument: [160, 204, 16, 16]
@@ -32854,7 +32951,7 @@ var Landmarks = {
 
     /* ================================================================ BUILD */
     build: function () {
-        var names = ['_pleasurePier', '_flagship', '_seawallStrip', '_beachSide', '_gulfQueen', '_downtown', '_trapani',
+        var names = ['_pleasurePier', '_flagship', '_seawallStrip', '_driveIn', '_beachSide', '_gulfQueen', '_downtown', '_trapani',
                      '_waterfront', '_government', '_mainland', '_hospital', '_galveston', '_renames', '_hotelSigns', '_cadiz', '_fishCamps', '_midIsland', '_westEnd', '_westDress', '_roadsidePoles', '_crockettDress', '_farWestDress', '_verges', '_townClutter', '_boardSigns', '_cemeteryDress', '_plazaDress', '_pelican', '_eastEnd', '_bolivar', '_hickory', '_billboards', '_streetGrime', '_commons', '_estates'], i;
         for (i = 0; i < names.length; i++) {
             try { this[names[i]](); } catch (e) { if (window.console) { console.warn('landmarks ' + names[i], e); } }
@@ -35603,6 +35700,99 @@ var Landmarks = {
         this.group(40, 486, 3, 0.8, [9, 19], 'stand'); this.group(80, 486, 3, 0.8, [19, 24], 'talk');
         this.venue(X, 452, 0, -1, 'DANCING');
         this.poi(X, 469, 'star', 'THE FLAGSHIP');
+    },
+
+    /* ------------------------------------------------ THE SANDPIPER DRIVE INN */
+    /* v266: 1959 on the seawall was drive-ins - a glass kiosk under a canopy, cars nosed in
+       under it, a menu and speaker post at every stall, the girls in their caps bringing the
+       trays out and hooking them on the window. Honk and one comes. */
+    _driveIn: function () {
+        var S = this.SITES.drivein, F = this.frame(S, [0, 1]), k, sd, u;   /* it faces the seawall */
+        var RED = 0xc8342a, CRM = 0xf4ecd8, TQ = 0x3ab4b0, CHR = 0xb8bcc0, YEL = 0xe8b43c;
+        /* the kiosk: glass all round over a stainless skirt, rounded ends */
+        /* the lot: blacktop, and the drive in from the seawall at each end */
+        var lot = F.p(0, -1.5);
+        this.box(F.nz ? 54 : 22, 0.05, F.nz ? 22 : 54, lot[0], 0.012, lot[1], 0x4c4c4e, { solid: false, surface: 'concrete' });
+        for (sd = -1; sd <= 1; sd += 2) { var dw = F.p(sd * 16, 11.5); this.box(F.nz ? 7 : 6, 0.05, F.nz ? 6 : 7, dw[0], 0.012, dw[1], 0x4c4c4e, { solid: false, surface: 'concrete' }); }
+        F.b(6, 3.4, 7, 0, 0, -4, CRM, { surface: 'plaster' });
+        F.d(6.1, 1.0, 7.1, 0, 0, -4, CHR);
+        F.d(6.12, 1.5, 7.12, 0, 1.15, -4, 0x5a7a88);
+        for (sd = -1; sd <= 1; sd += 2) {
+            var ep = F.p(sd * 3, -4);
+            this.cyl(3.5, 1.0, ep[0], 0, ep[1], CHR, 24, 'metal', true);
+            this.cyl(3.52, 1.5, ep[0], 1.15, ep[1], 0x5a7a88, 24, 'glass', false);
+            this.cyl(3.5, 0.75, ep[0], 2.65, ep[1], CRM, 24, 'plaster', false);
+        }
+        /* the walk-up window, its sill and the order board over it */
+        F.d(3.2, 0.12, 0.5, 0, 1.0, -0.25, CHR);
+        F.d(3.6, 0.9, 0.1, 0, 2.55, -0.42, 0x1c1c1e);
+        /* the roof and the canopy wings over the stalls, a band of colour along the edge */
+        F.d(14, 0.35, 10, 0, 3.4, -4, CRM);
+        for (sd = -1; sd <= 1; sd += 2) {
+            F.d(18, 0.28, 11, sd * 15, 3.55, -4, CRM);
+            F.d(18, 0.42, 0.14, sd * 15, 3.42, 1.55, TQ);
+            F.d(18, 0.42, 0.14, sd * 15, 3.42, -9.55, TQ);
+            F.d(0.14, 0.42, 11, sd * 24, 3.42, -4, TQ);
+            for (k = 0; k < 4; k++) { F.b(0.16, 3.55, 0.16, sd * (7 + k * 5.6), 0, 1.2, RED); F.b(0.16, 3.55, 0.16, sd * (7 + k * 5.6), 0, -9.2, RED); }
+        }
+        /* the pylon: a red blade through the roof with a starburst on top */
+        F.b(0.8, 10, 2.2, 0, 0, -7.6, RED);
+        var tp = F.p(0, -7.6);
+        this.cyl(0.9, 0.25, tp[0], 10, tp[1], YEL, 16, 'metal', false);
+        this.cone(0.7, 1.6, tp[0], 10.25, tp[1], YEL, 8);
+        for (sd = -1; sd <= 1; sd += 2) { var bp = F.p(sd * 0.43, -7.6); this.sign(['SANDPIPER'], { x: bp[0], y: 6.2, z: bp[1], yaw: Math.atan2(sd * F.rx, sd * F.rz), w: 1.8, h: 6.4, vertical: true, fg: '#fff2c8', bg: '#c8342a', edge: '#ffe08a' }); }
+        /* ten stalls: the lines, a menu and speaker post between each pair */
+        this.stalls = [];
+        for (sd = -1; sd <= 1; sd += 2) {
+            for (k = 0; k < 5; k++) {
+                u = sd * (8.0 + k * 3.3);
+                var sp = F.p(u, -4.6);
+                this.stalls.push({ x: sp[0], z: sp[1], yaw: Math.atan2(-F.nx, -F.nz) });
+                F.d(0.1, 0.02, 6.4, u + sd * 1.65, 0.02, -4.6, 0xf0ece0);
+                if (k === 0) { F.d(0.1, 0.02, 6.4, u - sd * 1.65, 0.02, -4.6, 0xf0ece0); }
+                var pu = u + sd * 1.65;
+                F.b(0.09, 1.25, 0.09, pu, 0, -2.4, CHR);
+                F.d(0.55, 0.62, 0.1, pu, 1.25, -2.4, RED);
+                F.d(0.48, 0.5, 0.11, pu, 1.31, -2.4, 0xf0ece0);
+                for (var ml = 0; ml < 4; ml++) { F.d(ml ? 0.34 : 0.4, ml ? 0.025 : 0.05, 0.115, pu, 1.68 - ml * 0.09, -2.4, ml ? 0x3a2a22 : RED); }
+                F.d(0.2, 0.14, 0.16, pu, 1.92, -2.4, CHR);
+            }
+        }
+        /* picnic tables at the ends for the people who walked up */
+        for (sd = -1; sd <= 1; sd += 2) {
+            for (k = 0; k < 2; k++) {
+                var tu = sd * 26.2, tv = -2 - k * 5;
+                F.d(1.8, 0.06, 0.8, tu, 0.75, tv, CRM); F.b(0.08, 0.75, 0.6, tu - 0.7, 0, tv, RED); F.b(0.08, 0.75, 0.6, tu + 0.7, 0, tv, RED);
+                F.d(1.8, 0.05, 0.3, tu, 0.45, tv - 0.6, RED); F.d(1.8, 0.05, 0.3, tu, 0.45, tv + 0.6, RED);
+                var ub = F.p(tu, tv);
+                City._umbrella(ub[0], ub[1], 1.3, [RED, TQ][k], 0xf4ecd8, 0, 2.3, 0, 0);
+            }
+            this.group(F.p(sd * 26.2, -4.5)[0], F.p(sd * 26.2, -4.5)[1], 3, 1.3, [10, 23], 'talk');
+        }
+        /* the carhops: red and white, a cap, standing at the windows and at the hatch */
+        var HOP = { female: true, dress: true, coat: RED, shirt: 0xf4ecd8, tie: 0xf4ecd8, hat: true, skin: 0xd8a880, hair: 0x4a2e1c };
+        var HOP2 = { female: true, dress: true, coat: RED, shirt: 0xf4ecd8, tie: 0xf4ecd8, hat: true, skin: 0xc09070, hair: 0xb8904a };
+        var hops = [[-8.0, -4.2, HOP], [-17.9, -4.0, HOP2], [11.3, -4.2, HOP2], [1.4, 0.4, HOP]];
+        hops.forEach(function (h, i) {
+            var hp = F.p(h[0] + (i < 3 ? 1.55 : 0), h[1]);
+            /* at a car: facing its window (along -u); at the hatch: facing the kiosk */
+            var yaw = i < 3 ? Math.atan2(-F.rx, -F.rz) : Math.atan2(-F.nx, -F.nz);
+            Tableau.add(hp[0], hp[1], yaw, 'stand', h[2], 0);
+        });
+        this.group(F.p(-2, 1.4)[0], F.p(-2, 1.4)[1], 2, 0.7, [11, 23], 'stand');
+        /* the road sign on its pole: the bird, the name, the prices */
+        var rp = F.p(-26.5, 13.4);
+        this.deco(0.45, 11, 0.45, rp[0], 0, rp[1], 0x6a7078);
+        this.sign(['SANDPIPER', 'DRIVE INN'], { x: rp[0], y: 11.4, z: rp[1], yaw: F.yaw, w: 7.4, h: 3.0, fg: '#ff6a4a', fg2: '#7ae8ff', italic: true, bg: '#14181c', edge: '#ffe08a',
+            draw: function (g) { g.fillStyle = '#f4ecd8'; g.beginPath(); g.ellipse(58, 66, 22, 13, -0.2, 0, 7); g.fill(); g.fillRect(78, 58, 30, 4); g.fillRect(52, 76, 3, 22); g.fillRect(62, 76, 3, 22); } });
+        this.sign(['HAMBURGERS 25¢ · MALTS 15¢', 'CURB SERVICE · HONK FOR SERVICE'], { x: rp[0], y: 8.9, z: rp[1], yaw: F.yaw, w: 6.6, h: 1.6, fg: '#ffe08a', fg2: '#ff9a7a', bg: '#1c1c1e' });
+        this.sign(['CURB SERVICE'], { x: F.p(-15, 1.62)[0], y: 3.62, z: F.p(-15, 1.62)[1], yaw: F.yaw, w: 5, h: 0.4, fg: '#c8342a', bg: '#3ab4b0', noBack: true, day: 0.9 });
+        this.sign(['HAMBURGERS · FRIES · MALTS'], { x: F.p(15, 1.62)[0], y: 3.62, z: F.p(15, 1.62)[1], yaw: F.yaw, w: 6, h: 0.4, fg: '#c8342a', bg: '#3ab4b0', noBack: true, day: 0.9 });
+        /* bulbs along the canopy edge after dark */
+        var c0 = F.p(-24, 1.62), c1 = F.p(24, 1.62);
+        this.bulbLine('sandpiper', c0[0], 3.32, c0[1], c1[0], 3.32, c1[1], 0.8);
+        if (typeof DriveIn !== 'undefined') { DriveIn.stalls = this.stalls; DriveIn.hatch = F.p(0, 0.6); DriveIn.name = 'SANDPIPER DRIVE INN'; }
+        this.poi(S[0], S[1], 'star', 'SANDPIPER DRIVE INN');
     },
 
     /* ------------------------------------------------------ SEAWALL STRIP */
@@ -41828,6 +42018,12 @@ var Vehicles = {
             { spec: 'bantam', x: -165, z: 293.1, yaw: -Math.PI / 2 },
             { spec: 'dobbs', x: -55, z: 293.1, yaw: -Math.PI / 2 },
             { spec: 'cab', x: 250, z: 293.1, yaw: -Math.PI / 2 },
+            /* v266: nosed in under the Sandpiper's canopy */
+            { spec: 'corwin_ragtop', x: -630.0, z: 339.4, yaw: Math.PI },
+            { spec: 'brenner', x: -620.1, z: 339.4, yaw: Math.PI },
+            { spec: 'halstead', x: -649.3, z: 339.4, yaw: Math.PI },
+            { spec: 'marchetti', x: -659.2, z: 339.4, yaw: Math.PI },
+            { spec: 'woody', x: -616.8, z: 339.4, yaw: Math.PI },
             /* and working vehicles down on Wharf Road */
             { spec: 'titan', x: -170, z: -206.8, yaw: -Math.PI / 2 },
             { spec: 'dobbs', x: 30, z: -193.1, yaw: Math.PI / 2 },
