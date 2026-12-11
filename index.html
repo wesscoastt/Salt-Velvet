@@ -27630,6 +27630,43 @@ var Countryside = {
         World.scene.add(g); this.props.push(g);
         return g;
     },
+    /* a roadside watermelon stand: plank table under a striped awning, melons heaped on it and on
+       the ground, a hand-painted board on a post */
+    _stand: function (x, z, yaw) {
+        var g = new THREE.Group(), L = function (hex) { return new THREE.MeshLambertMaterial({ color: hex }); }, i;
+        var box = function (w, h, d, px, py, pz, m) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(px, py, pz); g.add(b); return b; };
+        var wood = L(0x8a6a48), grey = L(0x7a6a58);
+        box(2.6, 0.06, 1.0, 0, 0.86, 0, wood);
+        [[-1.2, -0.42], [1.2, -0.42], [-1.2, 0.42], [1.2, 0.42]].forEach(function (p) { box(0.08, 0.86, 0.08, p[0], 0.43, p[1], grey); });
+        [[-1.45, -1.3], [1.45, -1.3], [-1.45, 0.75], [1.45, 0.75]].forEach(function (p) { box(0.09, p[1] > 0 ? 2.3 : 2.05, 0.09, p[0], (p[1] > 0 ? 2.3 : 2.05) / 2, p[1], grey); });
+        /* the awning: red and white canvas, sloping back */
+        var cv = document.createElement('canvas'); cv.width = 128; cv.height = 16;
+        var c2 = cv.getContext('2d'); for (i = 0; i < 8; i++) { c2.fillStyle = i % 2 ? '#f0ead8' : '#b8342a'; c2.fillRect(i * 16, 0, 16, 16); }
+        var tex = new THREE.CanvasTexture(cv);
+        var aw = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 2.3), new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide }));
+        aw.rotation.x = -Math.PI / 2 + 0.12; aw.position.set(0, 2.18, -0.28); g.add(aw);
+        var val = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 0.25), new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide })); val.position.set(0, 2.18, 0.86); g.add(val);
+        /* melons: long Black Diamonds and striped Jubilees */
+        var mel = new THREE.SphereGeometry(1, 14, 10), dark = L(0x23401f), light = L(0x3a6430), red = L(0xd8443a);
+        var put = function (px, py, pz, s, m, ry) { var o = new THREE.Mesh(mel, m); o.scale.set(s * 0.8, s * 0.72, s * 1.25); o.position.set(px, py, pz); o.rotation.y = ry; g.add(o); };
+        for (i = 0; i < 9; i++) { put(-1.0 + (i % 5) * 0.48, 0.89 + 0.13 + Math.floor(i / 5) * 0.19, -0.2 + Math.floor(i / 5) * 0.2 + (i % 2) * 0.12, 0.16, i % 3 ? dark : light, 0.3 * i); }
+        for (i = 0; i < 12; i++) { put(1.9 + (i % 4) * 0.42 + Math.floor(i / 4) * 0.2, 0.15 + Math.floor(i / 4) * 0.21, -0.7 + Math.floor(i / 4) * 0.22 + (i % 2) * 0.3, 0.18, i % 3 ? dark : light, i); }
+        /* one cut open to show it's ripe */
+        var half = new THREE.Mesh(new THREE.SphereGeometry(0.16, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), dark); half.scale.set(0.8, 0.72, 1.25); half.rotation.x = Math.PI; half.position.set(0.95, 1.0, 0.2); g.add(half);
+        var face = new THREE.Mesh(new THREE.CircleGeometry(0.16, 16), red); face.scale.set(0.8, 1.25, 1); face.rotation.x = -Math.PI / 2; face.position.set(0.95, 1.001, 0.2); g.add(face);
+        /* the board */
+        var bc = document.createElement('canvas'); bc.width = 256; bc.height = 128;
+        var b2 = bc.getContext('2d'); b2.fillStyle = '#ece4cc'; b2.fillRect(0, 0, 256, 128);
+        b2.fillStyle = '#2a5a2a'; b2.font = 'bold 27px Georgia, serif'; b2.textAlign = 'center'; b2.fillText('WATERMELONS', 128, 50);
+        b2.fillStyle = '#b8342a'; b2.font = 'bold 30px Georgia, serif'; b2.fillText('ICE COLD 3¢ lb', 128, 98);
+        var bt = new THREE.CanvasTexture(bc);
+        var bd = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.75, 0.04), [wood, wood, wood, wood, new THREE.MeshLambertMaterial({ map: bt }), wood]);
+        bd.position.set(-2.6, 1.3, 2.2); bd.rotation.y = 0.35; g.add(bd);
+        box(0.08, 1.3, 0.08, -2.6, 0.65, 2.17, grey);
+        g.position.set(x, 0, z); g.rotation.y = yaw;
+        g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        World.scene.add(g); this.props.push(g);
+    },
     _scenes: function () {
         var P = Math.PI, D = 0.22, i;
         /* -- Jamaica Beach bait camp: lines in the canal off the deck; the bait man and a customer at the ice box -- */
@@ -27665,6 +27702,19 @@ var Countryside = {
             this._person(fx + 18, fz - sd * 14, 0.3 + i, 0, i % 2 ? 'farm2' : 'farm1', { posture: i % 3 === 0 ? 'kneel' : 'stand', activity: 'garden' });
             if (i % 2 === 0) { this._thing('line', fx + 6, fz - sd * 8, 0, 0); this._person(fx + 4, fz - sd * 7.3, 0, 0, i % 4 ? 'gal2' : 'gal1', { activity: 'reach' }); }
         }
+        /* -- 61st Street: Big Tex Burgers at the window, the Last Resort's manager out front -- */
+        this._person(-842.6, 155.3, P, 0, 'bar2', { activity: 'drink', carrying: 'cup' });
+        this._person(-838.9, 155.25, P + 0.2, 0, 'gal2', { activity: 'talk' });
+        this._person(-837.8, 155.9, -P / 2 - 0.4, 0, 'fish3', { activity: 'laugh' });
+        this._person(-832.6, 158.2, -P / 2, 0, 'gal1', { activity: 'flirt' });
+        this._person(-833.9, 158.3, P / 2, 0, 'bar3', { activity: 'flirt' });
+        this._person(-848.4, 157.6, 0.5, 0, 'gal3', { activity: 'hips' });
+        this._person(-851.6, 21, -P / 2, 0, 'old1', { posture: 'sit', activity: 'read', carrying: 'book' }, 'chair');
+        /* -- a watermelon stand on the farm road: the farmer in the shade, a customer thumping a melon -- */
+        try { this._stand(-2470, -1582.5, 0); } catch (e) { if (window.console) { console.warn('stand', e); } }
+        this._person(-2470.9, -1584.2, 0, 0, 'farm2', { posture: 'sit', activity: 'idle' }, 'crate');
+        this._person(-2468.6, -1580.4, P - 0.3, 0, 'gal1', { activity: 'reach' });
+        this._person(-2467.4, -1579.8, P + 0.5, 0, 'farm1', { activity: 'talk' });
         /* -- the pier: the men who stood holding a stick now fish -- */
         for (i = 0; i < Tableau.live.length; i++) {
             var L = Tableau.live[i], p = L.wrap.position;
@@ -27845,18 +27895,19 @@ var Countryside = {
             var amp = gait ? 0.32 + run * 0.35 : 0;
             var a = Math.sin(p) * amp, lift = gait ? Math.max(0, Math.cos(p)) * (0.55 + run * 0.6) : 0;
             /* folded under: forelegs tucked back, hind legs forward under the belly */
-            a = a * (1 - low) + low * (front ? 1.35 : -1.25);
-            var b = lift * (1 - low) + low * (front ? 2.4 : 2.3);
+            /* folded under: the upper leg forward and down beneath the chest or belly, the cannon tucked back */
+            a = a * (1 - low) + low * (front ? -0.9 : -1.3);
+            var b = lift * (1 - low);
             m.e.set(a, 0, side * low * 0.15, 'XYZ'); m.q.setFromEuler(m.e); m.v.set(L[0], L[1], L[2]);
             m.t.compose(m.v, m.q, m.s).premultiply(m.b);
             M.legU.setMatrixAt(i * 4 + k, m.t);
-            m.e.set(front ? b : -b * 0.9, 0, 0, 'XYZ'); m.q.setFromEuler(m.e); m.v.set(0, -0.5, 0);
+            m.e.set((front ? b : -b * 0.9) + low * (front ? 2.47 : 2.7), 0, 0, 'XYZ'); m.q.setFromEuler(m.e); m.v.set(0, -0.5, 0);
             m.u.compose(m.v, m.q, m.s).premultiply(m.t);
             M.legL.setMatrixAt(i * 4 + k, m.u);
         }
         /* the tail: hangs, swishes at the flies */
         var sw = Math.sin(c.t * 2.3) * 0.08 + (c.tail < 1.2 ? Math.sin(c.tail * 9) * 0.55 * Math.sin(c.tail / 1.2 * Math.PI) : 0);
-        m.e.set(0.12 + run * 0.9 + low * 0.2, 0, sw, 'XYZ'); m.q.setFromEuler(m.e); m.v.set(0, 1.26, -0.98);
+        m.e.set(0.12 + run * 0.9 + low * 0.45, 0, sw * (1 - low * 0.6), 'XYZ'); m.q.setFromEuler(m.e); m.v.set(0, 1.26, -0.98);
         m.t.compose(m.v, m.q, m.s).premultiply(m.b);
         M.tail.setMatrixAt(i, m.t);
     },
@@ -27919,7 +27970,8 @@ var Countryside = {
                 if (tx * tx + tz * tz < 1 || c.t > 20) { c.st = 'graze'; c.t = 0; want = 0; }
                 break;
             case 'lie':
-                lowT = 1; wantHead = 0.15 + Math.sin(c.chew * 1.9) * 0.03; wantYaw = Math.sin(c.t * 0.2 + c.ph) * 0.4;
+                /* chewing the cud, head up off the grass */
+                lowT = 1; wantHead = -0.32 + Math.sin(c.chew * 1.9) * 0.03; wantYaw = Math.sin(c.t * 0.2 + c.ph) * 0.4;
                 if (c.t > 25 + (c.ph * 5) % 30) { c.st = 'graze'; c.t = 0; }
                 break;
             case 'flee':
@@ -27997,6 +28049,307 @@ var Countryside = {
     deserialize: function () {}
 };
 SV.registerModule('countryside', Countryside);
+
+/* ==========================================================================
+   BIRDS (v254) - laughing gulls wheeling over the surf, the pier and the
+   wharf, and loafing on the sand; great egrets stalking the rice paddies and
+   the bait-camp canal; cattle egrets (new to Texas in the fifties) riding
+   along with the herds. Instanced: three bodies and six wings for the lot.
+   They fly off when you walk up, when a car comes fast, or at a shot, and
+   come back down a little way off.
+   ========================================================================== */
+var Birds = {
+    list: [], M: null,
+    SP: {
+        gull:   { off: 0.17, speed: 9, scare: 6, flapHz: 3.1, glide: true,  fold: 1.45, foldS: 0.55 },
+        egret:  { off: 0.55, speed: 7, scare: 15, flapHz: 2.2, glide: false, fold: 1.52, foldS: 0.36 },
+        cattle: { off: 0.3,  speed: 7, scare: 5, flapHz: 3.4, glide: false, fold: 1.52, foldS: 0.4 }
+    },
+    init: function () {
+        var self = this;
+        SV.bus.on('combat:shot', function (e) { if (e && e.pos) { self.scare(e.pos.x, e.pos.z, (e.noise || 60) * 1.4); } });
+    },
+    /* ---------------------------------------------------------- the shapes */
+    _gullGeo: function () {
+        var S = function () { return new THREE.SphereGeometry(1, 12, 8); }, W = [0.95, 0.95, 0.93], G = [0.6, 0.64, 0.68], K = [0.06, 0.06, 0.07];
+        return Countryside._geo([
+            { g: S(), s: [0.075, 0.075, 0.2], t: [0, 0, 0], c: W },
+            { g: S(), s: [0.068, 0.03, 0.15], t: [0, 0.048, -0.03], c: G },
+            { g: S(), s: [0.05, 0.016, 0.08], t: [0, 0.012, -0.2], c: W },
+            /* the laughing gull's black hood, its dark-red bill */
+            { g: S(), s: [0.052, 0.054, 0.062], t: [0, 0.075, 0.19], c: [0.16, 0.15, 0.16] },
+            { g: new THREE.ConeGeometry(0.013, 0.065, 6), r: [Math.PI / 2, 0, 0], t: [0, 0.066, 0.272], c: [0.45, 0.1, 0.1] },
+            { g: new THREE.CylinderGeometry(0.006, 0.006, 0.12, 4), t: [0.025, -0.11, 0], c: [0.3, 0.2, 0.2] },
+            { g: new THREE.CylinderGeometry(0.006, 0.006, 0.12, 4), t: [-0.025, -0.11, 0], c: [0.3, 0.2, 0.2] }
+        ]);
+    },
+    _gullWing: function (side) {
+        var S = function () { return new THREE.SphereGeometry(1, 10, 6); }, G = [0.6, 0.64, 0.68];
+        return Countryside._geo([
+            { g: S(), s: [0.3, 0.012, 0.085], t: [side * 0.3, 0, -0.01], c: G },
+            { g: S(), s: [0.12, 0.01, 0.05], t: [side * 0.56, 0, -0.04], c: [0.08, 0.08, 0.09] },
+            { g: S(), s: [0.22, 0.008, 0.03], t: [side * 0.3, -0.002, -0.08], c: [0.92, 0.92, 0.9] }
+        ]);
+    },
+    _egretGeo: function (cattle) {
+        var S = function () { return new THREE.SphereGeometry(1, 12, 8); }, W = [0.97, 0.97, 0.95], V = function (x, y, z) { return new THREE.Vector3(x, y, z); };
+        var tube = function (pts, r) { return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, r, 7, false); };
+        if (!cattle) {
+            /* the great egret: tall, slender, the neck in a long S, a yellow dagger of a bill, black legs */
+            return Countryside._geo([
+                { g: S(), s: [0.085, 0.095, 0.21], t: [0, 0, 0], r: [-0.12, 0, 0], c: W },
+                { g: S(), s: [0.055, 0.02, 0.12], t: [0, -0.005, -0.22], c: W },
+                { g: tube([V(0, 0.03, 0.13), V(0, 0.17, 0.2), V(0, 0.3, 0.12), V(0, 0.43, 0.15), V(0, 0.5, 0.22)], 0.022), t: [0, 0, 0], c: W },
+                { g: S(), s: [0.028, 0.032, 0.058], t: [0, 0.505, 0.245], c: W },
+                { g: new THREE.ConeGeometry(0.011, 0.14, 6), r: [Math.PI / 2 + 0.08, 0, 0], t: [0, 0.497, 0.365], c: [0.95, 0.78, 0.18] },
+                { g: new THREE.CylinderGeometry(0.008, 0.007, 0.5, 5), t: [0.028, -0.31, 0], c: [0.06, 0.06, 0.06] },
+                { g: new THREE.CylinderGeometry(0.008, 0.007, 0.5, 5), t: [-0.028, -0.31, 0], c: [0.06, 0.06, 0.06] }
+            ]);
+        }
+        /* the cattle egret: stocky and hunched, the short thick neck drawn in, buff on the crown, breast and back */
+        var buff = [0.93, 0.76, 0.48], leg = [0.62, 0.5, 0.26];
+        return Countryside._geo([
+            { g: S(), s: [0.06, 0.068, 0.13], t: [0, 0, 0], r: [-0.25, 0, 0], c: function (x, y, z) { return y > 0.035 ? buff : W; } },
+            { g: S(), s: [0.04, 0.015, 0.07], t: [0, -0.01, -0.13], c: W },
+            { g: tube([V(0, 0.03, 0.08), V(0, 0.1, 0.1), V(0, 0.14, 0.11), V(0, 0.16, 0.14)], 0.028), t: [0, 0, 0], c: buff },
+            { g: S(), s: [0.033, 0.034, 0.042], t: [0, 0.17, 0.155], c: function (x, y, z) { return y > 0.18 ? buff : W; } },
+            { g: new THREE.ConeGeometry(0.01, 0.06, 6), r: [Math.PI / 2 + 0.1, 0, 0], t: [0, 0.163, 0.215], c: [0.95, 0.62, 0.2] },
+            { g: new THREE.CylinderGeometry(0.007, 0.006, 0.26, 5), t: [0.02, -0.17, 0], c: leg },
+            { g: new THREE.CylinderGeometry(0.007, 0.006, 0.26, 5), t: [-0.02, -0.17, 0], c: leg }
+        ]);
+    },
+    _egretWing: function (side, cattle) {
+        var S = function () { return new THREE.SphereGeometry(1, 10, 6); }, k = cattle ? 0.62 : 1;
+        return Countryside._geo([
+            { g: S(), s: [0.42 * k, 0.013 * k, 0.13 * k], t: [side * 0.4 * k, 0, -0.02 * k], c: [0.96, 0.96, 0.94] },
+            { g: S(), s: [0.16 * k, 0.01 * k, 0.08 * k], t: [side * 0.76 * k, 0, -0.05 * k], c: [0.94, 0.94, 0.92] }
+        ]);
+    },
+    /* ---------------------------------------------------------- the places */
+    _shore: function (x) {
+        /* walking south to the Gulf from the island's spine: the first water */
+        var z, land = false;
+        for (z = -200; z < 900; z += 3) {
+            var w = Water.isWater(x, z);
+            if (!w) { land = true; } else if (land) { return z; }
+        }
+        return null;
+    },
+    _add: function (sp, x, y, z, home) {
+        var b = { sp: sp, x: x, y: y, z: z, yaw: Math.random() * 6.283, pitch: 0, roll: 0, st: home.circle ? 'fly' : 'ground', t: Math.random() * 10,
+                  ph: Math.random() * 6.283, fold: home.circle ? 0 : 1, spd: home.circle ? this.SP[sp].speed : 0, home: home, gy: 0, peck: 0, tx: x, tz: z, ty: y };
+        if (b.st === 'ground') { b.gy = World.groundY(x, z) || 0; b.y = b.gy + this.SP[sp].off; }
+        this.list.push(b);
+        return b;
+    },
+    _flock: function (sp, cx, cz, r, h, n) {
+        var i, c = { cx: cx, cz: cz, r: r, h: h, dir: Math.random() < 0.5 ? 1 : -1 };
+        for (i = 0; i < n; i++) {
+            var a = Math.random() * 6.283, rr = r * (0.6 + Math.random() * 0.6);
+            var b = this._add(sp, cx + Math.cos(a) * rr, h + (Math.random() - 0.5) * 6, cz + Math.sin(a) * rr, { circle: c, rr: rr, a: a, hh: (Math.random() - 0.5) * 6 });
+            b.spd = this.SP[sp].speed * (0.85 + Math.random() * 0.3);
+        }
+    },
+    _ground: function (sp, cx, cz, r, n, ok) {
+        var i, k = 0;
+        for (i = 0; i < n * 4 && k < n; i++) {
+            var x = cx + (Math.random() - 0.5) * 2 * r, z = cz + (Math.random() - 0.5) * 2 * r;
+            if (ok && !ok(x, z)) { continue; }
+            this._add(sp, x, 0, z, { spot: [cx, cz, r], ok: ok });
+            k++;
+        }
+    },
+    _places: function () {
+        var self = this, i, x;
+        var sand = function (x, z) { return !Water.isWater(x, z) && City._onLand(x, z) && !(Roads.onRoad && Roads.onRoad(x, z)); };
+        /* the Gulf beach: loafing flocks on the sand, wheeling ones over the surf */
+        var XS = [-300, 100, 420, 700, 940, -1100, -1800, -2600, -3300, -4100, -4900, -5600, -6300];
+        for (i = 0; i < XS.length; i++) {
+            var sz = this._shore(XS[i]);
+            if (sz === null) { continue; }
+            this._flock('gull', XS[i] + 30, sz + 18, 22 + Math.random() * 14, 9 + Math.random() * 9, 5 + (i % 4));
+            if (i % 2 === 0 || XS[i] < -1000) { this._ground('gull', XS[i], sz - 4, 7, 5 + (i % 3) * 2, sand); }
+        }
+        /* the pier, the wharf, the bait camp: where the scraps are */
+        this._flock('gull', 250, 505, 26, 13, 9);
+        this._flock('gull', -20, -75, 22, 12, 8);
+        this._flock('gull', 330, -70, 30, 15, 7);
+        this._flock('gull', -4740, 292, 16, 9, 5);
+        this._ground('gull', 250, 492, 8, 5, function (x, z) { return x > 238 && x < 262 && z > 482 && z < 520; });
+        this._ground('gull', -4752, 300, 5, 3, function (x, z) { return x > -4763 && x < -4746 && z > 295 && z < 305; });
+        /* great egrets: stalking the rice paddies and the canal bank */
+        var man = World.manifest || [], fields = [], f;
+        for (i = 0; i < man.length; i++) { f = man[i]; if (f.color === 0x4a6a6a && f.w > 100 && f.y < 0.1) { fields.push(f); } }
+        for (i = 0; i < fields.length && i < 16; i += (fields.length > 16 ? 2 : 1)) {
+            f = fields[i];
+            this._ground('egret', f.x, f.z, Math.min(f.w, f.d) * 0.4, 1 + (i % 3), null);
+        }
+        this._ground('egret', -4731, 290, 4, 2, function (x, z) { return !Water.isWater(x, z); });
+        /* cattle egrets with the herds */
+        for (i = 0; i < Countryside.herds.length; i++) {
+            var H = Countryside.herds[i], n = 2 + (i % 3), k;
+            for (k = 0; k < n && k < H.cows.length; k++) {
+                var cow = H.cows[(k * 3 + i) % H.cows.length];
+                var b = this._add('cattle', cow.x + 1.5, 0, cow.z + 1.2, { cow: cow, herd: H, dx: (Math.random() - 0.5) * 3, dz: (Math.random() - 0.5) * 3 });
+            }
+        }
+    },
+    _meshes: function () {
+        var mat = new THREE.MeshLambertMaterial({ vertexColors: true }), n = { gull: 0, egret: 0, cattle: 0 }, self = this;
+        this.list.forEach(function (b) { b.i = n[b.sp]++; });
+        var mk = function (geo, c) { var m = new THREE.InstancedMesh(geo, mat, Math.max(1, c)); m.count = c; m.frustumCulled = false; m.castShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); World.scene.add(m); return m; };
+        this.M = {
+            gull: { b: mk(this._gullGeo(), n.gull), l: mk(this._gullWing(1), n.gull), r: mk(this._gullWing(-1), n.gull) },
+            egret: { b: mk(this._egretGeo(false), n.egret), l: mk(this._egretWing(1, false), n.egret), r: mk(this._egretWing(-1, false), n.egret) },
+            cattle: { b: mk(this._egretGeo(true), n.cattle), l: mk(this._egretWing(1, true), n.cattle), r: mk(this._egretWing(-1, true), n.cattle) }
+        };
+        this._m = { b: new THREE.Matrix4(), w: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(0, 0, 0, 'YXZ'), e2: new THREE.Euler(0, 0, 0, 'ZYX'), v: new THREE.Vector3(), s: new THREE.Vector3(1, 1, 1) };
+    },
+    build: function () {
+        if (this._built) { return; }
+        this._built = true;
+        try { this._places(); this._meshes(); var self = this; this.list.forEach(function (b) { self._pose(b); }); this._flush(); }
+        catch (e) { if (window.console) { console.warn('birds', e); } }
+    },
+    _flush: function () { var k; for (k in this.M) { if (this.M.hasOwnProperty(k)) { this.M[k].b.instanceMatrix.needsUpdate = true; this.M[k].l.instanceMatrix.needsUpdate = true; this.M[k].r.instanceMatrix.needsUpdate = true; } } },
+    _pose: function (b) {
+        var m = this._m, M = this.M[b.sp], P = this.SP[b.sp];
+        m.e.set(b.pitch + (b.peck > 0 ? Math.sin(Math.min(1, b.peck) * Math.PI) * 0.55 : 0), b.yaw, b.roll, 'YXZ'); m.q.setFromEuler(m.e);
+        m.v.set(b.x, b.y, b.z); m.s.set(1, 1, 1);
+        m.b.compose(m.v, m.q, m.s);
+        M.b.setMatrixAt(b.i, m.b);
+        /* the wings: beat about the body's long axis; folded, swung back along the flanks */
+        var f = b.fold, a = (P.glide && b.glide ? 0.08 + Math.sin(b.ph * 0.3) * 0.03 : Math.sin(b.ph) * (b.sp === 'gull' ? 0.75 : 0.85)) * (1 - f) - f * 0.05;
+        var sc = 1 - (1 - P.foldS) * f, sh = b.sp === 'gull' ? 0.05 : (b.sp === 'egret' ? 0.07 : 0.045);
+        var s2, side;
+        for (s2 = 0; s2 < 2; s2++) {
+            side = s2 ? -1 : 1;
+            m.e2.set(0, side * f * P.fold, side * a, 'ZYX'); m.q.setFromEuler(m.e2);
+            /* folded, the chord shrinks to the flank so the wing lies flat along the back instead of fanning out */
+            m.v.set(side * sh * (1 - f * 0.7), 0.03 * (1 - f) + (b.sp === 'gull' ? 0.022 : 0.03) * f, 0.03 - f * 0.03); m.s.set(sc, 1, 1 - 0.62 * f);
+            m.w.compose(m.v, m.q, m.s).premultiply(m.b);
+            (s2 ? M.r : M.l).setMatrixAt(b.i, m.w);
+        }
+    },
+    scare: function (x, z, r) {
+        var i, b;
+        for (i = 0; i < this.list.length; i++) {
+            b = this.list[i];
+            if (b.st === 'ground' || b.st === 'land') { var dx = b.x - x, dz = b.z - z; if (dx * dx + dz * dz < r * r) { this._takeOff(b, dx, dz); } }
+        }
+    },
+    _takeOff: function (b, ax, az) {
+        /* away from the trouble, then back down somewhere near home (gulls join the wheel for a while) */
+        var d = Math.sqrt(ax * ax + az * az) || 1, h = b.home;
+        b.st = 'fly'; b.t = 0; b.spd = this.SP[b.sp].speed * 0.5;
+        b.yaw = Math.atan2(ax / d, az / d) + (Math.random() - 0.5) * 0.6;
+        var far = b.sp === 'egret' ? 60 + Math.random() * 60 : b.sp === 'gull' ? 30 + Math.random() * 40 : 18 + Math.random() * 20;
+        b.tx = b.x + ax / d * far; b.tz = b.z + az / d * far; b.ty = b.y + (b.sp === 'egret' ? 9 : 7);
+        b.away = 6 + Math.random() * (b.sp === 'gull' ? 20 : 8);
+    },
+    _landSpot: function (b) {
+        var h = b.home, k, x, z;
+        if (h.cow) { x = h.cow.x + h.dx; z = h.cow.z + h.dz; if (!Water.isWater(x, z)) { b.tx = x; b.tz = z; return true; } }
+        if (h.spot) {
+            for (k = 0; k < 8; k++) {
+                x = h.spot[0] + (Math.random() - 0.5) * 2 * h.spot[2] * (b.sp === 'egret' ? 1.6 : 1.2); z = h.spot[1] + (Math.random() - 0.5) * 2 * h.spot[2] * (b.sp === 'egret' ? 1.6 : 1.2);
+                if (!h.ok || h.ok(x, z)) { b.tx = x; b.tz = z; return true; }
+            }
+            b.tx = h.spot[0]; b.tz = h.spot[1]; return true;
+        }
+        return false;
+    },
+    _tick: function (b, dt, P, threat) {
+        var S = this.SP[b.sp], h = b.home, dx, dz, d;
+        b.t += dt;
+        if (b.st === 'ground') {
+            dx = b.x - P.x; dz = b.z - P.z; d = Math.sqrt(dx * dx + dz * dz);
+            if (d < S.scare || (threat && d < 22)) { this._takeOff(b, dx, dz); return; }
+            b.fold = Math.min(1, b.fold + dt * 3);
+            b.pitch += ((b.sp === 'gull' ? -0.05 : 0) - b.pitch) * Math.min(1, dt * 4); b.roll *= 0.9;
+            if (b.peck > 0) { b.peck += dt * 2.2; if (b.peck >= 1) { b.peck = 0; } }
+            /* cattle egrets keep up with their cow; the others potter about */
+            if (h.cow) {
+                var cx = h.cow.x + h.dx - b.x, cz = h.cow.z + h.dz - b.z, cd = Math.sqrt(cx * cx + cz * cz);
+                if (cd > 2.2) { b.tx = h.cow.x + h.dx; b.tz = h.cow.z + h.dz; b.walk = 1.4; }
+                if (cd > 25) { b.st = 'fly'; b.t = 0; b.ty = b.y + 4; b.away = 1; b.spd = 3; return; }
+            } else if (b.t > 3 + (b.ph % 4) && !b.walk) {
+                b.t = 0;
+                if (Math.random() < 0.35) { b.peck = 0.01; }
+                else if (Math.random() < 0.6) { var a = Math.random() * 6.283, r = b.sp === 'egret' ? 2.5 : 1.5; b.tx = b.x + Math.cos(a) * r; b.tz = b.z + Math.sin(a) * r; if (!h.ok || h.ok(b.tx, b.tz)) { b.walk = b.sp === 'egret' ? 0.35 : 0.7; } }
+            }
+            if (b.walk) {
+                var wx = b.tx - b.x, wz = b.tz - b.z, wd = Math.sqrt(wx * wx + wz * wz);
+                if (wd < 0.2) { b.walk = 0; }
+                else {
+                    var ty = Math.atan2(wx, wz), dy = Math.atan2(Math.sin(ty - b.yaw), Math.cos(ty - b.yaw));
+                    b.yaw += Math.max(-1, Math.min(1, dy)) * dt * 5;
+                    /* a stalking egret lifts each foot slowly: the step pulses */
+                    var pulse = b.sp === 'egret' ? Math.max(0, Math.sin(b.t * 4)) * 1.6 : 1;
+                    var st = Math.min(wd, b.walk * pulse * dt);
+                    b.x += Math.sin(b.yaw) * st; b.z += Math.cos(b.yaw) * st;
+                    b.gy = World.groundY(b.x, b.z) || 0;
+                }
+            }
+            b.y = b.gy + S.off + (b.sp === 'gull' && b.walk ? Math.abs(Math.sin(b.t * 14)) * 0.01 : 0);
+            return;
+        }
+        /* in the air */
+        b.fold = Math.max(0, b.fold - dt * 4);
+        var tx, tz, ty, landing = false;
+        if (b.st === 'fly' && h.circle && !(b.away > 0)) {
+            /* the wheel: each gull on its own ring, a little ahead of where it is */
+            var c = h.circle; h.a += dt * c.dir * b.spd / (h.rr || c.r);
+            tx = c.cx + Math.cos(h.a + c.dir * 0.5) * h.rr; tz = c.cz + Math.sin(h.a + c.dir * 0.5) * h.rr; ty = c.h + h.hh + Math.sin(b.t * 0.3 + b.ph) * 2;
+        } else {
+            if (b.away > 0) { b.away -= dt; }
+            if (b.st === 'fly' && !(b.away > 0)) {
+                if (h.circle) { b.away = 0; }
+                else if (this._landSpot(b)) { b.st = 'land'; b.t = 0; }
+            }
+            tx = b.tx; tz = b.tz; ty = b.ty;
+            if (b.st === 'land') {
+                landing = true;
+                var gy = World.groundY(b.tx, b.tz) || 0, lx = b.tx - b.x, lz = b.tz - b.z, ld = Math.sqrt(lx * lx + lz * lz);
+                ty = gy + S.off + Math.min(12, ld * 0.35);
+                if (h.cow) { b.tx = h.cow.x + h.dx; b.tz = h.cow.z + h.dz; }
+                if (ld < 0.6 && b.y < gy + S.off + 0.15) { b.st = 'ground'; b.t = 0; b.gy = gy; b.y = gy + S.off; b.spd = 0; b.walk = 0; b.roll = 0; return; }
+            }
+        }
+        dx = tx - b.x; dz = tz - b.z; d = Math.sqrt(dx * dx + dz * dz);
+        var want = Math.atan2(dx, dz), dyaw = Math.atan2(Math.sin(want - b.yaw), Math.cos(want - b.yaw));
+        var turn = Math.max(-1, Math.min(1, dyaw * 2)) * (landing ? 3 : 1.6);
+        b.yaw += turn * dt;
+        b.roll += (-turn * 0.32 - b.roll) * Math.min(1, dt * 3);
+        var vs = landing ? Math.max(1.2, Math.min(S.speed, d * 0.9)) : S.speed * (b.st === 'fly' && h.circle ? 1 : 1);
+        if (b.t < 1.2 && !landing) { vs = Math.min(vs, 2 + b.t * 6); }
+        b.spd += (vs - b.spd) * Math.min(1, dt * 1.5);
+        var climb = Math.max(-3, Math.min(b.t < 1.5 ? 4.5 : 3, (ty - b.y) * 1.2));
+        b.x += Math.sin(b.yaw) * b.spd * dt; b.z += Math.cos(b.yaw) * b.spd * dt; b.y += climb * dt;
+        b.pitch += (-climb * 0.08 + (landing && d < 4 ? -0.35 : 0) - b.pitch) * Math.min(1, dt * 3);
+        /* gulls glide and give a few beats when they climb or turn hard; the egrets row steadily */
+        b.glide = S.glide && climb < 0.6 && !landing && b.t > 1.5 && (b.t % 5) > 1.4;
+        b.ph += dt * S.flapHz * 6.283 * (b.glide ? 0.4 : (landing && d < 3 ? 1.3 : 1));
+    },
+    update: function (dt) {
+        if (!this._built) { if (Countryside._built) { this.build(); } return; }
+        if (!dt || !this.M) { return; }
+        dt = Math.min(dt, 0.1);
+        var P = Player.pos, cam = Game.camera.position, i, b, moved = false;
+        var V = Player.vehicle || (typeof Vehicles !== 'undefined' && Vehicles.current), threat = Player.driving && V && Math.abs(V.speed || 0) > 6;
+        for (i = 0; i < this.list.length; i++) {
+            b = this.list[i];
+            var cx = b.x - cam.x, cz = b.z - cam.z;
+            if (cx * cx + cz * cz > 340 * 340) { continue; }
+            this._tick(b, dt, P, threat);
+            this._pose(b); moved = true;
+        }
+        if (moved) { this._flush(); }
+    },
+    serialize: function () { return {}; },
+    deserialize: function () {}
+};
+SV.registerModule('birds', Birds);
 
 /* ===== 27c_fishing.js ===== */
 /* ==========================================================================
