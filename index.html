@@ -26426,6 +26426,7 @@ var Properties = {
         case 'radio': return (this._radioHome === h && Radio.houseMode) ? 'LIFT THE NEEDLE' : 'PUT A RECORD ON';
         case 'fridge': return own ? 'A COLD BEER FROM THE ICEBOX' : 'THE ICEBOX  ·  BUY THE HOUSE FIRST';
         case 'bed': return own ? 'SLEEP  ·  SAVE THE GAME' : 'THE BED  ·  BUY THE HOUSE FIRST';
+        case 'sofa': return h.tvOn ? 'SIT DOWN AND WATCH' : 'SIT ON THE SOFA';
         }
         return '';
     },
@@ -26444,14 +26445,21 @@ var Properties = {
             if (!own) { SV.bus.emit('hud:note', { text: 'NOT YOUR ICEBOX' }); return; }
             if (SV.clock.elapsed - (this._beerT || -999) < 60) { SV.bus.emit('hud:note', { text: 'ONE IS PLENTY' }); return; }
             this._beerT = SV.clock.elapsed;
-            Player.health = Math.min(Player.maxHealth, Player.health + 30);
-            SV.bus.emit('hud:note', { text: 'A COLD ONE  ·  +30 HEALTH' });
+            this._poseStart('drink', it.at, it.face, it.at, { end: 5.8, cbAt: 2.6, cb: function () {
+                Player.health = Math.min(Player.maxHealth, Player.health + 30);
+                SV.bus.emit('hud:note', { text: 'A COLD ONE  ·  +30 HEALTH' });
+            } });
         } else if (it.k === 'bed') {
             if (!own) { SV.bus.emit('hud:note', { text: 'BUY THE HOUSE AND THE BED COMES WITH IT  ·  $' + h.p.price }); return; }
-            this._sleep(h);
+            var selfB = this;
+            this._poseStart('lie', it.seat, it.face, it.at, { via: it.side, cbAt: 3.4, cb: function () { selfB._sleep(h); } });
+        } else if (it.k === 'sofa') {
+            this._poseStart('sit', it.seat, it.face, it.at, {});
+            if (h.tvOn) { SV.bus.emit('hud:note', { text: 'MOVE TO GET UP' }); }
         }
     },
     _itemTick: function (busy, dt) {
+        if (this._pose) { this._poseTick(dt, busy); return; }
         var h = busy ? null : this._estateAt(Player.pos.x, Player.pos.z), it = null, bd = 1.15 * 1.15, i;
         if (h && !this._near && h.p.items) {
             for (i = 0; i < h.p.items.length; i++) {
@@ -26577,6 +26585,156 @@ var Properties = {
         try { SV.Save.save(); } catch (e) { /* storage blocked */ }
     },
 
+    /* v248: at home in the body - sat on the sofa, lying on the bed, a beer from the icebox.
+       The rig is posed after its walk cycle; the Kynd body takes the pose from the rig. */
+    _poseStart: function (kind, at, face, back, o) {
+        var P = Player;
+        o = o || {};
+        this._pose = { kind: kind, t: 0, x: at[0], z: at[1], yaw: Math.atan2(face[0] - at[0], face[1] - at[1]),
+                       back: back, sx: P.pos.x, sz: P.pos.z, sy: P.yaw, out: 0, end: o.end || 0, cbAt: o.cbAt || 0, cb: o.cb || null, fired: false, via: o.via || null,
+                       st: { posture: 'stand', activity: 'idle', carrying: null, moving: false, running: false, distanceWalked: 0, lieHeight: 0, riding: false, tucked: false } };
+        if (o.via) { this._pose.vx = o.via[0]; this._pose.vz = o.via[1]; }
+        P.controlLock = true; P.vel.set(0, 0, 0); P.speed01 = 0; P.aiming = false;
+        this._nearItem = null;
+        SV.bus.emit('vehicle:prompt', '');
+    },
+    _kyndOn: function () { var R = Player.rig; return !!(R && R._kynd && R._kynd.on && R._kynd.av && R._kynd.av.animate); },
+    _kyndState: function (p) {
+        if (!this._kyndOn()) { return; }
+        var st = p.st, t = p.t;
+        /* Kynd's own clock for this body, set so the first sip comes as the bottle is opened (a cycle
+           that is neither a skipped one nor short), and sleep and breath run on from there */
+        if (p.base === undefined) {
+            var av = Player.rig._kynd.av, sd = av.seed || 0, h = function (n, q) { var v = Math.sin(n * 12.9898 + q * 78.233) * 43758.5453; return v - Math.floor(v); }, n;
+            for (n = 3; n < 80; n++) { if (h(n, 5) >= 0.18 && h(n, 6) < 0.3) { break; } }
+            p.base = n * 6.2 - sd - 0.9;
+        }
+        st.time = p.base + t;
+        if (t < 0.5) { st.posture = 'stand'; st.activity = 'idle'; st.carrying = null; return; }
+        if (p.kind === 'sit') { st.posture = 'sit'; st.activity = 'idle'; }
+        else if (p.kind === 'lie') { st.posture = t < 0.9 ? 'sit' : 'lie'; st.lieHeight = 0.6; st.activity = t > 2.4 ? 'sleep' : 'idle'; }
+        else if (p.kind === 'drink') { st.posture = 'stand'; st.carrying = 'cup'; st.activity = t > 0.9 ? 'drink' : 'idle'; }
+    },
+    /* a beer, not a teacup: the bottle stands in the cup's place in the hand, its mouth where the rim was */
+    _bottleCup: function (av) {
+        var cup = av.props && av.props.get && av.props.get('cup');
+        if (!cup || cup._beer) { return; }
+        cup._beer = true;
+        cup.children.forEach(function (c) { c.visible = false; });
+        var glass = new THREE.MeshStandardMaterial({ color: 0x3a1e08, roughness: 0.18, metalness: 0.05, transparent: true, opacity: 0.92 });
+        var label = new THREE.MeshStandardMaterial({ color: 0xe8dcb8, roughness: 0.75 }), cap = new THREE.MeshStandardMaterial({ color: 0xb8a060, roughness: 0.35, metalness: 0.6 });
+        var g = new THREE.Group(), add = function (geo, m, y) { var o = new THREE.Mesh(geo, m); o.position.y = y; o.castShadow = true; o.userData.keep = true; g.add(o); return o; };
+        add(new THREE.CylinderGeometry(0.03, 0.031, 0.12, 14), glass, -0.065);
+        add(new THREE.CylinderGeometry(0.0312, 0.0312, 0.055, 14), label, -0.07);
+        add(new THREE.CylinderGeometry(0.012, 0.03, 0.045, 14), glass, 0.0175);
+        add(new THREE.CylinderGeometry(0.0115, 0.012, 0.03, 10), glass, 0.055);
+        add(new THREE.CylinderGeometry(0.0135, 0.0135, 0.008, 10), cap, 0.07);
+        g.position.y = 0.06;   /* the neck past the fist, to the lips */
+        cup.add(g);
+    },
+    _poseEnd: function () { if (this._pose && !this._pose.out) { this._pose.out = 0.0001; } },
+    _poseTick: function (dt, busy) {
+        var p = this._pose, P = Player, k;
+        p.t += dt;
+        var KO = this._kyndOn(), OUT = KO ? (p.kind === 'drink' ? 0.5 : 1.1) : 0.4, IN = 0.5;
+        if (p.out) {
+            p.out += dt;
+            /* standing up first, then the step away (off the bed: back to its side) */
+            k = Math.max(0, Math.min(1, (p.out - OUT * 0.45) / (OUT * 0.55))); k = k * k * (3 - 2 * k);
+            var bx = p.via ? p.vx : p.back[0], bz = p.via ? p.vz : p.back[1];
+            P.pos.x = p.x + (bx - p.x) * k; P.pos.z = p.z + (bz - p.z) * k; P.speed01 = (k > 0 && k < 1) ? 0.3 : 0;
+            p.st.posture = 'stand'; p.st.activity = 'idle'; p.st.carrying = null; p.st.lieHeight = 0;
+            if (p.out >= OUT) {
+                P.controlLock = false; P.speed01 = 0;
+                var R = P.rig; R.root.rotation.x = 0; R.root.rotation.order = 'XYZ';
+                if (this._bottle && this._bottle.parent) { this._bottle.parent.remove(this._bottle); }
+                /* settle the body standing before the rig has it back */
+                if (R._kynd && R._kynd.own) { try { R._kynd.av.animate(p.st, SV.clock.elapsed, 1); } catch (e) { } R._kynd.own = null; }
+                this._pose = null;
+            }
+            return;
+        }
+        /* walk into the place, turning to face the way the pose faces (by the bed's side first) */
+        k = Math.min(1, p.t / IN); var ke = k * k * (3 - 2 * k);
+        var tx = p.via ? p.vx : p.x, tz = p.via ? p.vz : p.z;
+        P.pos.x = p.sx + (tx - p.sx) * ke; P.pos.z = p.sz + (tz - p.sz) * ke;
+        var dy = Math.atan2(Math.sin(p.yaw - p.sy), Math.cos(p.yaw - p.sy));
+        P.yaw = p.sy + dy * ke; P.vel.set(0, 0, 0); P.speed01 = k < 1 ? 0.3 : 0;
+        if (p.via && k >= 1) {
+            /* onto the bed: the body lowers onto it while it slides across to the pillow */
+            var kb = Math.min(1, (p.t - IN) / 0.9); kb = kb * kb * (3 - 2 * kb);
+            P.pos.x = p.vx + (p.x - p.vx) * kb; P.pos.z = p.vz + (p.z - p.vz) * kb;
+        }
+        this._kyndState(p);
+        if (p.cb && !p.fired && p.t > p.cbAt) { p.fired = true; p.cb(); }
+        if (p.end && p.t > p.end) { this._poseEnd(); return; }
+        if (busy || P.isDead()) { this._poseEnd(); return; }
+        if (p.t > 0.6 && (Input.moveMag() > 0.4 || Input.pressed('interact') || Input.pressed('roll'))) { Input.eat('interact'); this._poseEnd(); }
+    },
+    _bottleMesh: function () {
+        if (!this._bottle) {
+            var g = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: 0x4a2a10, roughness: 0.25, metalness: 0.1 });
+            var b = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.034, 0.15, 10), m); b.position.y = 0.0;
+            var n = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 0.08, 8), m); n.position.y = 0.11;
+            var l = new THREE.Mesh(new THREE.CylinderGeometry(0.0345, 0.0345, 0.06, 10), new THREE.MeshStandardMaterial({ color: 0xe8dcc0, roughness: 0.8 })); l.position.y = -0.01;
+            g.add(b); g.add(n); g.add(l);
+            g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; } });
+            this._bottle = g;
+        }
+        return this._bottle;
+    },
+    /* called by the player's rig after the walk cycle: blend toward the pose */
+    _poseRig: function (R) {
+        var p = this._pose; if (!p) { return false; }
+        if (this._kyndOn()) {
+            var walking = !p.out && p.t < 0.5;
+            if (p.kind === 'drink') { this._bottleCup(R._kynd.av); }
+            R._kynd.own = walking ? null : p.st;
+            var bare = p.kind === 'lie' && !p.out && p.t > 1.3, av = R._kynd.av, mi;
+            if (bare !== !!p.bare) { p.bare = bare; for (mi = 0; mi < av.meshes.length; mi++) { if (av.meshes[mi].name === 'hat') { av.meshes[mi].visible = !bare; } } }
+            R.gun.visible = false;
+            R.root.rotation.order = 'XYZ'; R.root.rotation.x = 0;
+            return !walking;
+        }
+        var w = p.out ? Math.max(0, 1 - p.out / 0.4) : Math.min(1, p.t / 0.45);
+        w = w * w * (3 - 2 * w);
+        var T = [], t = p.t, tilt = 0, lift = 0, sm = function (a) { a = Math.max(0, Math.min(1, a)); return a * a * (3 - 2 * a); };
+        var A = function (o, ax, v) { T.push([o, ax, v]); };
+        if (p.kind === 'sit') {
+            A(R.hips.position, 'y', 0.53); A(R.hips.rotation, 'x', 0); A(R.hips.rotation, 'z', 0); A(R.torso.rotation, 'x', -0.14);
+            A(R.legL.pivot.rotation, 'x', -1.42); A(R.legR.pivot.rotation, 'x', -1.48); A(R.legL.shin.rotation, 'x', 1.45); A(R.legR.shin.rotation, 'x', 1.55);
+            A(R.legL.pivot.rotation, 'z', 0.1); A(R.legR.pivot.rotation, 'z', -0.07);
+            /* one arm along the back of the sofa, one hand in the lap */
+            A(R.armL.pivot.rotation, 'x', -0.2); A(R.armL.pivot.rotation, 'z', 1.15); A(R.armL.fore.rotation, 'x', -0.35);
+            A(R.armR.pivot.rotation, 'x', -0.55); A(R.armR.pivot.rotation, 'z', -0.1); A(R.armR.fore.rotation, 'x', -1.0);
+            A(R.head.rotation, 'x', 0.04 + Math.sin(t * 0.3) * 0.03);
+        } else if (p.kind === 'lie') {
+            tilt = -Math.PI / 2; lift = 0.7;
+            A(R.hips.position, 'y', 0.92); A(R.hips.rotation, 'x', 0); A(R.hips.rotation, 'z', 0); A(R.torso.rotation, 'x', 0.02 * Math.sin(t * 1.1));
+            A(R.legL.pivot.rotation, 'x', -0.05); A(R.legL.shin.rotation, 'x', 0.1); A(R.legR.pivot.rotation, 'x', -0.7); A(R.legR.shin.rotation, 'x', 1.3);
+            A(R.armL.pivot.rotation, 'x', -2.7); A(R.armR.pivot.rotation, 'x', -2.7); A(R.armL.fore.rotation, 'x', -2.2); A(R.armR.fore.rotation, 'x', -2.2);
+            A(R.armL.pivot.rotation, 'z', 0.5); A(R.armR.pivot.rotation, 'z', -0.5); A(R.head.rotation, 'x', -0.25);
+        } else if (p.kind === 'drink') {
+            /* up to the mouth, the head goes back, down again */
+            var up = sm((t - 0.15) / 0.55) * (1 - sm((t - 2.3) / 0.5)), tip = sm((t - 0.75) / 0.4) * (1 - sm((t - 2.0) / 0.35));
+            A(R.armR.pivot.rotation, 'x', -0.15 - up * 0.72 - tip * 0.12); A(R.armR.pivot.rotation, 'y', -up * 0.8); A(R.armR.pivot.rotation, 'z', -0.08 + up * 0.15);
+            A(R.armR.fore.rotation, 'x', -0.4 - up * 1.95);
+            A(R.head.rotation, 'x', -tip * 0.38); A(R.torso.rotation, 'x', -tip * 0.06);
+            /* the bottle in the hand */
+            var bt = this._bottleMesh(), hand = R.gun.parent;
+            if (hand && bt.parent !== hand) { hand.add(bt); bt.position.copy(R.gun.position); bt.scale.copy(R.gun.scale); bt.rotation.set(Math.PI / 2, 0, 0); }
+            if (bt.parent) { bt.visible = true; bt.rotation.x = Math.PI / 2 + 0.9 * tip; }
+        }
+        var i, q;
+        for (i = 0; i < T.length; i++) { q = T[i]; q[0][q[1]] += (q[2] - q[0][q[1]]) * w; }
+        R.root.rotation.order = 'YXZ';
+        R.root.rotation.y = Player.yaw;
+        R.root.rotation.x = tilt * w;
+        R.root.position.y += lift * w;
+        R.gun.visible = false;
+        if (p.kind !== 'drink' && this._bottle && this._bottle.parent) { this._bottle.parent.remove(this._bottle); }
+        return true;
+    },
     _sleep: function (h) {
         if (typeof Wanted !== 'undefined' && Wanted.stars > 0) {
             SV.bus.emit('banner:show', { title: 'NOT NOW', sub: 'NOBODY SLEEPS WITH THE LAW OUTSIDE' });
@@ -30659,6 +30817,7 @@ var Landmarks = {
             B(lu, PV / 2, 0.9, 0.42, 2.6, 0, P.sofa, { surface: 'carpet' });
             B(lu - 0.32, PV / 2, 0.26, 0.85, 2.6, 0, P.sofa, NS);
             B(lu, PV / 2 - 1.2, 0.9, 0.62, 0.2, 0, P.sofa, NS); B(lu, PV / 2 + 1.2, 0.9, 0.62, 0.2, 0, P.sofa, NS);
+            items.push({ k: 'sofa', at: wp(lu + 0.95, PV / 2 - 0.45), seat: wp(lu + 0.12, PV / 2 - 0.45), face: wp(lu + 1.0, PV / 2 - 0.45) });
             B(lu + 1.6, PV / 2, 0.7, 0.42, 1.3, 0, 0x5a3a24, { surface: 'wood' });
             var ac;
             for (ac = -1; ac <= 1; ac += 2) {
@@ -30714,7 +30873,7 @@ var Landmarks = {
             B(ku0 + 1.4, kv, 0.6, 0.06, 0.45, 0.93, 0xb8c0c4, NSC);
             B(ku0 + 0.45, kv - 0.02, 0.76, 0.94, 0.68, 0, 0xf4f2ea, NS);
             B(ku0 + 0.45, kv - 0.02, 0.72, 0.02, 0.6, 0.95, 0x1c1c1e, NSC);
-            B(ku1 - 0.45, kv - 0.05, 0.8, 1.75, 0.7, 0, 0xf2f0e8, { surface: 'metal' }); items.push({ k: 'fridge', at: wp(ku1 - 0.45, kv - 0.95) });
+            B(ku1 - 0.45, kv - 0.05, 0.8, 1.75, 0.7, 0, 0xf2f0e8, { surface: 'metal' }); items.push({ k: 'fridge', at: wp(ku1 - 0.45, kv - 0.95), face: wp(ku1 - 0.45, kv - 1.9) });
             B(ku1 - 0.05, kv - 0.42, 0.04, 0.3, 0.04, 1.0, 0xb8c0c4, NSC);
             var kt = (ku0 + ku1) / 2, kvt = (PV + D) / 2 - 0.4;
             B(kt, kvt, 1.1, 0.05, 1.1, 0.74, P.form, NS); B(kt, kvt, 0.1, 0.74, 0.1, 0, 0xb8c0c4, NS);
@@ -30724,7 +30883,7 @@ var Landmarks = {
                 B(cu, cv, 0.42, 0.45, 0.42, 0, 0xb8c0c4, NS); B(cu, cv, 0.44, 0.06, 0.44, 0.45, P.chair, NS);
             }
             /* ---- the bedroom ---- */
-            var bu = W / 4 - 0.6, bv = D - T - 0.05; items.push({ k: 'bed', at: wp(bu, bv - 2.6) });
+            var bu = W / 4 - 0.6, bv = D - T - 0.05; items.push({ k: 'bed', at: wp(bu, bv - 2.6), seat: wp(bu + 0.25, bv - 0.78), face: wp(bu + 0.25, bv - 1.78), side: wp(bu + 1.15, bv - 0.9) });
             B(bu, bv - 0.04, 1.9, 1.15, 0.08, 0, 0x5a3a24, { surface: 'wood' });
             B(bu, bv - 1.12, 1.8, 0.35, 2.1, 0, 0x5a3a24, { surface: 'wood' });
             B(bu, bv - 1.12, 1.7, 0.2, 2.0, 0.35, 0xf0ece0, NS);
@@ -35690,6 +35849,7 @@ var Player = {
             Actor.talk(this.rig, SV.clock.elapsed);
         }
         var R = this.rig;
+        if (typeof Properties !== 'undefined' && Properties._pose && Properties._poseRig(R)) { return; }
         if (this.jumpY > 0) {
             /* knees up, arms out for balance; the lead leg reaches for the
                ground on the way down */
@@ -36511,6 +36671,9 @@ var KyndPeople = {
             /* a dropped hat goes with the body: gone with it, hidden while the light figure stands in */
             if (!rig._kynd.on || !rig.root.visible) { if (rig._kynd.hat) { if (rig.root.visible) { rig._kynd.hat.obj.visible = false; } else { this._hatBack(rig); } } continue; }
             if (rig._kynd.hat) { rig._kynd.hat.obj.visible = true; }
+            /* v248: at home the body moves by Kynd's own animation - sitting down with its weight, lying back,
+               sleeping, a bottle to the lips sip by sip - not the light figure's joints */
+            if (rig._kynd.own) { try { av.animate(rig._kynd.own, rig._kynd.own.time !== undefined ? rig._kynd.own.time : time, dt); } catch (e) { if (window.console) { console.warn('kynd own', e); } rig._kynd.own = null; } continue; }
             var rp = av.rest[this.BI.pelvis];
             av.pelvis.position.set(rp.x + rig.hips.position.x / R, rp.y + (rig.hips.position.y - 0.92) / R, rp.z + rig.hips.position.z / R);
             av.pelvis.quaternion.copy(rig.hips.quaternion);
