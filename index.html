@@ -28351,6 +28351,313 @@ var Birds = {
 };
 SV.registerModule('birds', Birds);
 
+/* ==========================================================================
+   FARMWORK (v255) - the rice country at work, 1959: a red row-crop tractor
+   discing a plowed field with a man up on the seat and a dust cloud rolling
+   off the harrow; a yellow-winged Stearman crop duster laying swaths over
+   the paddies - in low, spray on, pull up, wheel round, back down the next
+   lane; and Holt's, the filling station at the crossroads, with the pump man
+   and two old-timers on the bench.
+   ========================================================================== */
+var Farmwork = {
+    built: false, dust: [], spray: [],
+    PAL: { pump: { shirtsleeves: true, coat: 0xe8e4d8, trousers: 0x2a3448, kit: 'cap', hat: 0x2a3448, skin: 0xc8946a, hair: 0x2a2018 } },
+    init: function () {},
+    update: function (dt) {
+        if (!this.built) { if (Countryside._built) { this.built = true; this._build(); } return; }
+        if (!dt) { return; }
+        dt = Math.min(dt, 0.1);
+        var cam = Game.camera.position;
+        if (this.tr) { this._tractor(dt, cam); }
+        if (this.pl) { this._plane(dt, cam); }
+        this._puffs(dt);
+    },
+    _build: function () {
+        try { this._station(); } catch (e) { if (window.console) { console.warn('farm station', e); } }
+        try { this._makeTractor(); } catch (e) { if (window.console) { console.warn('farm tractor', e); } }
+        try { this._makePlane(); } catch (e) { if (window.console) { console.warn('farm plane', e); } }
+    },
+    _field: function (hex, nearX, nearZ) {
+        var man = World.manifest || [], best = null, bd = 1e12, i, f;
+        for (i = 0; i < man.length; i++) {
+            f = man[i];
+            if (f.color !== hex || f.w < 100 || f.y > 0.1) { continue; }
+            var d = (f.x - nearX) * (f.x - nearX) + (f.z - nearZ) * (f.z - nearZ);
+            if (d < bd) { bd = d; best = f; }
+        }
+        return best;
+    },
+    _M: function (hex, o) { var m = new THREE.MeshLambertMaterial({ color: hex }); if (o) { for (var k in o) { if (o.hasOwnProperty(k)) { m[k] = o[k]; } } } return m; },
+    _mesh: function (geo, hex, x, y, z, parent, o) { var m = new THREE.Mesh(geo, typeof hex === 'number' ? this._M(hex, o) : hex); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; },
+    /* ------------------------------------------------------------ Holt's */
+    _station: function () {
+        var X = -2600, RZ = -1580, s = 0, cand = [[1, 1], [-1, 1], [1, -1], [-1, -1]], k, ox, oz;
+        var clear = function (x, z) {
+            var dx, dz;
+            for (dx = -7; dx <= 7; dx += 3.5) { for (dz = -7; dz <= 7; dz += 3.5) { if (!City._onLand(x + dx, z + dz) || (Roads.onRoad && Roads.onRoad(x + dx, z + dz))) { return false; } } }
+            return true;
+        };
+        for (k = 0; k < cand.length; k++) { ox = X + cand[k][0] * 22; oz = RZ + cand[k][1] * 15; if (clear(ox, oz)) { s = cand[k][1]; break; } }
+        if (!s) { return; }
+        var P = function (u, v) { return [ox + u * s, oz + v * s]; }, yaw = s > 0 ? Math.PI : 0, L = Landmarks, p, i;
+        var mat = function (hex, surf) { var m = City._mat(hex); if (typeof Tex !== 'undefined' && Tex.patchByColour) { try { Tex.patchByColour(m, surf); } catch (e) {} } return m; };
+        var box = function (w, h, d, u, y, v, hex, o) { p = P(u, v); return World.addBox(w, h, d, p[0], y, p[1], mat(hex, (o && o.surface) || 'concrete'), o || {}); };
+        /* the station house: white clapboard, a tin-and-shingle gable, the office window full of oil cans */
+        box(9, 3.6, 6, 0, 0, 5, 0xf0ece2, { surface: 'plaster' });
+        /* the shell apron out to the road, where the cars pull in */
+        box(20, 0.07, 13, 0, 0, -6.5, 0x8f8676, { solid: false, surface: 'gravel', cast: false });
+        p = P(0, 5); City._gable(p[0], 3.6, p[1], 9.8, 6.8, 1.5, 0x6a4232);
+        box(2.4, 1.3, 0.06, -2.6, 1.0, 2.03, 0x2a3a44, { solid: false });
+        box(2.6, 0.12, 0.1, -2.6, 2.3, 2.05, 0xb8302a, { solid: false });
+        box(1.0, 2.15, 0.06, 1.6, 0, 2.03, 0x5a3e28, { solid: false });
+        box(1.2, 1.0, 0.06, 3.6, 1.2, 2.03, 0x2a3a44, { solid: false });
+        try { p = P(0, 2.12); L.sign(["HOLT'S SERVICE"], { x: p[0], y: 3.05, z: p[1], yaw: yaw, w: 5.4, h: 0.75, fg: '#b8302a', bg: '#f0ece0', edge: '#b8302a', noBack: true }); } catch (e) {}
+        /* the pump island: two pumps under their lit globes */
+        box(4.2, 0.18, 1.3, 0, 0, -3.2, 0xb8b4aa, { solid: false, surface: 'concrete' });
+        var g = new THREE.Group(); g.position.set(ox, 0, oz); g.rotation.y = s > 0 ? 0 : Math.PI; World.scene.add(g); this.station = g;
+        for (i = -1; i <= 1; i += 2) {
+            this._mesh(new THREE.BoxGeometry(0.52, 1.5, 0.42), 0xc8302a, i * 1.1, 0.18 + 0.75, -3.2, g);
+            this._mesh(new THREE.BoxGeometry(0.4, 0.34, 0.03), 0xf0ece0, i * 1.1, 1.25, -3.2 - 0.22 * s * 0 - 0.22, g);
+            this._mesh(new THREE.SphereGeometry(0.2, 14, 10), this._M(0xfff4dc, { emissive: new THREE.Color(0x6a5a3a) }), i * 1.1, 1.9, -3.2, g);
+            this._mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.1, 6), 0x1a1a1a, i * 1.1 + 0.3, 1.0, -3.2, g).rotation.z = 0.25;
+        }
+        /* the cold-drink box, the tyres, the bench */
+        this._mesh(new THREE.BoxGeometry(0.95, 0.9, 0.55), 0xc8302a, -4.1, 0.45, 1.65, g);
+        var tg = new THREE.TorusGeometry(0.34, 0.12, 8, 16);
+        for (i = 0; i < 3; i++) { var t = this._mesh(tg, 0x1c1c1c, 5.0, 0.13 + i * 0.25, 1.5, g); t.rotation.x = Math.PI / 2; }
+        this._mesh(new THREE.BoxGeometry(2.6, 0.07, 0.42), 0x8a6a48, -1.3, 0.46, 1.68, g);
+        [-2.4, -0.2].forEach(function (u) { Farmwork._mesh(new THREE.BoxGeometry(0.08, 0.44, 0.36), 0x5a4a3a, u, 0.22, 1.68, g); });
+        /* the sign on its pole by the road */
+        box(0.26, 6.2, 0.26, -7, 0, -9, 0x7a7e82, { surface: 'metal' });
+        try { p = P(-7, -9); L.sign(["HOLT'S", 'GAS · OIL · TIRES'], { x: p[0], y: 6.4, z: p[1], yaw: yaw, w: 3.8, h: 1.7, fg: '#ffffff', fg2: '#ffe08a', bg: '#1e4a8a', edge: '#ffffff' }); } catch (e) {}
+        try { L.poi(ox, oz, 'fuel', "HOLT'S SERVICE"); } catch (e) {}
+        /* the pump man and the two who are always on the bench */
+        var C = Countryside, q;
+        q = P(0.2, -4.4); C._person(q[0], q[1], yaw, 0, this.PAL.pump, { activity: 'hips' });
+        q = P(-2.0, 1.52); C._person(q[0], q[1], yaw, 0, 'old1', { posture: 'sit', activity: 'smoke', carrying: 'cig' });
+        q = P(-0.6, 1.52); C._person(q[0], q[1], yaw + 0.25 * s, 0, 'farm1', { posture: 'sit', activity: 'talk' });
+    },
+    /* ------------------------------------------------------------ the tractor */
+    _makeTractor: function () {
+        var f = this._field(0x6a5a44, -2600, -1580); if (!f) { return; }
+        var g = new THREE.Group(), R = 0xb8241c, D = 0x2a2a2c, self = this;
+        var wheel = function (r, w, x, y, z) {
+            var wg = new THREE.Group(); wg.position.set(x, y, z); g.add(wg);
+            self._mesh(new THREE.CylinderGeometry(r, r, w, 20).rotateZ(Math.PI / 2), 0x1c1c1c, 0, 0, 0, wg);
+            self._mesh(new THREE.CylinderGeometry(r * 0.62, r * 0.62, w + 0.02, 14).rotateZ(Math.PI / 2), R, 0, 0, 0, wg);
+            /* the lugs, so the turning shows */
+            for (var k = 0; k < 10; k++) { var a = k / 10 * Math.PI * 2, l = self._mesh(new THREE.BoxGeometry(w * 1.02, 0.07, 0.09), 0x141414, 0, Math.cos(a) * r, Math.sin(a) * r, wg); l.rotation.x = -a; }
+            return wg;
+        };
+        this.trW = [wheel(0.74, 0.32, 0.78, 0.74, 0), wheel(0.74, 0.32, -0.78, 0.74, 0), wheel(0.32, 0.14, 0.16, 0.32, 2.15), wheel(0.32, 0.14, -0.16, 0.32, 2.15)];
+        this._mesh(new THREE.BoxGeometry(0.56, 0.62, 1.7), R, 0, 1.27, 1.25, g);
+        this._mesh(new THREE.BoxGeometry(0.6, 0.78, 0.08), 0x3a3a3c, 0, 1.15, 2.12, g);
+        this._mesh(new THREE.BoxGeometry(0.5, 0.52, 1.1), D, 0, 0.78, 0.65, g);
+        this._mesh(new THREE.BoxGeometry(0.3, 0.3, 0.9), D, 0, 0.42, 1.7, g);
+        [1, -1].forEach(function (sd) { var fd = self._mesh(new THREE.CylinderGeometry(0.82, 0.82, 0.34, 16, 1, true, 0, Math.PI).rotateZ(Math.PI / 2), self._M(R, { side: THREE.DoubleSide }), sd * 0.78, 0.74, 0, g); fd.rotation.x = -Math.PI / 2 + 0.25; });
+        this._mesh(new THREE.BoxGeometry(0.42, 0.07, 0.36), 0x161616, 0, 1.36, -0.42, g);
+        this._mesh(new THREE.BoxGeometry(0.42, 0.34, 0.05), 0x161616, 0, 1.55, -0.6, g);
+        this._mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.6, 6), D, 0, 1.55, 0.15, g).rotation.x = 0.9;
+        this._mesh(new THREE.TorusGeometry(0.19, 0.02, 6, 18), 0x161616, 0, 1.78, -0.08, g).rotation.x = Math.PI / 2 - 0.5;
+        this._mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.85, 8), 0x101010, 0.16, 1.9, 1.7, g);
+        /* the disc harrow on the drawbar */
+        this._mesh(new THREE.BoxGeometry(0.08, 0.08, 1.4), D, 0, 0.45, -1.3, g);
+        var hg = new THREE.Group(); hg.position.set(0, 0, -2.3); g.add(hg); this.harrow = hg;
+        this._mesh(new THREE.BoxGeometry(2.6, 0.1, 0.1), 0x7a5a3a, 0, 0.55, 0, hg);
+        for (var i = 0; i < 8; i++) { var dsk = this._mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.03, 14).rotateZ(Math.PI / 2), 0x8a8a86, -1.12 + i * 0.32, 0.26, 0, hg); dsk.rotation.y = 0.25; }
+        World.scene.add(g);
+        this.tr = { g: g, f: f, R: 3, sp: 6, row: 0, dir: 1, ph: 'row', th: 0, v: 2.3, step: 1 };
+        var T = this.tr, x0 = f.x - f.w / 2 + 8;
+        T.rows = Math.floor((f.d - 12) / T.sp);
+        T.x = x0; T.z = f.z - f.d / 2 + 6; T.yaw = Math.PI / 2;
+        /* the driver: on the seat, hands to the wheel */
+        var wrap = Tableau.add(0, 0, 0, 'stand', Countryside.PAL.farm1, 0);
+        var LV = Tableau.live[Tableau.live.length - 1];
+        g.add(wrap); wrap.position.set(0, 0.88, -0.34); wrap.rotation.y = 0;
+        Countryside.folk.push({ rig: LV.rig, wrap: wrap, x: 1e6, z: 1e6, yaw: 0, st: Countryside._st({ posture: 'sit', activity: 'idle' }), look: 0 });
+        this._placeTractor();
+    },
+    _placeTractor: function () {
+        var T = this.tr; T.g.position.set(T.x, 0.03, T.z); T.g.rotation.y = T.yaw;
+    },
+    _tractor: function (dt, cam) {
+        var T = this.tr, f = T.f, x0 = f.x - f.w / 2 + 8, x1 = f.x + f.w / 2 - 8;
+        var dx = T.x - cam.x, dz = T.z - cam.z, near = dx * dx + dz * dz < 600 * 600;
+        /* if nobody is near the field the work goes on in leaps - the tractor is where it would be */
+        var v = T.v;
+        if (T.ph === 'row') {
+            T.x += T.dir * v * dt; T.yaw = T.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+            if ((T.dir > 0 && T.x >= x1) || (T.dir < 0 && T.x <= x0)) { T.ph = 'turn'; T.th = 0; T.cx = T.x; T.cz = T.z + T.step * T.R; }
+        } else {
+            T.th += v * dt / T.R;
+            var th = Math.min(Math.PI, T.th);
+            T.x = T.cx + T.dir * T.R * Math.sin(th); T.z = T.cz - T.step * T.R * Math.cos(th);
+            var tx = T.dir * Math.cos(th), tz = T.step * Math.sin(th);
+            T.yaw = Math.atan2(tx, tz);
+            if (T.th >= Math.PI) {
+                T.ph = 'row'; T.dir = -T.dir; T.row += T.step;
+                if (T.row >= T.rows || T.row <= 0) { T.step = -T.step; }
+            }
+        }
+        this._placeTractor();
+        if (!near) { return; }
+        var spin = v * dt / 0.74, i;
+        for (i = 0; i < 4; i++) { this.trW[i].rotation.x += i < 2 ? spin : spin * 0.74 / 0.32; }
+        this.harrow.children.forEach(function (c, k) { if (k > 0) { c.rotation.x += spin * 2.8; } });
+        /* the dust off the discs, drifting downwind */
+        T.dt = (T.dt || 0) + dt;
+        if (T.dt > 0.09) {
+            T.dt = 0;
+            var hx = T.x - Math.sin(T.yaw) * 2.6 + (Math.random() - 0.5) * 2.2 * Math.cos(T.yaw), hz = T.z - Math.cos(T.yaw) * 2.6 - (Math.random() - 0.5) * 2.2 * Math.sin(T.yaw);
+            this._puff(this.dust, hx, 0.4, hz, 0x7a6448, 0.7, 2.6, 5, 0.55);
+        }
+        /* the exhaust: a little blue-grey puff off the stack */
+        T.et = (T.et || 0) + dt;
+        if (T.et > 0.35) { T.et = 0; this._puff(this.dust, T.x + Math.sin(T.yaw) * 1.7 + Math.cos(T.yaw) * 0.16, 2.35, T.z + Math.cos(T.yaw) * 1.7 - Math.sin(T.yaw) * 0.16, 0x6a6e74, 0.18, 0.6, 1.6, 0.25); }
+        this._engine('tr', T.x, 1.2, T.z, cam, 'square', 26, 0.09, 70, 420);
+    },
+    /* ------------------------------------------------------------ the duster */
+    _makePlane: function () {
+        var f = this._field(0x4a6a6a, -2600, -1580); if (!f) { return; }
+        var g = new THREE.Group(), Y = 0xe8b830, N = 0x1e3a6a, self = this;
+        var body = new THREE.CylinderGeometry(0.55, 0.16, 6, 14).rotateX(Math.PI / 2).translate(0, 0, -0.85);
+        this._mesh(body, N, 0, 0, 0, g);
+        this._mesh(new THREE.CylinderGeometry(0.62, 0.6, 0.62, 16).rotateX(Math.PI / 2), 0x3a3a3c, 0, 0, 2.35, g);
+        this._mesh(new THREE.SphereGeometry(0.16, 10, 8), 0xb8b8b0, 0, 0, 2.72, g);
+        var prop = new THREE.Group(); prop.position.set(0, 0, 2.74); g.add(prop); this.prop = prop;
+        this._mesh(new THREE.BoxGeometry(2.4, 0.13, 0.04), 0x5a4030, 0, 0, 0, prop);
+        var disc = new THREE.Mesh(new THREE.CircleGeometry(1.2, 24), new THREE.MeshBasicMaterial({ color: 0x8a8a8a, transparent: true, opacity: 0.12, depthWrite: false, side: THREE.DoubleSide }));
+        disc.position.z = 2.76; g.add(disc);
+        this._mesh(new THREE.BoxGeometry(9.8, 0.11, 1.5), Y, 0, -0.38, 0.95, g);
+        this._mesh(new THREE.BoxGeometry(9.8, 0.11, 1.5), Y, 0, 1.38, 1.25, g);
+        [-3.3, 3.3].forEach(function (x) { self._mesh(new THREE.BoxGeometry(0.06, 1.72, 0.06), 0x2a2a2a, x, 0.5, 1.45, g); self._mesh(new THREE.BoxGeometry(0.06, 1.72, 0.06), 0x2a2a2a, x, 0.5, 0.7, g); });
+        [-0.45, 0.45].forEach(function (x) { self._mesh(new THREE.BoxGeometry(0.05, 0.9, 0.05), 0x2a2a2a, x, 0.9, 1.3, g); });
+        this._mesh(new THREE.BoxGeometry(3.3, 0.07, 1.0), Y, 0, 0.12, -3.55, g);
+        this._mesh(new THREE.BoxGeometry(0.07, 1.25, 1.1), Y, 0, 0.72, -3.7, g);
+        /* the open cockpit and the man in the leather helmet */
+        this._mesh(new THREE.SphereGeometry(0.19, 12, 10), 0x5a3a22, 0, 0.72, -0.55, g);
+        this._mesh(new THREE.BoxGeometry(0.3, 0.07, 0.05), 0x1a1a1a, 0, 0.76, -0.38, g);
+        this._mesh(new THREE.BoxGeometry(0.62, 0.35, 0.55), 0x7a6a52, 0, 0.4, -0.6, g);
+        /* the gear, the tail wheel, the spray boom under the lower wing */
+        [-0.95, 0.95].forEach(function (x) { var l = self._mesh(new THREE.BoxGeometry(0.07, 1.1, 0.07), 0x2a2a2a, x * 0.75, -0.95, 1.55, g); l.rotation.z = x > 0 ? -0.35 : 0.35; self._mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.14, 14).rotateZ(Math.PI / 2), 0x161616, x, -1.45, 1.55, g); });
+        this._mesh(new THREE.CylinderGeometry(0.1, 0.1, 0.06, 10).rotateZ(Math.PI / 2), 0x161616, 0, -0.35, -3.6, g);
+        this._mesh(new THREE.CylinderGeometry(0.03, 0.03, 8.4, 6).rotateZ(Math.PI / 2), 0x6a6e72, 0, -0.5, 0.25, g);
+        World.scene.add(g);
+        var lanes = Math.max(2, Math.floor((f.d - 12) / 12));
+        this.pl = { g: g, f: f, lane: 0, ls: 1, dir: 1, ph: 'turn', x: f.x - f.w / 2 - 300, y: 40, z: f.z, yaw: Math.PI / 2, roll: 0, pitch: 0, v: 34, lanes: lanes, vx: 0, vz: 0 };
+        this._planeTarget();
+    },
+    _laneZ: function () { var P = this.pl, f = P.f; return f.z - f.d / 2 + 6 + P.lane * 12; },
+    _planeTarget: function () {
+        var P = this.pl, f = P.f, half = f.w / 2;
+        if (P.ph === 'pass') { P.tx = f.x + P.dir * (half + 45); P.tz = this._laneZ(); P.ty = 3.6; }
+        else if (P.ph === 'climb') { P.tx = f.x + P.dir * (half + 230); P.tz = this._laneZ() + P.ls * 70; P.ty = 38; }
+        /* line up behind the field for the next pass, coming back the other way */
+        else { P.tx = f.x - P.dir * (half + 150); P.tz = this._laneZ(); P.ty = 22; }
+    },
+    _plane: function (dt, cam) {
+        var P = this.pl, f = P.f, half = f.w / 2, i;
+        /* the lane is a line: on a pass he flies it, not a point on it */
+        var aimX = P.tx, aimZ = P.tz;
+        if (P.ph === 'pass') { aimX = P.x + P.dir * 60; aimZ = this._laneZ(); }
+        var dx = aimX - P.x, dz = aimZ - P.z, want = Math.atan2(dx, dz), dy = Math.atan2(Math.sin(want - P.yaw), Math.cos(want - P.yaw));
+        var rate = Math.max(-0.62, Math.min(0.62, dy * 1.4));
+        P.yaw += rate * dt;
+        P.roll += (-rate * 1.35 - P.roll) * Math.min(1, dt * 2.5);
+        var gy = 0, climb = Math.max(-7, Math.min(9, (P.ty + gy - P.y) * 0.9));
+        P.y += climb * dt;
+        P.pitch += (-climb / P.v - P.pitch) * Math.min(1, dt * 2);
+        P.x += Math.sin(P.yaw) * P.v * dt; P.z += Math.cos(P.yaw) * P.v * dt;
+        P.vx = Math.sin(P.yaw) * P.v; P.vz = Math.cos(P.yaw) * P.v;
+        var tdx = P.tx - P.x, tdz = P.tz - P.z, td = Math.sqrt(tdx * tdx + tdz * tdz);
+        if (P.ph === 'pass') {
+            if ((P.x - P.tx) * P.dir > 0) { P.ph = 'climb'; this._planeTarget(); }
+        } else if (P.ph === 'climb') {
+            if (td < 70) {
+                /* the next lane, and back the other way */
+                P.lane += P.ls; if (P.lane >= P.lanes || P.lane < 0) { P.ls = -P.ls; P.lane += 2 * P.ls; }
+                P.dir = -P.dir; P.ph = 'turn'; this._planeTarget();
+            }
+        } else if (P.ph === 'turn') {
+            var lined = Math.cos(P.yaw - (P.dir > 0 ? Math.PI / 2 : -Math.PI / 2)) > 0.7 && (P.x - f.x) * P.dir < -(half + 40);
+            if (td < 70 || lined) { P.ph = 'pass'; this._planeTarget(); }
+        }
+        var g = P.g; g.position.set(P.x, P.y, P.z);
+        g.rotation.set(P.pitch, P.yaw, P.roll, 'YXZ');
+        this.prop.rotation.z += dt * 55;
+        var cx = P.x - cam.x, cz = P.z - cam.z;
+        if (cx * cx + cz * cz > 900 * 900) { return; }
+        /* the spray: on over the paddy, off at the edges, drifting down and out */
+        var over = Math.abs(P.x - f.x) < half - 2 && Math.abs(P.z - this._laneZ()) < 8 && P.ph === 'pass' && P.y < 8;
+        if (over) {
+            P.st = (P.st || 0) + dt;
+            while (P.st > 0.03) {
+                P.st -= 0.03;
+                var u = (Math.random() - 0.5) * 8, bx = P.x + Math.cos(P.yaw) * u - Math.sin(P.yaw) * 0.6, bz = P.z - Math.sin(P.yaw) * u - Math.cos(P.yaw) * 0.6;
+                this._puff(this.spray, bx, P.y - 0.55, bz, 0xeeeee6, 0.9, 3.6, 4.2, 0.68, -0.9, P.vx * 0.22, P.vz * 0.22);
+            }
+        }
+        this._engine('pl', P.x, P.y, P.z, cam, 'sawtooth', 92, 0.32, 420, 1400, P.vx, P.vz);
+    },
+    /* ------------------------------------------------------------ puffs */
+    _puffTex: null,
+    _puff: function (pool, x, y, z, hex, s0, s1, life, op, vy, vx, vz) {
+        if (pool.length > 140) { var o = pool.shift(); World.scene.remove(o.sp); o.sp.material.dispose(); }
+        if (!this._puffTex) {
+            var cv = document.createElement('canvas'); cv.width = cv.height = 64;
+            var c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 31);
+            gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.5, 'rgba(255,255,255,0.45)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+            c.fillStyle = gr; c.fillRect(0, 0, 64, 64); this._puffTex = new THREE.CanvasTexture(cv);
+        }
+        var sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: this._puffTex, color: hex, transparent: true, opacity: op, depthWrite: false }));
+        sp.position.set(x, y, z); sp.scale.setScalar(s0); World.scene.add(sp);
+        pool.push({ sp: sp, t: 0, life: life, s0: s0, s1: s1, op: op, vy: vy === undefined ? 0.35 : vy, vx: (vx || 0) + 0.6, vz: vz || 0 });
+    },
+    _puffs: function (dt) {
+        var pools = [this.dust, this.spray], k, i, p, a;
+        for (k = 0; k < 2; k++) {
+            a = pools[k];
+            for (i = a.length - 1; i >= 0; i--) {
+                p = a[i]; p.t += dt;
+                if (p.t > p.life) { World.scene.remove(p.sp); p.sp.material.dispose(); a.splice(i, 1); continue; }
+                var u = p.t / p.life;
+                p.sp.position.x += p.vx * dt; p.sp.position.z += p.vz * dt; p.sp.position.y = Math.max(0.15, p.sp.position.y + p.vy * dt);
+                p.vx *= 0.985; p.vz *= 0.985; if (p.vy < 0) { p.vy *= 0.97; }
+                p.sp.scale.setScalar(p.s0 + (p.s1 - p.s0) * Math.sqrt(u));
+                p.sp.material.opacity = p.op * Math.min(1, u * 6) * (1 - u);
+            }
+        }
+    },
+    /* ------------------------------------------------------------ engines */
+    _eng: {},
+    _engine: function (id, x, y, z, cam, type, f0, vol, ref, range, vx, vz) {
+        if (typeof Sfx === 'undefined' || !Sfx.ctx || !Sfx.busSfx || !Sfx.enabled || Sfx.ctx.state !== 'running') { return; }
+        var ctx = Sfx.ctx, E = this._eng[id];
+        var dx = x - cam.x, dy = y - cam.y, dz = z - cam.z, d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+        if (!E) {
+            if (d > range) { return; }
+            E = this._eng[id] = {};
+            E.g = ctx.createGain(); E.g.gain.value = 0;
+            E.lp = ctx.createBiquadFilter(); E.lp.type = 'lowpass'; E.lp.frequency.value = type === 'square' ? 420 : 1100;
+            E.p = ctx.createPanner(); E.p.panningModel = 'equalpower'; E.p.distanceModel = 'inverse'; E.p.refDistance = ref / 10; E.p.rolloffFactor = 0.9;
+            E.o = [ctx.createOscillator(), ctx.createOscillator()];
+            E.o[0].type = type; E.o[1].type = 'sawtooth';
+            E.o.forEach(function (o) { o.connect(E.lp); o.start(); });
+            E.lp.connect(E.g); E.g.connect(E.p); E.p.connect(Sfx.busSfx);
+        }
+        /* the drone falls in pitch as it goes by */
+        var rv = (vx || vz) ? ((vx || 0) * dx + (vz || 0) * dz) / (d || 1) : 0, dop = 1 / (1 + rv / 343);
+        var t = ctx.currentTime;
+        E.o[0].frequency.setTargetAtTime(f0 * dop, t, 0.08); E.o[1].frequency.setTargetAtTime(f0 * 2.01 * dop, t, 0.08);
+        E.g.gain.setTargetAtTime(d < range ? vol : 0, t, 0.3);
+        if (E.p.positionX) { E.p.positionX.setTargetAtTime(x, t, 0.05); E.p.positionY.setTargetAtTime(y, t, 0.05); E.p.positionZ.setTargetAtTime(z, t, 0.05); }
+        else { E.p.setPosition(x, y, z); }
+    },
+    serialize: function () { return {}; },
+    deserialize: function () {}
+};
+SV.registerModule('farmwork', Farmwork);
+
 /* ===== 27c_fishing.js ===== */
 /* ==========================================================================
    PORT HALCYON - fishing off the Miramar Pier
