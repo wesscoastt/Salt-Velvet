@@ -30169,6 +30169,37 @@ var Landmarks = {
         self.box(3.4, 1.0, 3.4, X0 + 4, 0, CZ, 0xbdb6a6, { surface: 'concrete' });
         self.box(1.2, 7.5, 1.2, X0 + 4, 1.0, CZ, 0xd8d2c4, { surface: 'concrete' });
         self.deco(0.6, 0.6, 0.6, X0 + 4, 8.5, CZ, 0xd8d2c4);
+        /* v244: yards - picket-fenced yards for the houses south of the park */
+        var HS = World.staticSpecs.filter(function (q) { return q[3] > -50 && q[3] < 112 && q[5] > 82 && q[5] < 136 && q[1] > 6 && q[1] < 14 && q[0] > 9 && q[0] < 17 && q[2] > 9 && q[2] < 17; });
+        var inHouse = function (px, pz, pad) { for (var h = 0; h < HS.length; h++) { var q = HS[h]; if (Math.abs(px - q[3]) < q[0] / 2 + pad && Math.abs(pz - q[5]) < q[2] / 2 + pad) { return true; } } return false; };
+        var white = 0xe8e4d8, hi, M = 3.2;
+        for (hi = 0; hi < HS.length; hi++) {
+            var q = HS[hi], hx = q[3], hz = q[5], ex = q[0] / 2 + M, ez = q[2] / 2 + M;
+            /* the gate faces whichever side is nearest a street */
+            var sides = [[0, -1], [0, 1], [-1, 0], [1, 0]], best = -1, bd = 1e9, si2, dd;
+            for (si2 = 0; si2 < 4; si2++) { for (dd = 4; dd < 40; dd += 3) { if (City._nearRoad(hx + sides[si2][0] * (ex + dd), hz + sides[si2][1] * (ez + dd), 1)) { break; } } if (dd < bd) { bd = dd; best = si2; } }
+            for (si2 = 0; si2 < 4; si2++) {
+                var sx = sides[si2][0], sz = sides[si2][1], along = sz !== 0, L = along ? ex * 2 : ez * 2, P2 = 2.5, np = Math.round(L / P2), pw = L / np, k2;
+                for (k2 = 0; k2 < np; k2++) {
+                    var t2 = -L / 2 + (k2 + 0.5) * pw, mx = along ? hx + t2 : hx + sx * ex, mz = along ? hz + sz * ez : hz + t2;
+                    if (si2 === best && Math.abs(t2) < 1.6) { continue; }
+                    if (mz < Z1 + 3 || inHouse(mx, mz, 0.6) || City._nearRoad(mx, mz, 1.2) || World.pointBlocked(mx, mz, 0.4)) { continue; }
+                    var fo = { solid: false, cast: false, surface: 'wood' };
+                    self.box(along ? pw : 0.05, 0.1, along ? 0.05 : pw, mx, 0.32, mz, white, fo); self.box(along ? pw : 0.05, 0.1, along ? 0.05 : pw, mx, 0.78, mz, white, fo);
+                    self.box(0.11, 1.05, 0.11, along ? mx - pw / 2 : mx, 0, along ? mz : mz - pw / 2, white, fo);
+                }
+            }
+            /* what lives in the yard */
+            var cx2 = hx + (City._rand(0, 1) < 0.5 ? -1 : 1) * (ex - 1.6), cz2 = hz + (City._rand(0, 1) < 0.5 ? -1 : 1) * (ez - 1.6), r2 = City._rand(0, 1);
+            if (r2 < 0.45 && !inHouse(cx2, cz2, 1.5)) { City._oak(cx2, cz2, City._rand(3.4, 4.6), City._rand(6.5, 8)); }
+            else if (r2 < 0.8 && !inHouse(cx2, cz2, 0.4)) {
+                var lx = along ? 0 : 0, l2 = 4.2;
+                self.deco(0.08, 2.0, 0.08, cx2 - l2 / 2, 0, cz2, 0x6a5a48); self.deco(0.08, 2.0, 0.08, cx2 + l2 / 2, 0, cz2, 0x6a5a48);
+                self.deco(l2, 0.02, 0.02, cx2, 1.9, cz2, 0xd8d4c8);
+                for (k2 = 0; k2 < 3; k2++) { self.deco(0.6, 0.7, 0.02, cx2 - 1.2 + k2 * 1.2, 1.2, cz2, [0xf2eee2, 0x8aa4c0, 0xd8b090][(hi + k2) % 3]); }
+            }
+            if (City._rand(0, 1) < 0.6) { var tx2 = hx - q[0] / 2 - 0.8, tz2 = hz + q[2] / 2 - 1.2; if (!inHouse(tx2, tz2, 0.3)) { self.cyl(0.32, 0.85, tx2, 0, tz2, 0x6e7276, 10, 'metal'); } }
+        }
         this.poi(CX, CZ, 'star', 'HALCYON COMMONS');
         City._rngState = keepRng;
     },
