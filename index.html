@@ -26037,7 +26037,7 @@ var Ocean = {
         var N = this._normals(P).v, n = P.length, i, k;
         /* where the shelf meets the sea: find the offset on the profile */
         var o0 = 1.6, o1 = 5.6;
-        var pos = [], uv = [], idx = [], along = 0, pts = 0;
+        var pos = [], uv = [], idx = [], along = 0, pts = 0, rock = []; /* v241: rockfoam */
         for (i = 0; i <= n; i++) {
             var p = P[i % n], q = P[(i + 1) % n];
             var nv = N[i % n];
@@ -26053,6 +26053,7 @@ var Ocean = {
                 if (i === n) { bx = p[0]; bz = p[1]; mx = nv[0]; mz = nv[1]; }
                 pos.push(bx + mx * o0, this.Y + 0.05, bz + mz * o0, bx + mx * o1, this.Y + 0.05, bz + mz * o1);
                 uv.push(along, 0, along, 1);
+                var rk = (which === 0 && bz > 360) ? 0 : 1; rock.push(rk, rk);
                 if (pts > 0) {
                     var a = (pts - 1) * 2, b = pts * 2;
                     idx.push(a, b, a + 1, b, b + 1, a + 1);
@@ -26068,16 +26069,17 @@ var Ocean = {
         var g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
         g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+        g.setAttribute('aRock', new THREE.Float32BufferAttribute(rock, 1));
         g.setIndex(idx);
         if (!this.FU) {
             this.FU = { uTime: this.U.uTime, uDay: this.U.uDay, uFogC: this.U.uFogC, uFogNear: this.U.uFogNear, uFogFar: this.U.uFogFar };
         }
         var m = new THREE.Mesh(g, new THREE.ShaderMaterial({
             uniforms: this.FU, transparent: true, depthWrite: false, side: THREE.DoubleSide,
-            vertexShader: 'varying vec2 vUv; varying float vDist; void main() { vUv = uv; vec4 mv = modelViewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }',
+            vertexShader: 'attribute float aRock; varying float vRock; varying vec2 vUv; varying float vDist; void main() { vUv = uv; vRock = aRock; vec4 mv = modelViewMatrix * vec4(position, 1.0); vDist = -mv.z; gl_Position = projectionMatrix * mv; }',
             fragmentShader: [
                 'uniform float uTime; uniform float uDay; uniform vec3 uFogC; uniform float uFogNear; uniform float uFogFar;',
-                'varying vec2 vUv; varying float vDist;',
+                'varying vec2 vUv; varying float vDist; varying float vRock;',
                 this.GLSL_NOISE,
                 'void main() {',
                 '  float s = vUv.x;',
@@ -26090,6 +26092,9 @@ var Ocean = {
                 '  float br = ofbm(vec2(s * 0.35 + uTime * 0.25, vUv.y * 3.0 - uTime * 0.4));',
                 '  float a = (line * (0.55 + 0.6 * br) + film * br) * smoothstep(0.0, 0.12, vUv.y) * smoothstep(1.0, 0.8, vUv.y);',
                 '  a *= 0.35 + 0.65 * surge;',
+                /* off rocks and quay walls: no surf line, just broken patches of lapping */
+                '  float brk = smoothstep(0.5, 0.72, ofbm(vec2(s * 0.09, uTime * 0.03 + vUv.y * 0.6)));',
+                '  a *= mix(1.0, brk * 0.45, vRock);',
                 '  float fg = clamp((vDist - uFogNear) / max(1.0, uFogFar - uFogNear), 0.0, 1.0);',
                 '  vec3 c = mix(vec3(0.95, 0.97, 0.96) * (0.25 + 0.75 * uDay), uFogC, fg);',
                 '  gl_FragColor = vec4(c, clamp(a, 0.0, 0.9) * (1.0 - fg));',
