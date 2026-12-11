@@ -37200,7 +37200,7 @@ var Player = {
     DRIVE_VIEWS: [
         { name: 'CHASE', back: 4.3, up: 1.85, look: 6.5, lookY: 1.15 },
         { name: 'FAR CHASE', back: 7.6, up: 3.2, look: 8.0, lookY: 1.2 },
-        { name: 'BONNET' },
+        { name: 'COCKPIT' },
         { name: 'CINEMATIC' }
     ],
     footView: 0,
@@ -37248,7 +37248,7 @@ var Player = {
             this.camera.lookAt(lookAt);
             fovTarget = 52;
             this._armKeep = undefined;
-        } else if (V.name === 'BONNET') {
+        } else if (V.name === 'COCKPIT') {
             /* on the hood, just ahead of the windscreen: nothing of the car
                in view but the bonnet's own leading edge */
             /* at the driver's eye over the bonnet: the height of the
@@ -39151,6 +39151,8 @@ var CarModel = {
         o.drv = { x: dx, z: o.seatZ[0], top: hip + 1.0, hip: hip, belt: o.belt,
                   wheelY: Math.min(o.belt + 0.1, hip + 0.38), wheelZ: o.dashZ - 0.3 };
         this._drv = o.drv;
+        o.drv.cabW = o.cabW; o.drv.dashZ = o.dashZ; o.drv.seatZ = o.seatZ.slice(); o.drv.roofTop = top; o.drv.open = !!o.cockpit || !o.cab; o.drv.innerX = o.cabW / 2;
+        if (o.cab) { var rfz = -9; o.cab.roof.forEach(function (p) { if (p[1] >= top - 0.06 && p[0] > rfz) { rfz = p[0]; } }); if (rfz > -9) { o.drv.roofF = rfz; } }
         var fl = o.drv.floor = Math.max(o.bottom + 0.04, hip - 0.24);
         if (o.hull) { this._hull(B, o, L); }
         else if (o.tub) { this._tub(B, o, L); }
@@ -39167,9 +39169,7 @@ var CarModel = {
         B.push([this._box(o.cabW - 0.2, sbh, 0.1, 0, fl + ch + sbh / 2, o.seatZ[0] - 0.26), L.seat]);
         B.push([this._box(o.cabW - 0.1, 0.12, 0.3, 0, o.belt + 0.06, o.dashZ), C.dark]);
         /* the wheel on a column, tipped back toward the driver */
-        var wg = this._disc(0.19, 0.03, 0, 0, 0, 1, 14);
-        wg.rotateX(-0.45); wg.translate(dx, o.drv.wheelY, o.drv.wheelZ);
-        B.push([wg, C.rubber]);
+        /* v260: the wheel is its own turning part now (Cockpit.wheelFor) */
         B.push([this._strut(dx, o.drv.wheelZ + 0.03, o.drv.wheelY - 0.03, o.dashZ, o.belt - 0.02, 0.05), C.dark]);
         /* plates and handles */
         this._o = o;
@@ -39252,7 +39252,7 @@ var CarModel = {
         }
         /* the dash's face and the inside of the firewall, not bare paint */
         B.push([this._box(inner - 0.02, Math.max(0.1, o.belt - o.drv.floor - 0.02), 0.02, 0, (o.belt + o.drv.floor) / 2, zf - 0.012), 0x2b2724]);
-        o.drv.zf = zf; o.drv.zr = zr;
+        o.drv.zf = zf; o.drv.zr = zr; o.drv.innerX = W / 2 - skin;
     },
 
     /* a boxy cab's lower half as a tub: floor, doors, firewall, back */
@@ -39266,7 +39266,7 @@ var CarModel = {
         B.push([this._box(W - 2 * wt, belt - bot, wt, 0, (belt + bot) / 2, zf - wt / 2), L.paint]);
         B.push([this._box(W - 2 * wt, belt - bot, wt, 0, (belt + bot) / 2, zr + wt / 2), L.paint]);
         B.push([this._box(W - 2 * wt - 0.02, hh - 0.02, 0.02, 0, (belt + fl) / 2, zf - wt - 0.01), 0x2b2724]);
-        o.drv.zf = zf; o.drv.zr = zr;
+        o.drv.zf = zf; o.drv.zr = zr; o.drv.innerX = W / 2 - wt;
     },
 
     /* glasshouse: one glass extrusion, a painted roof and pillars over it */
@@ -39809,6 +39809,7 @@ Vehicle.prototype._buildMesh = function (scene, quality) {
         this.driverMesh.visible = false;
         this.root.add(this.driverMesh);
     }
+    if (CM.drv && typeof Cockpit !== 'undefined') { Cockpit.wheelFor(this, CM.drv); }
 
     /* the panels cut from the shell (v122): each on its hinge, in the car's own space (the mesh
        is offset back from the pivot so the paint shader's seams and shading stay put) */
@@ -40365,6 +40366,7 @@ Vehicle.prototype._runOver = function (dt, absF) {
 
 Vehicle.prototype._updateVisual = function (dt, vF) {
     this.root.position.copy(this.pos);
+    if (this._wheelSpin) { Cockpit.turnWheel(this, dt); }
     /* on the drowned shelf a car sits down in the shallows, not on the water */
     if (typeof Water !== 'undefined' && Water.isWater(this.pos.x, this.pos.z)) {
         var ws = Water.nearestShore(this.pos.x, this.pos.z);
@@ -57056,6 +57058,606 @@ var Chips = {
     }
 };
 SV.registerModule('chips', Chips);
+
+/* ------------------------------------------------------------------ the cockpit ---
+   v260: a real first-person view from the driver's seat (the old BONNET view sat on the hood).
+   - every car's steering wheel is its own part now (bakelite rim, chrome horn ring, three
+     spokes), on the column's tilt, turning with the steering - you see it through every
+     windscreen in town;
+   - in the player's car, a 1950s fascia: painted steel the colour of the car, a chrome strip,
+     a printed speedometer to 120 with fuel and temperature dials, needles that move, the
+     radio and the glovebox; and a live rear-view mirror on a stalk from the header;
+   - the camera at the driver's eyes, 12 cm back, 60 degrees, pitched 11 degrees down; the head
+     lags the car (leans out in a corner, forward under the brake, back under the throttle)
+     and looks into the turn. */
+var Cockpit = {
+    kit: null, _acc: null, _lastV: null, _yawL: 0, _mf: 0,
+
+    init: function () {
+        var self = this;
+        if (typeof Player !== 'undefined' && Player._updateDriveCamera && !Player._cockWrap) {
+            var orig = Player._updateDriveCamera;
+            Player._cockWrap = true;
+            Player._updateDriveCamera = function (dt, v) {
+                orig.call(this, dt, v);
+                try { self._camera(this, dt, v); } catch (e) { if (!self._warned) { self._warned = true; console.warn('cockpit', e); } }
+            };
+        }
+    },
+
+    /* ------------------------------------------------ the wheel, for every car */
+    _wheelMats: function () {
+        if (this._wm) { return this._wm; }
+        this._wm = {
+            rim: [new THREE.MeshStandardMaterial({ color: 0xe6dcc2, roughness: 0.32, metalness: 0 }),     /* ivory bakelite */
+                  new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 0.4, metalness: 0 })],      /* black */
+            /* no environment map to reflect, so a metal reads black: chrome is a bright, hard, specular paint */
+            chrome: new THREE.MeshPhongMaterial({ color: 0xa8aeb4, specular: 0xffffff, shininess: 90 }),
+            hub: new THREE.MeshStandardMaterial({ color: 0x24201c, roughness: 0.5, metalness: 0.2 })
+        };
+        return this._wm;
+    },
+    wheelFor: function (v, drv) {
+        if (!drv || v._wheelSpin) { return; }
+        var M = this._wheelMats(), R = 0.2, g = new THREE.Group(), spin = new THREE.Group(), k;
+        var hsh = 0, sid = String(v.id); for (k = 0; k < sid.length; k++) { hsh = (hsh * 31 + sid.charCodeAt(k)) % 997; }
+        var rimMat = M.rim[hsh % 3 === 0 ? 1 : 0];
+        if (!this._wg) {
+            this._wg = {
+                rim: new THREE.TorusGeometry(R, 0.0125, 8, 40),
+                horn: new THREE.TorusGeometry(R * 0.62, 0.0045, 6, 28),
+                spoke: new THREE.BoxGeometry(0.012, R * 0.94, 0.006),
+                hub: new THREE.CylinderGeometry(0.038, 0.045, 0.045, 16),
+                cap: new THREE.CylinderGeometry(0.03, 0.03, 0.012, 16)
+            };
+            this._wg.spoke.translate(0, -R * 0.47, 0);
+            this._wg.hub.rotateX(Math.PI / 2); this._wg.cap.rotateX(Math.PI / 2);
+        }
+        var G = this._wg, m;
+        spin.add(new THREE.Mesh(G.rim, rimMat));
+        spin.add(new THREE.Mesh(G.horn, M.chrome));
+        /* three spokes: one down, two out at twenty past eight */
+        [0, 2.2, -2.2].forEach(function (a) { m = new THREE.Mesh(G.spoke, M.chrome); m.rotation.z = a; spin.add(m); });
+        m = new THREE.Mesh(G.hub, M.hub); m.position.z = 0.02; spin.add(m);
+        m = new THREE.Mesh(G.cap, M.chrome); m.position.z = -0.006; spin.add(m);
+        spin.traverse(function (o) { if (o.isMesh) { o.userData.part = 'body'; o.userData.ownerId = v.id; o.castShadow = false; } });
+        g.position.set(drv.x, drv.wheelY, drv.wheelZ);
+        g.rotation.x = 0.45;             /* the column's tilt: the rim's top leans toward the dash, the column runs forward and down */
+        g.add(spin);
+        v.root.add(g);
+        v._wheelSpin = spin; v._wheelPiv = g; v._wheelA = 0;
+    },
+    /* called from the car's own visual update */
+    turnWheel: function (v, dt) {
+        if (!v._wheelSpin) { return; }
+        /* + steer is left; seen from the seat a left turn winds the rim anticlockwise */
+        var want = SV.util.clamp(-(v.steer || 0) * 2.2, -2.4, 2.4);
+        v._wheelA += (want - v._wheelA) * Math.min(1, dt * 12);
+        v._wheelSpin.rotation.z = v._wheelA;
+    },
+
+    /* ------------------------------------------------ the fascia, player's car only */
+    /* ---------------------------------------------------------------- the interior ---
+       v260: the cabin of the car you are in, at the level of the period crime games - bench
+       seats in pleated two-tone vinyl with piping, door cards with their armrests and window
+       cranks, a cloth headliner on its bows with sun visors and a dome lamp, carpet and a
+       ribbed rubber mat, three pedals' worth of floor, a column shift with its P R N D L,
+       the key in the ignition, the lighter, the ashtray, a clock, and the small things that
+       live in a man's car: the evening paper, a pack of Luckies, a hat on the parcel shelf. */
+    TRIM: [
+        [0x8a1e1a, 0xe8e0d0, 'RED AND WHITE'], [0x1f7a7a, 0xe8e4d8, 'TURQUOISE'], [0x34302c, 0xe0dcd0, 'BLACK AND WHITE'],
+        [0xb08e5e, 0x5a3a22, 'SADDLE'], [0x2a4a7a, 0xb8bcc0, 'BLUE'], [0x2e5a3a, 0xd8d0b8, 'GREEN'], [0x6a1a2a, 0xd8c8b0, 'BURGUNDY']
+    ],
+    _texCache: {},
+    _cv: function (w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; },
+    _hex: function (n, k) { var c = new THREE.Color(n); if (k !== undefined) { c.multiplyScalar(k); } return '#' + c.getHexString(); },
+    _tex: function (key, w, h, draw, rx, ry) {
+        if (this._texCache[key]) { return this._texCache[key]; }
+        var p = this._cv(w, h); draw(p[1], w, h);
+        var t = new THREE.CanvasTexture(p[0]); if (THREE.sRGBEncoding) { t.encoding = THREE.sRGBEncoding; }
+        t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
+        if (rx) { t.repeat.set(rx, ry || rx); }
+        this._texCache[key] = t; return t;
+    },
+    /* vinyl in pleats: a channel every 1/8 of the tile, lit across its roll, a stitched seam between */
+    _pleats: function (col) {
+        var self = this;
+        return this._tex('pl' + col, 256, 256, function (x, w, h) {
+            var n = 8, i, pw = w / n;
+            for (i = 0; i < n; i++) {
+                var g = x.createLinearGradient(i * pw, 0, (i + 1) * pw, 0);
+                g.addColorStop(0, self._hex(col, 0.62)); g.addColorStop(0.18, self._hex(col, 0.95)); g.addColorStop(0.45, self._hex(col, 1.08));
+                g.addColorStop(0.8, self._hex(col, 0.9)); g.addColorStop(1, self._hex(col, 0.6));
+                x.fillStyle = g; x.fillRect(i * pw, 0, pw + 1, h);
+                x.fillStyle = 'rgba(0,0,0,0.35)'; x.fillRect(i * pw, 0, 1.5, h);
+                x.fillStyle = 'rgba(255,255,255,0.10)'; for (var s = 0; s < h; s += 6) { x.fillRect(i * pw + 3, s, 1, 3); }
+            }
+            /* the grain of the vinyl */
+            for (i = 0; i < 2500; i++) { x.fillStyle = 'rgba(0,0,0,' + (Math.random() * 0.06) + ')'; x.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
+        }, 2, 2);
+    },
+    /* a door card: carpet kick strip, the main colour with a pleated insert, a chrome spear, the second colour above */
+    _doorTex: function (c1, c2) {
+        var self = this;
+        return this._tex('dc' + c1 + '_' + c2, 512, 256, function (x, w, h) {
+            x.fillStyle = self._hex(c2, 0.95); x.fillRect(0, 0, w, h * 0.42);
+            x.fillStyle = self._hex(c1); x.fillRect(0, h * 0.42, w, h * 0.58);
+            var i, n = 22, y0 = h * 0.5, y1 = h * 0.8;
+            for (i = 0; i < n; i++) {
+                var px = w * 0.08 + i * (w * 0.84 / n), g = x.createLinearGradient(px, 0, px + w * 0.84 / n, 0);
+                g.addColorStop(0, self._hex(c1, 0.7)); g.addColorStop(0.4, self._hex(c1, 1.1)); g.addColorStop(1, self._hex(c1, 0.72));
+                x.fillStyle = g; x.fillRect(px, y0, w * 0.84 / n + 1, y1 - y0);
+            }
+            x.strokeStyle = self._hex(c2, 0.9); x.lineWidth = 3; x.strokeRect(w * 0.08, y0, w * 0.84, y1 - y0);
+            /* the chrome spear across */
+            var cg = x.createLinearGradient(0, h * 0.41, 0, h * 0.455); cg.addColorStop(0, '#f4f6f8'); cg.addColorStop(0.5, '#8a9096'); cg.addColorStop(1, '#e0e4e8');
+            x.fillStyle = cg; x.fillRect(0, h * 0.41, w, h * 0.045);
+            /* carpet kick strip */
+            x.fillStyle = self._hex(c1, 0.38); x.fillRect(0, h * 0.86, w, h * 0.14);
+            for (i = 0; i < 3000; i++) { x.fillStyle = 'rgba(0,0,0,' + (Math.random() * 0.25) + ')'; x.fillRect(Math.random() * w, h * 0.86 + Math.random() * h * 0.14, 1, 1); }
+            x.fillStyle = '#c8ccd0'; x.fillRect(0, h * 0.855, w, 2);
+        });
+    },
+    _headTex: function (col) {
+        var self = this;
+        return this._tex('hl' + col, 256, 256, function (x, w, h) {
+            x.fillStyle = self._hex(col); x.fillRect(0, 0, w, h);
+            var i;
+            for (i = 0; i < 6000; i++) { x.fillStyle = 'rgba(' + (Math.random() < 0.5 ? '0,0,0' : '255,255,255') + ',' + (Math.random() * 0.05) + ')'; x.fillRect(Math.random() * w, Math.random() * h, 2, 1); }
+            /* the bows under the cloth, across the car, every quarter of the tile */
+            for (i = 0; i < 4; i++) {
+                var y = (i + 0.5) * h / 4, g = x.createLinearGradient(0, y - 10, 0, y + 10);
+                g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.45, 'rgba(0,0,0,0.16)'); g.addColorStop(0.55, 'rgba(255,255,255,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+                x.fillStyle = g; x.fillRect(0, y - 10, w, 20);
+            }
+        }, 1, 1);
+    },
+    _carpetTex: function (col) {
+        var self = this;
+        return this._tex('cp' + col, 128, 128, function (x, w, h) {
+            x.fillStyle = self._hex(col, 0.42); x.fillRect(0, 0, w, h);
+            for (var i = 0; i < 5000; i++) { var k = Math.random(); x.fillStyle = 'rgba(' + (k < 0.5 ? '0,0,0' : '255,255,255') + ',' + (Math.random() * 0.09) + ')'; x.fillRect(Math.random() * w, Math.random() * h, 1, 1); }
+        }, 6, 6);
+    },
+    _matTex: function () {
+        return this._tex('mat', 64, 64, function (x, w, h) {
+            x.fillStyle = '#1a1816'; x.fillRect(0, 0, w, h);
+            for (var i = 0; i < 8; i++) { x.fillStyle = '#2c2824'; x.fillRect(0, i * 8, w, 4); x.fillStyle = '#0e0c0b'; x.fillRect(0, i * 8 + 4, w, 1); }
+        }, 4, 5);
+    },
+    _paperTex: function () {
+        return this._tex('paper', 256, 192, function (x, w, h) {
+            x.fillStyle = '#e8e2d0'; x.fillRect(0, 0, w, h);
+            x.fillStyle = '#1a1a1a'; x.font = 'bold 26px Georgia, serif'; x.textAlign = 'center'; x.fillText('THE HALCYON CHRONICLE', w / 2, 30);
+            x.fillRect(10, 38, w - 20, 2);
+            x.font = 'bold 22px Georgia, serif'; x.fillText('RANGERS RAID BEACH CLUBS', w / 2, 66);
+            x.fillStyle = '#6a6a66'; var i, j;
+            for (j = 0; j < 3; j++) { for (i = 0; i < 12; i++) { x.fillRect(12 + j * 80, 80 + i * 9, 70 - (i % 4 === 3 ? 30 : 0), 4); } }
+            x.fillStyle = '#9a9690'; x.fillRect(170, 80, 72, 60);
+        }, 1, 1);
+    },
+    _luckyTex: function () {
+        return this._tex('lucky', 64, 96, function (x, w, h) {
+            x.fillStyle = '#f2eee4'; x.fillRect(0, 0, w, h);
+            x.fillStyle = '#c8261e'; x.beginPath(); x.arc(w / 2, h / 2, 22, 0, Math.PI * 2); x.fill();
+            x.fillStyle = '#f2eee4'; x.beginPath(); x.arc(w / 2, h / 2, 16, 0, Math.PI * 2); x.fill();
+            x.fillStyle = '#c8261e'; x.beginPath(); x.arc(w / 2, h / 2, 13, 0, Math.PI * 2); x.fill();
+            x.fillStyle = '#111'; x.font = 'bold 9px Georgia, serif'; x.textAlign = 'center'; x.fillText('LUCKY', w / 2, h / 2 + 3);
+        }, 1, 1);
+    },
+    _prndl: function () {
+        return this._tex('prndl', 128, 24, function (x, w, h) {
+            x.fillStyle = '#141210'; x.fillRect(0, 0, w, h);
+            x.fillStyle = '#e8e0c8'; x.font = 'bold 16px Arial, sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle';
+            ['P', 'R', 'N', 'D', 'L'].forEach(function (s, i) { x.fillText(s, 14 + i * 25, h / 2 + 1); });
+            x.fillStyle = '#c8261e'; x.fillRect(84, 2, 2, h - 4);
+        }, 1, 1);
+    },
+    _clockTex: function () {
+        return this._tex('clock', 128, 128, function (x, w, h) {
+            x.fillStyle = '#ece3cc'; x.beginPath(); x.arc(64, 64, 63, 0, Math.PI * 2); x.fill();
+            x.strokeStyle = '#1c1a18'; x.fillStyle = '#1c1a18'; var i;
+            for (i = 0; i < 12; i++) { var a = i / 12 * Math.PI * 2; x.lineWidth = i % 3 ? 2 : 5; x.beginPath(); x.moveTo(64 + Math.sin(a) * 48, 64 - Math.cos(a) * 48); x.lineTo(64 + Math.sin(a) * 58, 64 - Math.cos(a) * 58); x.stroke(); }
+            x.lineWidth = 5; x.beginPath(); x.moveTo(64, 64); x.lineTo(64 + Math.sin(2.1) * 30, 64 - Math.cos(2.1) * 30); x.stroke();
+            x.lineWidth = 3; x.beginPath(); x.moveTo(64, 64); x.lineTo(64 + Math.sin(5.2) * 44, 64 - Math.cos(5.2) * 44); x.stroke();
+            x.font = 'italic 11px Georgia, serif'; x.textAlign = 'center'; x.fillText('ELECTRIC', 64, 88);
+        }, 1, 1);
+    },
+    /* a box with rounded edges: a rounded rectangle w x h, extruded d, bevelled; UVs in metres on the faces */
+    _rbox: function (w, h, d, r) {
+        r = Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001);
+        var s = new THREE.Shape(), x0 = -w / 2 + r, x1 = w / 2 - r, y0 = -h / 2 + r, y1 = h / 2 - r;
+        var hw = w / 2 - r, hh = h / 2 - r;
+        s.moveTo(-hw, -hh); s.lineTo(hw, -hh); s.lineTo(hw, hh); s.lineTo(-hw, hh); s.closePath();
+        var g = new THREE.ExtrudeGeometry(s, { depth: Math.max(0.001, d - 2 * r), bevelEnabled: true, bevelThickness: r, bevelSize: r, bevelSegments: 3, curveSegments: 4 });
+        g.translate(0, 0, -(d - 2 * r) / 2);
+        g.computeVertexNormals();
+        return g;
+    },
+
+    _interior: function (v, g, K) {
+        var d = v._drv, self = this, i, k;
+        var hsh = 0, sid = String(v.id); for (k = 0; k < sid.length; k++) { hsh = (hsh * 31 + sid.charCodeAt(k)) % 9973; }
+        var T = this.TRIM[hsh % this.TRIM.length], c1 = T[0], c2 = T[1];
+        K.trim = T[2];
+        var fl = d.floor !== undefined ? d.floor : d.hip - 0.24, hip = d.hip, belt = d.belt || 0.95, cabW = d.cabW || 1.6;
+        var ix = d.innerX || cabW / 2, zf = d.zf !== undefined ? d.zf : (d.dashZ || 0.8) + 0.1, zr = d.zr !== undefined ? d.zr : -2.2;
+        var s0 = d.seatZ ? d.seatZ[0] : d.z, s1 = d.seatZ ? d.seatZ[1] : s0 - 0.8, dashZ = d.dashZ !== undefined ? d.dashZ : d.wheelZ + 0.3;
+        var roofTop = d.roofTop || (v.roofY || belt + 0.6), open = !!d.open || !d.roofF;
+        /* the floor where the shell really has it: some tubs carry a raised floor pan above the frame's floor line */
+        (function () {
+            var ray = new THREE.Raycaster(), o3 = new THREE.Vector3(), dn = new THREE.Vector3(0, -1, 0), ys = [], q, pts = [[0.3, s0 + 0.45], [-0.3, s0 + 0.45], [0.3, (s0 + s1) / 2], [-0.3, (s0 + s1) / 2]];
+            v.root.updateMatrixWorld(true);
+            for (q = 0; q < pts.length; q++) {
+                o3.set(pts[q][0], hip - 0.05, pts[q][1]); v.root.localToWorld(o3);
+                ray.set(o3, dn); ray.far = 0.6;
+                var hh = ray.intersectObject(v.root, true);
+                if (hh.length) { ys.push(v.root.worldToLocal(hh[0].point.clone()).y); }
+            }
+            if (ys.length >= 2) { ys.sort(); var my = ys[ys.length >> 1]; if (my > fl + 0.005 && my < hip - 0.06) { fl = my; } }
+        })();
+        var M = this._wheelMats();
+        var vinyl = new THREE.MeshStandardMaterial({ map: this._pleats(c1), roughness: 0.62, metalness: 0 });
+        var vinyl2 = new THREE.MeshStandardMaterial({ color: c2, roughness: 0.6, metalness: 0 });
+        var piping = new THREE.MeshStandardMaterial({ color: c2, roughness: 0.35 });
+        var carpet = new THREE.MeshLambertMaterial({ map: this._carpetTex(c1) });
+        var ivory = M.rim[0], chrome = M.chrome, black = new THREE.MeshStandardMaterial({ color: 0x141210, roughness: 0.55 });
+        var add = function (geo, mat, x, y, z, rx, ry, rz) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); if (rx || ry || rz) { m.rotation.set(rx || 0, ry || 0, rz || 0); } g.add(m); return m; };
+        var box = function (w, h, dd, x, y, z, mat) { return add(new THREE.BoxGeometry(w, h, dd), mat, x, y, z); };
+        var cyl = function (r0, r1, h, x, y, z, mat, rx, rz, seg) { return add(new THREE.CylinderGeometry(r0, r1, h, seg || 14), mat, x, y, z, rx, 0, rz); };
+
+        /* -- the floor: carpet wall to wall, the transmission tunnel, the driver's ribbed mat -- */
+        box(2 * ix - 0.04, 0.02, zf - zr - 0.1, 0, fl + 0.012, (zf + zr) / 2, carpet);
+        var hump = add(this._rbox(0.3, 0.2, Math.max(0.3, zf - s0 - 0.25), 0.07), carpet, 0, fl + 0.02, (zf + s0 + 0.25) / 2);
+        var mat = new THREE.MeshLambertMaterial({ map: this._matTex() });
+        box(0.46, 0.012, 0.5, d.x, fl + 0.03, zf - 0.38, mat);
+        box(0.46, 0.012, 0.5, -d.x, fl + 0.03, zf - 0.38, mat);
+        /* the pedals: brake (square, rubber-faced), the long gas pedal to its right, the floor dimmer button */
+        var pz = zf - 0.2;
+        box(0.012, 0.022, 0.32, d.x + 0.02, fl + 0.24, pz + 0.06, black).rotation.x = -0.9;
+        box(0.11, 0.07, 0.018, d.x + 0.02, fl + 0.16, pz - 0.05, black).rotation.x = -0.45;
+        box(0.115, 0.01, 0.02, d.x + 0.02, fl + 0.196, pz - 0.035, chrome).rotation.x = -0.45;
+        box(0.07, 0.2, 0.014, d.x - 0.17, fl + 0.12, pz + 0.02, black).rotation.x = -0.75;
+        cyl(0.015, 0.018, 0.02, d.x + 0.24, fl + 0.08, pz + 0.08, chrome, -0.6);
+
+        /* -- the bench seats: cushion, back, piping along the edges, chrome on the back of the front one -- */
+        var ch = Math.max(0.1, hip - fl), sbh = open ? 0.48 : 0.6, sw = Math.min(cabW - 0.1, 2 * ix - 0.08);
+        var bench = function (z, front) {
+            var cg = self._rbox(sw, 0.56, ch + 0.085, 0.05); cg.rotateX(-Math.PI / 2);
+            add(cg, vinyl, 0, fl + (ch + 0.085) / 2, z + 0.02);
+            var bg = self._rbox(sw, sbh, 0.2, 0.06);
+            var bk = add(bg, vinyl, 0, hip + sbh / 2 - 0.03, z - 0.27, -0.16);
+            /* piping: the front roll of the cushion and the top of the back */
+            add(new THREE.CylinderGeometry(0.014, 0.014, sw - 0.06, 10), piping, 0, hip + 0.066, z + 0.29, 0, 0, Math.PI / 2);
+            var pt = add(new THREE.CylinderGeometry(0.015, 0.015, sw - 0.08, 10), piping, 0, hip + sbh - 0.03, z - 0.27 - Math.sin(0.16) * sbh / 2 + 0.01, 0, 0, Math.PI / 2);
+            /* the second colour as a bolster band across the back, top third */
+            var bb = add(self._rbox(sw - 0.02, sbh * 0.28, 0.205, 0.05), vinyl2, 0, hip + sbh * 0.82 - 0.03, z - 0.27 - 0.034, -0.16);
+            if (front) {
+                /* the chrome grab rail across the back of the front bench, for the people behind */
+                var gr = add(new THREE.CylinderGeometry(0.008, 0.008, sw - 0.3, 8), chrome, 0, hip + sbh * 0.7, z - 0.4, 0, 0, Math.PI / 2);
+            }
+        };
+        bench(s0, true);
+        if (s1 < s0 - 0.4) { bench(s1, false); }
+
+        /* -- the door cards, both sides: pleats, spear, carpet, armrest, crank, handle, lock knob -- */
+        var dc = new THREE.MeshStandardMaterial({ map: this._doorTex(c1, c2), roughness: 0.5 });
+        var dLen = Math.min(1.15, zf - s0 + 0.35), dz = zf - 0.12 - dLen / 2, dh = belt - fl - 0.02;
+        var sd;
+        for (sd = -1; sd <= 1; sd += 2) {
+            var xx = sd * (ix - 0.012);
+            var card = add(new THREE.PlaneGeometry(dLen, dh), dc, xx, fl + 0.01 + dh / 2, dz, 0, -sd * Math.PI / 2, 0);
+            /* the painted window sill on top, in the car's colour, with a chrome strip */
+            box(0.06, 0.025, dLen + 0.05, sd * (ix - 0.03), belt - 0.005, dz, K.paint);
+            box(0.008, 0.008, dLen, sd * (ix - 0.06), belt + 0.002, dz, chrome);
+            /* armrest */
+            var ag = this._rbox(0.07, 0.06, 0.3, 0.022);
+            add(ag, vinyl2, sd * (ix - 0.05), hip + 0.17, s0 + 0.12);
+            box(0.03, 0.008, 0.06, sd * (ix - 0.035), hip + 0.205, s0 + 0.24, chrome);
+            /* the window crank: chrome boss, arm, an ivory knob */
+            var cz = dz + dLen * 0.12, cy = belt - 0.17;
+            cyl(0.018, 0.02, 0.025, sd * (ix - 0.025), cy, cz, chrome, 0, Math.PI / 2);
+            box(0.012, 0.1, 0.012, sd * (ix - 0.04), cy - 0.04, cz + 0.02, chrome).rotation.x = 0.45;
+            cyl(0.012, 0.012, 0.035, sd * (ix - 0.055), cy - 0.085, cz + 0.045, ivory, 0, Math.PI / 2);
+            /* the door handle: a chrome lever toward the front of the card */
+            cyl(0.016, 0.018, 0.02, sd * (ix - 0.025), belt - 0.1, dz + dLen * 0.38, chrome, 0, Math.PI / 2);
+            box(0.014, 0.012, 0.11, sd * (ix - 0.042), belt - 0.1, dz + dLen * 0.38 - 0.05, chrome);
+            /* the lock knob on the sill */
+            cyl(0.006, 0.007, 0.04, sd * (ix - 0.045), belt + 0.02, s0 - 0.12, chrome);
+            /* the vent window's chrome latch up at the front of the glass */
+            box(0.012, 0.05, 0.012, sd * (ix - 0.03), belt + 0.08, zf - 0.2, chrome);
+        }
+
+        /* -- the headliner on its bows, the dome lamp, the visors. Where the roof really is comes from
+              rays cast up from inside the cabin against the car's own shell -- */
+        var hits = [];
+        if (!open && v.bodyMesh) {
+            var ray = new THREE.Raycaster(), o3 = new THREE.Vector3(), upW = new THREE.Vector3(0, 1, 0), zz;
+            v.root.updateMatrixWorld(true);
+            for (zz = zr + 0.04; zz <= zf + 0.3; zz += 0.07) {
+                o3.set(0, hip + 0.35, zz); v.root.localToWorld(o3);
+                ray.set(o3, upW); ray.far = 1.4;
+                var hh = ray.intersectObject(v.bodyMesh, false);
+                if (hh.length) { var lp = v.root.worldToLocal(hh[0].point.clone()); if (lp.y > belt + 0.25) { hits.push([zz, lp.y]); } }
+            }
+        }
+        if (hits.length > 3) {
+            var hlw = cabW - 0.02, hp = [], huv = [], hi = [], j;
+            for (j = 0; j < hits.length; j++) {
+                var hz = hits[j][0], hy = hits[j][1] - 0.012;
+                hp.push(-hlw / 2, hy - 0.025, hz, 0, hy, hz, hlw / 2, hy - 0.025, hz);
+                var vv = (hz - hits[0][0]) / 0.9;
+                huv.push(0, vv, 0.5, vv, 1, vv);
+                if (j) { var b0 = (j - 1) * 3, b1 = j * 3; hi.push(b0, b1, b0 + 1, b0 + 1, b1, b1 + 1, b0 + 1, b1 + 1, b0 + 2, b0 + 2, b1 + 1, b1 + 2); }
+            }
+            var hg = new THREE.BufferGeometry();
+            hg.setAttribute('position', new THREE.Float32BufferAttribute(hp, 3)); hg.setAttribute('uv', new THREE.Float32BufferAttribute(huv, 2));
+            hg.setIndex(hi); hg.computeVertexNormals();
+            var hcol = (c2 === 0x5a3a22 ? 0xd8ccb0 : c2);
+            var hl = new THREE.MeshLambertMaterial({ map: this._headTex(hcol), side: THREE.DoubleSide, emissive: new THREE.Color(hcol).multiplyScalar(0.22) });
+            add(hg, hl, 0, 0, 0);
+            var roofAt = function (z) { var best = hits[0]; for (var q = 0; q < hits.length; q++) { if (Math.abs(hits[q][0] - z) < Math.abs(best[0] - z)) { best = hits[q]; } } return best[1] - 0.012; };
+            var hzF = hits[hits.length - 1][0];
+            K.roofFront = hzF; K.roofAt = roofAt;
+            /* the dome lamp in the middle of the roof */
+            var dz2 = SV.util.clamp(s0 - 0.45, hits[0][0] + 0.1, hzF - 0.2), dy2 = roofAt(dz2);
+            var dome = add(new THREE.SphereGeometry(0.06, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), new THREE.MeshStandardMaterial({ color: 0xf4eedc, emissive: 0x5a5244, roughness: 0.3 }), 0, dy2 - 0.004, dz2, Math.PI, 0, 0);
+            dome.scale.set(1.4, 0.35, 0.8);
+            cyl(0.085, 0.085, 0.006, 0, dy2 - 0.003, dz2, chrome);
+            /* the visors, folded up flat against the headliner over the windscreen */
+            var visorM = new THREE.MeshStandardMaterial({ color: hcol, roughness: 0.6, emissive: new THREE.Color(hcol).multiplyScalar(0.25) });
+            for (sd = -1; sd <= 1; sd += 2) {
+                var vz = hzF - 0.14, vx = sd * cabW * 0.24, vy = roofAt(vz) - 0.02;
+                var vg = this._rbox(0.4, 0.16, 0.022, 0.009);
+                add(vg, visorM, vx, vy, vz, -Math.PI / 2 + 0.08, 0, 0);
+                cyl(0.005, 0.005, 0.38, vx, vy + 0.004, vz + 0.085, chrome, 0, Math.PI / 2);
+            }
+            cyl(0.006, 0.006, 0.04, ix - 0.08, roofAt(zr + 0.4) - 0.02, zr + 0.4, chrome);
+            cyl(0.006, 0.006, 0.04, -ix + 0.08, roofAt(zr + 0.4) - 0.02, zr + 0.4, chrome);
+        }
+        /* -- the parcel shelf behind the back seat, and whatever is on it -- */
+        var shelfZ = (s1 < s0 - 0.4 ? s1 : s0) - 0.44;
+        if (shelfZ > zr + 0.1) {
+            box(sw, 0.02, Math.max(0.1, shelfZ - zr - 0.04), 0, hip + sbh + 0.02, (shelfZ + zr) / 2 + 0.02, carpet);
+            if (hsh % 3 === 0 && !open) {
+                /* a grey fedora, crown down, brim up */
+                var hat = new THREE.Group(); hat.position.set(-cabW * 0.2, hip + sbh + 0.04, (shelfZ + zr) / 2 + 0.05); hat.rotation.set(0, 0.6, 0.1);
+                var felt = new THREE.MeshStandardMaterial({ color: 0x5a5650, roughness: 0.85 });
+                var brim = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.012, 24), felt); brim.position.y = 0.006; hat.add(brim);
+                var crown = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.11, 0.11, 18), felt); crown.position.y = 0.065; hat.add(crown);
+                var band = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.024, 18), new THREE.MeshStandardMaterial({ color: 0x1a1816, roughness: 0.6 })); band.position.y = 0.025; hat.add(band);
+                g.add(hat);
+            }
+        }
+
+        /* -- the column: shroud, the shift lever and its quadrant, the indicator stalk, the key -- */
+        var wy = d.wheelY, wz = d.wheelZ, tilt = 0.45;
+        /* the column runs on the wheel's own axis, forward and up into the dash */
+        var col = add(new THREE.CylinderGeometry(0.036, 0.03, 0.36, 14), black, d.x, wy - 0.43 * 0.2, wz + 0.9 * 0.2, Math.PI / 2 + tilt, 0, 0);
+        var qh = box(0.12, 0.026, 0.05, d.x, wy - 0.02, wz + 0.1, chrome); qh.rotation.x = tilt;
+        var q = add(new THREE.PlaneGeometry(0.1, 0.019), new THREE.MeshBasicMaterial({ map: this._prndl(), toneMapped: false }), d.x, wy - 0.004, wz + 0.095);
+        q.rotation.order = 'YXZ'; q.rotation.set(-1.15, Math.PI, 0);
+        /* the shift lever off the right of the column, an ivory ball on the end */
+        var lever = add(new THREE.CylinderGeometry(0.007, 0.009, 0.24, 8), chrome, d.x - 0.113, wy - 0.04, wz + 0.1, 0, 0, Math.PI / 2 + 0.35);
+        add(new THREE.SphereGeometry(0.02, 12, 10), ivory, d.x - 0.226, wy - 0.08, wz + 0.1);
+        /* indicator stalk to the left */
+        add(new THREE.CylinderGeometry(0.005, 0.006, 0.12, 8), chrome, d.x + 0.059, wy - 0.035, wz + 0.1, 0, 0, -Math.PI / 2 - 0.2);
+        add(new THREE.SphereGeometry(0.012, 10, 8), black, d.x + 0.118, wy - 0.047, wz + 0.1);
+
+        /* -- the dash: speaker grille on top, a clock, a row of knobs, lighter, ashtray, key, glovebox badge -- */
+        var face = belt, fz = dashZ - 0.155;
+        box(0.38, 0.012, 0.08, 0, face + 0.143, fz + 0.06, chrome);
+        for (k = 0; k < 14; k++) { box(0.008, 0.014, 0.06, -0.17 + k * 0.026, face + 0.146, fz + 0.06, black); }
+        var clk = add(new THREE.CircleGeometry(0.03, 28), new THREE.MeshBasicMaterial({ map: this._clockTex(), toneMapped: false }), 0, face + 0.06, fz - 0.024, 0, Math.PI, 0);
+        add(new THREE.TorusGeometry(0.033, 0.004, 6, 28), chrome, 0, face + 0.06, fz - 0.025);
+        var knobs = [-0.28, -0.22, 0.22, 0.28];
+        for (k = 0; k < knobs.length; k++) {
+            var kx = d.x + knobs[k];
+            cyl(0.011, 0.013, 0.03, kx, face - 0.11, fz - 0.03, ivory, Math.PI / 2);
+            box(0.03, 0.006, 0.004, kx, face - 0.085, fz - 0.019, chrome);
+        }
+        /* the lighter and the pull-out ashtray under the radio */
+        cyl(0.012, 0.012, 0.02, 0.15, face - 0.1, fz - 0.03, chrome, Math.PI / 2);
+        box(0.16, 0.035, 0.02, 0, face - 0.1, fz - 0.025, chrome);
+        box(0.14, 0.004, 0.004, 0, face - 0.088, fz - 0.036, black);
+        /* the key in the ignition, a ring and a little brass fob hanging off it */
+        var kxi = d.x - 0.19, kyi = face - 0.09;
+        cyl(0.014, 0.016, 0.014, kxi, kyi, fz - 0.028, chrome, Math.PI / 2);
+        box(0.018, 0.03, 0.004, kxi, kyi - 0.008, fz - 0.04, new THREE.MeshStandardMaterial({ color: 0xb8a060, metalness: 0.6, roughness: 0.3 }));
+        add(new THREE.TorusGeometry(0.014, 0.0018, 6, 16), chrome, kxi, kyi - 0.035, fz - 0.042, 0, 0.4, 0);
+        box(0.016, 0.03, 0.004, kxi + 0.004, kyi - 0.062, fz - 0.044, new THREE.MeshStandardMaterial({ color: 0x9a7a3a, metalness: 0.5, roughness: 0.4 }));
+        /* the glovebox badge: a chrome script plate */
+        box(0.12, 0.022, 0.006, -d.x, face + 0.0, fz - 0.03, chrome);
+
+        /* -- what lives in the car: the evening paper on the passenger seat, a pack of Luckies on the dash -- */
+        var paper = add(new THREE.PlaneGeometry(0.3, 0.22), new THREE.MeshLambertMaterial({ map: this._paperTex(), side: THREE.DoubleSide }), -d.x * 0.9, hip + 0.09, s0 + 0.06, -Math.PI / 2, 0, 0.35);
+        add(new THREE.BoxGeometry(0.055, 0.02, 0.085), new THREE.MeshLambertMaterial({ map: this._luckyTex() }), -d.x * 0.55, face + 0.155, fz + 0.09, 0, 0.5, 0);
+    },
+
+    _dial: function (kind) {
+        var c = document.createElement('canvas'); c.width = c.height = 256;
+        var x = c.getContext('2d'), i, cx = 128, cy = 128, R = 126;
+        x.fillStyle = '#ece3cc'; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill();
+        var grd = x.createRadialGradient(cx, cy - 40, 10, cx, cy, R); grd.addColorStop(0, 'rgba(255,255,255,0.25)'); grd.addColorStop(1, 'rgba(0,0,0,0.12)');
+        x.fillStyle = grd; x.beginPath(); x.arc(cx, cy, R, 0, Math.PI * 2); x.fill();
+        x.strokeStyle = '#1c1a18'; x.fillStyle = '#1c1a18'; x.textAlign = 'center'; x.textBaseline = 'middle';
+        var ang = function (f) { return (135 + f * 270) * Math.PI / 180; };
+        if (kind === 'speed') {
+            for (i = 0; i <= 60; i++) {
+                var f = i / 60, a = ang(f), maj = i % 5 === 0, r0 = maj ? 0.72 : 0.8;
+                x.lineWidth = maj ? 4 : 1.6; x.beginPath();
+                x.moveTo(cx + Math.cos(a) * R * r0, cy + Math.sin(a) * R * r0); x.lineTo(cx + Math.cos(a) * R * 0.9, cy + Math.sin(a) * R * 0.9); x.stroke();
+                if (i % 10 === 0) { x.font = 'bold 26px Georgia, serif'; x.fillText(String(i * 2), cx + Math.cos(a) * R * 0.54, cy + Math.sin(a) * R * 0.54); }
+            }
+            x.font = 'italic 16px Georgia, serif'; x.fillText('MILES PER HOUR', cx, cy + 44);
+            x.fillStyle = '#7a1612'; x.font = 'bold 15px Georgia, serif'; x.fillText('V-8', cx, cy - 40);
+        } else {
+            for (i = 0; i <= 4; i++) {
+                var a2 = ang(i / 4); x.lineWidth = 5; x.beginPath();
+                x.moveTo(cx + Math.cos(a2) * R * 0.66, cy + Math.sin(a2) * R * 0.66); x.lineTo(cx + Math.cos(a2) * R * 0.88, cy + Math.sin(a2) * R * 0.88); x.stroke();
+            }
+            x.font = 'bold 44px Georgia, serif';
+            if (kind === 'fuel') { x.fillText('E', cx + Math.cos(ang(0)) * R * 0.45, cy + Math.sin(ang(0)) * R * 0.45); x.fillText('F', cx + Math.cos(ang(1)) * R * 0.45, cy + Math.sin(ang(1)) * R * 0.45); x.font = 'bold 30px Georgia, serif'; x.fillText('GAS', cx, cy + 52); }
+            else { x.fillText('C', cx + Math.cos(ang(0)) * R * 0.45, cy + Math.sin(ang(0)) * R * 0.45); x.fillStyle = '#9a1a14'; x.fillText('H', cx + Math.cos(ang(1)) * R * 0.45, cy + Math.sin(ang(1)) * R * 0.45); x.fillStyle = '#1c1a18'; x.font = 'bold 30px Georgia, serif'; x.fillText('TEMP', cx, cy + 52); }
+        }
+        var t = new THREE.CanvasTexture(c); if (THREE.sRGBEncoding) { t.encoding = THREE.sRGBEncoding; } t.anisotropy = 4;
+        return t;
+    },
+
+    _build: function (v) {
+        var d = v._drv, L = v.spec, K = { v: v, needles: [] }, g = new THREE.Group();
+        var belt = d.belt || 0.95, dashZ = d.dashZ !== undefined ? d.dashZ : d.wheelZ + 0.3, cabW = d.cabW || (v.spec.halfWid * 2 * 0.86);
+        var paintC = new THREE.Color((v.bodyMesh && v.bodyMesh.material && v.bodyMesh.material.color) ? v.bodyMesh.material.color.getHex() : 0x6a6a6a);
+        var paint = new THREE.MeshStandardMaterial({ color: paintC.clone().multiplyScalar(0.85), roughness: 0.35, metalness: 0.3 });
+        var M = this._wheelMats(), dark = new THREE.MeshStandardMaterial({ color: 0x1e1c1a, roughness: 0.7 });
+        var face = belt + 0.0, fz = dashZ - 0.155, box = function (w, h, dd, x, y, z, m) { var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, dd), m); o.position.set(x, y, z); g.add(o); return o; };
+        /* the fascia: painted steel from the sill line up to the crash rail, a chrome strip across */
+        box(cabW - 0.1, 0.3, 0.035, 0, face - 0.05, fz, paint);
+        box(cabW - 0.08, 0.05, 0.13, 0, face + 0.115, fz + 0.05, dark);                 /* the padded rail */
+        /* under the dash, down to the floor: the kick panel and the shadow of the footwell */
+        var flo = d.floor !== undefined ? d.floor : d.hip - 0.24, lh = Math.max(0.05, face - 0.2 - flo);
+        box(cabW - 0.12, lh, 0.03, 0, flo + lh / 2, fz + 0.06, new THREE.MeshLambertMaterial({ color: 0x141210 }));
+        box(cabW - 0.12, 0.03, 0.5, 0, flo + 0.015, fz - 0.15, new THREE.MeshLambertMaterial({ color: 0x24201c }));   /* the rubber mat */
+        box(cabW - 0.14, 0.012, 0.012, 0, face + 0.03, fz - 0.022, M.chrome);
+        box(cabW - 0.14, 0.008, 0.01, 0, face - 0.17, fz - 0.02, M.chrome);
+        /* the instrument pod in front of the driver: a chrome-ringed speedometer, gas and temp either side */
+        var self = this, dial = function (kind, r, x, y) {
+            var ring = new THREE.Mesh(new THREE.TorusGeometry(r + 0.006, 0.006, 6, 32), M.chrome); ring.position.set(x, y, fz - 0.02); g.add(ring);
+            var well = new THREE.Mesh(new THREE.CylinderGeometry(r + 0.002, r + 0.002, 0.02, 32), dark); well.rotation.x = Math.PI / 2; well.position.set(x, y, fz - 0.008); g.add(well);
+            var fm = new THREE.MeshBasicMaterial({ map: self._dial(kind), toneMapped: false });
+            var f = new THREE.Mesh(new THREE.CircleGeometry(r, 40), fm); f.rotation.y = Math.PI; f.position.set(x, y, fz - 0.019); g.add(f);
+            /* the needle: dark red, on a pivot at the hub, sweeping 270 degrees from half past seven */
+            var piv = new THREE.Group(); piv.position.set(x, y, fz - 0.024); piv.rotation.y = Math.PI; g.add(piv);
+            var n = new THREE.Mesh(new THREE.BoxGeometry(r * 0.08, r * 0.92, 0.003), new THREE.MeshBasicMaterial({ color: 0x8a1a12, toneMapped: false }));
+            n.geometry.translate(0, r * 0.36, 0); piv.add(n);
+            var hb = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.09, r * 0.09, 0.008, 12), M.chrome); hb.rotation.x = Math.PI / 2; hb.position.z = -0.003; piv.add(hb);
+            var N = { piv: piv, kind: kind, val: 0 }; K.needles.push(N); return N;
+        };
+        var dx = d.x, dy = face + 0.0;
+        dial('speed', 0.075, dx, dy);
+        dial('fuel', 0.034, dx + 0.125, dy - 0.02);
+        dial('temp', 0.034, dx - 0.125, dy - 0.02);
+        /* the radio in the middle: a chrome grille and two knobs; the glovebox on the passenger's side */
+        box(0.24, 0.07, 0.02, 0, face - 0.02, fz - 0.02, M.chrome);
+        for (var k = 0; k < 9; k++) { box(0.004, 0.05, 0.008, -0.1 + k * 0.025, face - 0.02, fz - 0.032, dark); }
+        [-0.145, 0.145].forEach(function (kx) { var kn = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.018, 0.025, 14), M.rim[0]); kn.rotation.x = Math.PI / 2; kn.position.set(kx, face - 0.02, fz - 0.03); g.add(kn); });
+        box(0.32, 0.13, 0.012, -dx, face - 0.04, fz - 0.022, paint);
+        box(0.06, 0.012, 0.012, -dx, face - 0.0, fz - 0.03, M.chrome);
+        /* the rear-view mirror on a stalk from the header, centred, angled to the driver */
+        var top = Math.min((v.roofY || belt + 0.6), belt + 0.62), mz = (d.roofF !== undefined ? d.roofF : dashZ - 0.08) - 0.06;
+        var my = top - 0.17;
+        var stalk = box(0.012, 0.15, 0.012, dx * 0.15, top - 0.08, mz + 0.01, M.chrome);
+        var mh = new THREE.Group(); mh.position.set(dx * 0.15, my, mz); g.add(mh);
+        /* the glass faces the driver's eyes (+z of the group toward him) */
+        var ddx = dx - dx * 0.15, ddz = (d.z - 0.06) - mz;
+        mh.rotation.order = 'YXZ'; mh.rotation.y = Math.atan2(ddx, ddz); mh.rotation.x = 0.06;
+        var back = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.07, 0.022), M.chrome); back.position.z = -0.012; mh.add(back);
+        /* 8-bit and sRGB: a half-float target held NaNs from the sky, and the glare pass smeared them into a black block */
+        var rt = new THREE.WebGLRenderTarget(320, 64); if (THREE.sRGBEncoding) { rt.texture.encoding = THREE.sRGBEncoding; }
+        var mg = new THREE.PlaneGeometry(0.225, 0.058); var uv = mg.attributes.uv; for (k = 0; k < uv.count; k++) { uv.setX(k, 1 - uv.getX(k)); }
+        var glass = new THREE.Mesh(mg, new THREE.MeshBasicMaterial({ map: rt.texture, toneMapped: false })); glass.position.z = 0.0005; mh.add(glass);
+        K.rt = rt; K.mirror = glass; K.mh = mh;
+        K.mcam = new THREE.PerspectiveCamera(13, 5, 0.25, 260);
+        K.paint = paint;
+        this._interior(v, g, K);
+        g.traverse(function (o) { if (o.isMesh) { o.userData.part = 'body'; o.userData.ownerId = v.id; o.castShadow = false; o.receiveShadow = false; } });
+        v.root.add(g);
+        K.g = g;
+        return K;
+    },
+
+    _drop: function () {
+        var K = this.kit; if (!K) { return; }
+        if (K.g.parent) { K.g.parent.remove(K.g); }
+        var self = this;
+        K.g.traverse(function (o) { if (o.isMesh) { o.geometry.dispose(); var m = o.material; if (m && m.map && !self._isCached(m.map)) { m.map.dispose(); } } });
+        if (K.rt) { K.rt.dispose(); }
+        this.kit = null;
+    },
+
+    _isCached: function (t) { for (var k in this._texCache) { if (this._texCache[k] === t) { return true; } } return false; },
+
+    /* the interior is built for the car you are in, whatever the view: you see it through the glass from the chase camera too */
+    update: function () {
+        var v = (typeof Player !== 'undefined' && Player.driving && typeof Vehicles !== 'undefined') ? Vehicles.active : null;
+        if (v && !v._drv) { v = null; }
+        if (this.kit && this.kit.v !== v) { this._drop(); }
+        if (v && !this.kit) { try { this.kit = this._build(v); } catch (e) { console.warn('cockpit build', e); this._drop(); } }
+    },
+
+    _camera: function (G, dt, v) {
+        var V = G.DRIVE_VIEWS[G.driveView], C = G.camera;
+        var inCab = V && V.name === 'COCKPIT' && !G._driveAiming && v._drv;
+        if (!inCab || !this.kit || this.kit.v !== v) {
+            if (this._near) { C.near = 0.45; C.updateProjectionMatrix(); this._near = false; }
+            return;
+        }
+        var K = this.kit;
+        if (!this._near) { C.near = 0.07; this._near = true; }
+        var d = v._drv, sp = Math.abs(v.speed()), lift = v.lift || 0;
+        /* the eye: a seated man's eyes, 12 cm behind them, under the headlining */
+        var ex = d.x, ey = Math.min(d.hip + 0.76, (v.roofY || d.hip + 1.0) - 0.13) + 0.015, ez = d.z + 0.06 - 0.12;
+        /* head lag: the car's acceleration, smoothed; the head goes the other way, 3 cm at most */
+        var vx = v.vel.x, vz = v.vel.z;
+        if (!this._lastV) { this._lastV = new THREE.Vector3(vx, 0, vz); this._acc = new THREE.Vector3(); }
+        var ax = (vx - this._lastV.x) / Math.max(dt, 1e-3), az = (vz - this._lastV.z) / Math.max(dt, 1e-3);
+        this._lastV.set(vx, 0, vz);
+        if (ax * ax + az * az < 2500) { var k = 1 - Math.exp(-dt * 5); this._acc.x += (ax - this._acc.x) * k; this._acc.z += (az - this._acc.z) * k; }
+        var cy = Math.cos(v.yaw), sy = Math.sin(v.yaw);
+        /* into car space: forward +z, left +x */
+        var aF = this._acc.x * sy + this._acc.z * cy, aL = this._acc.x * cy - this._acc.z * sy;
+        var off = function (a) { return SV.util.clamp(-0.0028 * a, -0.03, 0.03); };
+        ex += off(aL); ez += off(aF); ey += off(-Math.abs(aF)) * 0.4;
+        /* look into the turn */
+        var lookBack = Math.abs(G._camYawTrail || 0) > 3;
+        var yawW = lookBack ? 0 : SV.util.clamp((v.steer || 0) * 0.35, -0.22, 0.22) * Math.min(1, sp / 8);
+        this._yawL += (yawW - this._yawL) * Math.min(1, dt * 4);
+        var tr = SV.util.clamp(G._camYawTrail || 0, -2.3, 2.3); if (lookBack) { tr = G._camYawTrail; }
+        /* car space -> world */
+        var W = function (x, y, z, out) { out.set(v.pos.x + x * cy + z * sy, y + lift, v.pos.z - x * sy + z * cy); return out; };
+        var eye = W(ex, ey, ez, this._e || (this._e = new THREE.Vector3()));
+        var la = Math.atan2(Math.sin(tr), Math.cos(tr)), lx = Math.sin(la) * 14 + Math.tan(this._yawL) * 14, lz = Math.cos(la) * 14;
+        var look = W(ex + lx, ey - 2.8 - Math.tan((G._dElev || 0) * 0.7) * 14, ez + lz, this._l || (this._l = new THREE.Vector3()));
+        C.position.copy(eye);
+        C.lookAt(look);
+        var fw = 60 + SV.util.clamp(sp - 8, 0, 20) * 0.27;
+        if (this._fov === undefined) { this._fov = 60; }
+        this._fov += (fw - this._fov) * Math.min(1, dt * 3);
+        C.fov = this._fov;
+        C.updateProjectionMatrix();
+        if (G.shake > 0.001) { C.position.x += SV.util.rand(-1, 1) * G.shake * 0.05; C.position.y += SV.util.rand(-1, 1) * G.shake * 0.05; }
+        /* the needles, eased */
+        var mph = sp * 2.237, i, N;
+        for (i = 0; i < K.needles.length; i++) {
+            N = K.needles[i];
+            var f = N.kind === 'speed' ? Math.min(1, mph / 120) : N.kind === 'fuel' ? 0.72 : SV.util.clamp(((v.temp || 88) - 50) / 80, 0, 1);
+            N.val += (f - N.val) * Math.min(1, dt * 12);
+            N.piv.rotation.z = -(N.val * 4.712) + 2.356;   /* 7:30 at zero, 270 degrees clockwise as he sees it */
+        }
+        /* the mirror, every second frame */
+        if ((this._mf = (this._mf + 1) % 2) === 0 && typeof Game !== 'undefined' && Game.renderer) { this._mirror(K, v); }
+    },
+
+    _mirror: function (K, v) {
+        var R = Game.renderer, cam = K.mcam, mh = K.mh;
+        mh.updateMatrixWorld(true);
+        var p = new THREE.Vector3().setFromMatrixPosition(mh.matrixWorld);
+        var n = new THREE.Vector3(0, 0, 1).transformDirection(mh.matrixWorld);   /* toward the driver */
+        /* the view back: reflect the driver's line through the glass - roughly straight back down the road */
+        var back = new THREE.Vector3(-Math.sin(v.yaw), 0, -Math.cos(v.yaw));
+        cam.position.copy(p).addScaledVector(back, 0.3);
+        cam.lookAt(p.x + back.x * 10, p.y - 0.35, p.z + back.z * 10);
+        var prevT = R.getRenderTarget(), au = R.shadowMap.autoUpdate;
+        R.shadowMap.autoUpdate = false; K.mirror.visible = false;
+        R.setRenderTarget(K.rt); R.clear(); R.render(Game.scene || World.scene, cam);
+        R.setRenderTarget(prevT); R.shadowMap.autoUpdate = au; K.mirror.visible = true;
+    },
+
+    serialize: function () { return {}; },
+    deserialize: function () { }
+};
+SV.registerModule('cockpit', Cockpit);
+
 
 
 /* the newer systems call it Sfx */
