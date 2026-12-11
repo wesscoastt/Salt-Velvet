@@ -18747,6 +18747,7 @@ var City = {
                 if (!this._onLand(px, pz)) { continue; }
                 if (this._inside(px, pz, this.BEACH) || this._noBuild(px, pz)) { continue; }
                 if (this._heroAt(px, pz)) { continue; }
+                if (px > -44 && px < 114 && pz > 36 && pz < 84) { continue; }   /* v242: Halcyon Commons */
                 if (this._nearRoad(px, pz, 3.5)) { continue; }
                 /* the built-up districts are paved yards and alleys, not scrub */
                 var dst = Districts.at(px, pz);
@@ -30096,7 +30097,7 @@ var Landmarks = {
     /* ================================================================ BUILD */
     build: function () {
         var names = ['_pleasurePier', '_flagship', '_seawallStrip', '_beachSide', '_gulfQueen', '_downtown', '_trapani',
-                     '_waterfront', '_government', '_mainland', '_hospital', '_galveston', '_renames', '_hotelSigns', '_cadiz', '_fishCamps', '_midIsland', '_westEnd', '_westDress', '_roadsidePoles', '_crockettDress', '_farWestDress', '_verges', '_townClutter', '_boardSigns', '_cemeteryDress', '_plazaDress', '_pelican', '_eastEnd', '_bolivar', '_hickory', '_billboards', '_streetGrime'], i;
+                     '_waterfront', '_government', '_mainland', '_hospital', '_galveston', '_renames', '_hotelSigns', '_cadiz', '_fishCamps', '_midIsland', '_westEnd', '_westDress', '_roadsidePoles', '_crockettDress', '_farWestDress', '_verges', '_townClutter', '_boardSigns', '_cemeteryDress', '_plazaDress', '_pelican', '_eastEnd', '_bolivar', '_hickory', '_billboards', '_streetGrime', '_commons'], i;
         for (i = 0; i < names.length; i++) {
             try { this[names[i]](); } catch (e) { if (window.console) { console.warn('landmarks ' + names[i], e); } }
         }
@@ -30104,6 +30105,56 @@ var Landmarks = {
         this._buoys();
     },
     /* ---- street grime: manholes, drains, oil, patches ----------------------------------- */
+    /* v242: commons - Halcyon Commons, the downtown park that filled the hole in the district map */
+    _commons: function () {
+        var keepRng = City._rngState; City._seed(424242);
+        var self = this, CX = 35, CZ = 60, X0 = -38, X1 = 112, Z0 = 42, Z1 = 78, k, x, shell = 0xd9cfb4, stone = 0xcfc6b2;
+        var path = function (ax, az, bx, bz, w) {
+            var dx = bx - ax, dz = bz - az, L = Math.sqrt(dx * dx + dz * dz);
+            self.box(L, 0.03, w, (ax + bx) / 2, 0.035, (az + bz) / 2, shell, { solid: false, cast: false, surface: 'gravel', face: { ny: 1 }, rotY: Math.atan2(-dz, dx) });
+        };
+        path(X0, CZ, X1, CZ, 3.6); path(CX, Z0 - 1, CX, Z1 + 1, 3);
+        path(CX - 5, CZ - 3, X0 + 22, Z0, 2.2); path(CX + 5, CZ - 3, X1 - 26, Z0, 2.2);
+        path(CX - 5, CZ + 3, X0 + 22, Z1, 2.2); path(CX + 5, CZ + 3, X1 - 26, Z1, 2.2);
+        self.cyl(9, 0.03, CX, 0.04, CZ, shell, 32, 'gravel', false);
+        /* the fountain: a stone basin, water, a two-tier pedestal */
+        self.cyl(5, 0.6, CX, 0, CZ, stone, 28, 'concrete');
+        self.cyl(4.55, 0.05, CX, 0.5, CZ, 0x2f7f86, 28, undefined, false);
+        self.cyl(0.7, 1.9, CX, 0, CZ, stone, 12, 'concrete');
+        self.cyl(1.9, 0.3, CX, 1.9, CZ, stone, 20, 'concrete', false);
+        self.cyl(0.28, 0.9, CX, 2.2, CZ, stone, 10, 'concrete', false);
+        self.cyl(0.85, 0.2, CX, 3.0, CZ, stone, 16, 'concrete', false);
+        /* the live oaks, two rows along the main walk */
+        for (x = X0 + 8, k = 0; x < X1 - 4; x += 15, k++) {
+            if (Math.abs(x - CX) < 9) { continue; }
+            City._oak(x + City._rand(-2, 2), CZ - 11 + City._rand(-1.5, 1.5), City._rand(4.6, 6), City._rand(8, 10));
+            City._oak(x + 7 + City._rand(-2, 2), CZ + 11 + City._rand(-1.5, 1.5), City._rand(4.6, 6), City._rand(8, 10));
+        }
+        /* benches face the walk, between the oaks; lamps on the north side */
+        var bench = function (bx, bz, sd) {
+            self.deco(2, 0.08, 0.5, bx, 0.45, bz, 0x7a5a3a);
+            self.deco(2, 0.45, 0.08, bx, 0.55, bz + sd * 0.27, 0x7a5a3a);
+            self.deco(0.08, 0.45, 0.5, bx - 0.9, 0, bz, 0x2b2e30); self.deco(0.08, 0.45, 0.5, bx + 0.9, 0, bz, 0x2b2e30);
+        };
+        for (x = X0 + 15; x < X1 - 6; x += 15) {
+            if (Math.abs(x - CX) < 10) { continue; }
+            bench(x, CZ - 2.6, -1); bench(x + 7, CZ + 2.6, 1);
+            self.deco(0.14, 3.6, 0.14, x + 3.5, 0, CZ - 2.3, 0x2e3a30);
+            self.deco(0.42, 0.42, 0.42, x + 3.5, 3.6, CZ - 2.3, 0xf2ecd8);
+        }
+        for (k = 0; k < 6; k++) { var a6 = k / 6 * Math.PI * 2 + 0.5; bench(CX + Math.cos(a6) * 7.4, CZ + Math.sin(a6) * 7.4, 0); }
+        /* clipped hedges along the long sides, open where the paths come in */
+        var hedge = function (ax, bx, z) { self.box(bx - ax, 1.1, 1.0, (ax + bx) / 2, 0, z, 0x3d6a38, { surface: 'leaf' }); };
+        hedge(-32, X0 + 19, Z0 - 0.5); hedge(X0 + 25, CX - 2.5, Z0 - 0.5); hedge(CX + 2.5, X1 - 29, Z0 - 0.5); hedge(X1 - 23, X1 - 4, Z0 - 0.5);
+        hedge(-32, X0 + 19, Z1 + 0.5); hedge(X0 + 25, CX - 2.5, Z1 + 0.5); hedge(CX + 2.5, X1 - 29, Z1 + 0.5); hedge(X1 - 23, X1 - 4, Z1 + 0.5);
+        /* the storm memorial at the west end of the walk */
+        self.box(3.4, 1.0, 3.4, X0 + 4, 0, CZ, 0xbdb6a6, { surface: 'concrete' });
+        self.box(1.2, 7.5, 1.2, X0 + 4, 1.0, CZ, 0xd8d2c4, { surface: 'concrete' });
+        self.deco(0.6, 0.6, 0.6, X0 + 4, 8.5, CZ, 0xd8d2c4);
+        this.poi(CX, CZ, 'star', 'HALCYON COMMONS');
+        City._rngState = keepRng;
+    },
+
     _streetGrime: function () {
         var Y = 0.13, self = this, made = 0, hh = function (a, b, n) { return City._hh(a, b, n); };
         var MH = [], ST = [];                         /* manholes and oil: drawn instanced at the end */
