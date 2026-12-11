@@ -56934,6 +56934,130 @@ var Stunts = {
 };
 SV.registerModule('stunts', Stunts);
 
+/* ------------------------------------------------------------------ the Coral Room chips ---
+   v259: hidden collectibles. In '58 a croupier at the Coral Room walked out with a pocket of
+   the house's hundred-dollar chips and dropped them all over the island before the Rangers
+   caught up with him. Thirty little stacks of red-and-white clay, tucked against walls by
+   the island's landmarks. Each glints now and then in the light. Walk over one: it's yours.
+   The house still pays on them - $25 each, and $1,000 for the full rack. */
+var Chips = {
+    SPOTS: [
+        [-2.8, 23], [-195.6, 14.6], [25, 155.6], [293.4, -62.6], [252.3, 228.7], [-1136.1, -1766.6],
+        [-478, 250.5], [-374, -94.1], [426, 60.6], [-58.1, 135.7], [106.3, -177.2], [-279.5, -149],
+        [-1180.6, -1507.2], [-1517.3, -1522.7], [-1226.8, -119.8], [-742.1, 284.8], [-840, 19.6], [-2495.3, 341.7],
+        [-3710.9, 8.8], [-5153.6, 284.9], [-6451.5, 119.2], [231, -579.3], [915.1, -607.6], [682.6, 217.4],
+        [2036.2, -738.5], [-3292, -1692], [-834.4, -1382.2], [-1758.8, -168.1], [1875.7, -780.8], [-1014.4, -1825]
+    ],
+    EACH: 25, ALL: 1000,
+    got: [], list: [], built: false, _t: 0,
+
+    init: function () { },
+
+    _chipTex: function () {
+        /* the face of a clay chip: red with white edge spots and a cream inlay */
+        var c = document.createElement('canvas'); c.width = c.height = 128;
+        var x = c.getContext('2d'), i;
+        x.fillStyle = '#a8201c'; x.beginPath(); x.arc(64, 64, 63, 0, Math.PI * 2); x.fill();
+        x.fillStyle = '#f2ece0';
+        for (i = 0; i < 8; i++) { x.save(); x.translate(64, 64); x.rotate(i / 8 * Math.PI * 2); x.fillRect(-7, -63, 14, 20); x.restore(); }
+        x.beginPath(); x.arc(64, 64, 34, 0, Math.PI * 2); x.fill();
+        x.strokeStyle = '#a8201c'; x.lineWidth = 3; x.beginPath(); x.arc(64, 64, 29, 0, Math.PI * 2); x.stroke();
+        x.fillStyle = '#7a1612'; x.font = 'bold 22px Georgia, serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('100', 64, 66);
+        var t = new THREE.CanvasTexture(c); if (THREE.sRGBEncoding) { t.encoding = THREE.sRGBEncoding; }
+        return t;
+    },
+    _glintTex: function () {
+        var c = document.createElement('canvas'); c.width = c.height = 64;
+        var x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32);
+        g.addColorStop(0, 'rgba(255,255,240,1)'); g.addColorStop(0.18, 'rgba(255,240,200,0.7)'); g.addColorStop(1, 'rgba(255,230,180,0)');
+        x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+        x.fillStyle = 'rgba(255,255,245,0.95)'; x.fillRect(31, 2, 2, 60); x.fillRect(2, 31, 60, 2);
+        return new THREE.CanvasTexture(c);
+    },
+
+    _build: function () {
+        this.built = true;
+        var face = new THREE.MeshLambertMaterial({ map: this._chipTex() });
+        var edge = new THREE.MeshLambertMaterial({ color: 0x9a1c18 });
+        var geo = new THREE.CylinderGeometry(0.1, 0.1, 0.034, 24);
+        var gm = new THREE.SpriteMaterial({ map: this._glintTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0 });
+        var i, k;
+        for (i = 0; i < this.SPOTS.length; i++) {
+            var S = this.SPOTS[i], g = new THREE.Group(), y = World.groundY ? (World.groundY(S[0], S[1]) || 0) : 0;
+            /* a stack that has been knocked over: three still standing, two slid off */
+            var n = 5, h = 0;
+            for (k = 0; k < n; k++) {
+                var m = new THREE.Mesh(geo, [edge, face, face]);
+                if (k < 3) { m.position.set(Math.sin(k * 2.1) * 0.006, 0.017 + h, Math.cos(k * 1.7) * 0.006); h += 0.034; m.rotation.y = k * 0.9; }
+                else { m.position.set(0.17 + (k - 3) * 0.13, 0.017 + (k - 3) * 0.004, -0.05 + (k - 3) * 0.09); m.rotation.set(k === 4 ? 0.06 : 0, k, k === 4 ? 0.05 : 0); }
+                m.castShadow = true;
+                g.add(m);
+            }
+            g.position.set(S[0], y, S[1]);
+            g.rotation.y = i * 1.37;
+            World.scene.add(g);
+            var sp = new THREE.Sprite(gm.clone()); sp.scale.set(0.9, 0.9, 1); sp.position.set(S[0], y + 0.16, S[1]);
+            World.scene.add(sp);
+            var got = this.got.indexOf(i) >= 0;
+            g.visible = sp.visible = !got;
+            this.list.push({ i: i, x: S[0], z: S[1], g: g, sp: sp, ph: i * 0.73 });
+        }
+    },
+
+    update: function (dt) {
+        if (!this.built) { if (typeof World !== 'undefined' && World.baked && World.scene) { this._build(); } return; }
+        if (!dt) { return; }
+        this._t += dt;
+        var P = Player.pos, cam = Game.camera ? Game.camera.position : P, i, c;
+        var day = (typeof Sky !== 'undefined' && Sky._glow !== undefined) ? 1 - Sky._glow * 0.5 : 1;
+        for (i = 0; i < this.list.length; i++) {
+            c = this.list[i];
+            if (!c.g.visible) { continue; }
+            var dx = P.x - c.x, dz = P.z - c.z, d2 = dx * dx + dz * dz;
+            /* a glint every few seconds, sharper close up - the light catching the clay */
+            var cx = cam.x - c.x, cz = cam.z - c.z, cd = Math.sqrt(cx * cx + cz * cz);
+            var ph = (this._t * 0.45 + c.ph) % 1, flash = ph < 0.08 ? Math.sin(ph / 0.08 * Math.PI) : 0;
+            c.sp.material.opacity = cd < 45 ? flash * (0.55 + 0.45 * day) * Math.min(1, (45 - cd) / 15) : 0;
+            c.sp.material.rotation = this._t * 0.6 + c.ph;
+            if (d2 < 1.5 * 1.5 && !(typeof Cinema !== 'undefined' && Cinema.playing)) { this._take(c); }
+        }
+    },
+
+    _take: function (c) {
+        c.g.visible = false; c.sp.visible = false;
+        if (this.got.indexOf(c.i) < 0) { this.got.push(c.i); }
+        var n = this.got.length, N = this.list.length;
+        if (typeof Missions !== 'undefined') { Missions.money += this.EACH + (n === N ? this.ALL : 0); }
+        SV.bus.emit('banner:show', n === N
+            ? { title: 'THE FULL RACK', sub: 'ALL ' + N + ' CORAL ROOM CHIPS  ·  THE HOUSE PAYS $' + (this.ALL + this.EACH) }
+            : { title: 'CORAL ROOM CHIP', sub: n + ' OF ' + N + '  ·  $' + this.EACH });
+        this._clack();
+    },
+
+    _clack: function () {
+        if (typeof Sfx === 'undefined' || !Sfx.ctx || !Sfx.busSfx) { return; }
+        try {
+            /* clay on clay: three dry clicks, close together */
+            var C = Sfx.ctx, t0 = C.currentTime, k;
+            for (k = 0; k < 3; k++) {
+                var t = t0 + k * 0.055 + Math.random() * 0.01, len = Math.floor(C.sampleRate * 0.03), b = C.createBuffer(1, len, C.sampleRate), d = b.getChannelData(0), i;
+                for (i = 0; i < len; i++) { d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 6); }
+                var s = C.createBufferSource(), bp = C.createBiquadFilter(), g = C.createGain();
+                s.buffer = b; bp.type = 'bandpass'; bp.frequency.value = 2600 + k * 500; bp.Q.value = 3; g.gain.value = 0.5 - k * 0.1;
+                s.connect(bp); bp.connect(g); g.connect(Sfx.busSfx); s.start(t);
+            }
+        } catch (e) { /* no audio */ }
+    },
+
+    serialize: function () { return { got: this.got.slice() }; },
+    deserialize: function (d) {
+        if (d && d.got) { this.got = d.got.slice(); }
+        for (var i = 0; i < this.list.length; i++) { var v = this.got.indexOf(this.list[i].i) < 0; this.list[i].g.visible = v; this.list[i].sp.visible = v; }
+    }
+};
+SV.registerModule('chips', Chips);
+
+
 /* the newer systems call it Sfx */
 var Sfx = SFX;
 
