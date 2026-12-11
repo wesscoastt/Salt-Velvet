@@ -57588,6 +57588,7 @@ var Cockpit = {
     _camera: function (G, dt, v) {
         var V = G.DRIVE_VIEWS[G.driveView], C = G.camera;
         var inCab = V && V.name === 'COCKPIT' && !G._driveAiming && v._drv;
+        this._inCab = !!inCab;
         if (!inCab || !this.kit || this.kit.v !== v) {
             if (this._near) { C.near = 0.45; C.updateProjectionMatrix(); this._near = false; }
             return;
@@ -57597,6 +57598,9 @@ var Cockpit = {
         var d = v._drv, sp = Math.abs(v.speed()), lift = v.lift || 0;
         /* the eye: a seated man's eyes, 12 cm behind them, under the headlining */
         var ex = d.x, ey = Math.min(d.hip + 0.76, (v.roofY || d.hip + 1.0) - 0.13) + 0.015, ez = d.z + 0.06 - 0.12;
+        /* v261: at the seated driver's own eyes, a few centimetres back (in front of his collar) */
+        var de = typeof Drivers !== 'undefined' ? Drivers.eyeOf(v) : null;
+        if (de) { ex = de.x; ey = Math.min(de.y + 0.015, (v.roofY || d.hip + 1.0) - 0.09); ez = de.z - 0.08; }
         /* head lag: the car's acceleration, smoothed; the head goes the other way, 3 cm at most */
         var vx = v.vel.x, vz = v.vel.z;
         if (!this._lastV) { this._lastV = new THREE.Vector3(vx, 0, vz); this._acc = new THREE.Vector3(); }
@@ -57617,11 +57621,11 @@ var Cockpit = {
         var W = function (x, y, z, out) { out.set(v.pos.x + x * cy + z * sy, y + lift, v.pos.z - x * sy + z * cy); return out; };
         var eye = W(ex, ey, ez, this._e || (this._e = new THREE.Vector3()));
         var la = Math.atan2(Math.sin(tr), Math.cos(tr)), lx = Math.sin(la) * 14 + Math.tan(this._yawL) * 14, lz = Math.cos(la) * 14;
-        var look = W(ex + lx, ey - 2.8 - Math.tan((G._dElev || 0) * 0.7) * 14, ez + lz, this._l || (this._l = new THREE.Vector3()));
+        var look = W(ex + lx, ey - 3.5 - Math.tan((G._dElev || 0) * 0.7) * 14, ez + lz, this._l || (this._l = new THREE.Vector3()));
         C.position.copy(eye);
         C.lookAt(look);
-        var fw = 60 + SV.util.clamp(sp - 8, 0, 20) * 0.27;
-        if (this._fov === undefined) { this._fov = 60; }
+        var fw = 63 + SV.util.clamp(sp - 8, 0, 20) * 0.27;
+        if (this._fov === undefined) { this._fov = 63; }
         this._fov += (fw - this._fov) * Math.min(1, dt * 3);
         C.fov = this._fov;
         C.updateProjectionMatrix();
@@ -57649,14 +57653,318 @@ var Cockpit = {
         cam.lookAt(p.x + back.x * 10, p.y - 0.35, p.z + back.z * 10);
         var prevT = R.getRenderTarget(), au = R.shadowMap.autoUpdate;
         R.shadowMap.autoUpdate = false; K.mirror.visible = false;
+        /* he isn't in his own mirror (his head is not drawn in the cockpit) */
+        var dS = typeof Drivers !== 'undefined' && Drivers.seats[K.v.id], dVis = dS && dS.rig.root.visible; if (dVis) { dS.rig.root.visible = false; }
         R.setRenderTarget(K.rt); R.clear(); R.render(Game.scene || World.scene, cam);
         R.setRenderTarget(prevT); R.shadowMap.autoUpdate = au; K.mirror.visible = true;
+        if (dVis) { dS.rig.root.visible = true; }
     },
 
     serialize: function () { return {}; },
     deserialize: function () { }
 };
 SV.registerModule('cockpit', Cockpit);
+
+/* ==========================================================================
+   DRIVERS - v261: whoever is at the wheel wears the Kynd body and a modelled
+   head, like everyone else on the island. A light game rig (never drawn) is
+   seated in the car and dressed by KyndPeople; once its pose has been copied
+   onto the Kynd skeleton, two-bone IK puts both hands on the rim at a quarter
+   to three, a little below the line, and they ride the rim as the wheel turns
+   (past 0.8 rad the rim slides through them). The torso leans against the
+   corner, the head looks into the turn, he breathes; the hands close round
+   the rim. Vinny drives his own car; traffic and the cruisers carry their own
+   people, near the camera. In the cockpit view his head is not drawn - the
+   camera is where his eyes are. A shot driver slumps over the wheel.
+   ========================================================================== */
+var Drivers = {
+    RANGE: 46,         /* metres from the camera an AI driver is seated */
+    MAX: 10,           /* drivers at once, nearest first */
+    seats: {},         /* vehicle id -> seat */
+    free: {},          /* look key -> rigs not in a car */
+    _v: null,
+    init: function () { },
+
+    _palFor: function (v) {
+        if (v.unit || (v.spec && /POLICE|CRUISER/.test(v.spec.name || '')) || v._police) { return typeof Police !== 'undefined' && Police.NAVY ? Police.NAVY : null; }
+        var hsh = 0, ci, sid = String(v.id);
+        for (ci = 0; ci < sid.length; ci++) { hsh = (hsh * 31 + sid.charCodeAt(ci)) % 9973; }
+        return CIV_PALETTES[(hsh * 7 + 3) % CIV_PALETTES.length];
+    },
+    _lookFor: function (v, player) {
+        if (player) { return KyndPeople.vinnyLook(); }
+        var pal = v._drvPal || (v._drvPal = this._palFor(v) || CIV_PALETTES[0]);
+        return KyndPeople.lookFor(pal, 'driver:' + JSON.stringify(pal));
+    },
+    /* the light rig, seated: never drawn, kept out of the crowd lists (it must not be lifted to the ground) */
+    _rig: function (look, pal) {
+        var key = KyndPeople.KA.bodyKey(look, 'adult'), F = this.free[key];
+        if (F && F.length) { return F.pop(); }
+        var rig = Actor.build(pal || {}, 'driver', 'low'), k = Actor.RIGS.indexOf(rig);
+        if (k >= 0) { Actor.RIGS.splice(k, 1); }
+        rig.gun.visible = false; if (rig.gun.parent) { rig.gun.parent.remove(rig.gun); }
+        rig.root.traverse(function (o) { if (o.isMesh) { o.visible = false; } });
+        rig._ghost = true; rig._drvKey = key;
+        /* sat back on a bench: thighs forward and a touch up, shins down to the pedals */
+        rig.hips.position.y = 0.56;
+        rig.legL.pivot.rotation.x = rig.legR.pivot.rotation.x = -1.42;
+        rig.legL.shin.rotation.x = rig.legR.shin.rotation.x = 1.12;
+        rig.legL.pivot.rotation.z = 0.08; rig.legR.pivot.rotation.z = -0.08;
+        rig.armL.pivot.rotation.x = rig.armR.pivot.rotation.x = -1.05;
+        rig.armL.fore.rotation.x = rig.armR.fore.rotation.x = -0.7;
+        rig.armL.pivot.rotation.z = 0.18; rig.armR.pivot.rotation.z = -0.18;
+        KyndPeople.dress(rig, look);
+        return rig;
+    },
+    _release: function (S) {
+        var rig = S.rig;
+        if (rig.root.parent) { rig.root.parent.remove(rig.root); }
+        if (rig._kynd && rig._kynd.av) { var a0 = rig._kynd.av; a0.head.scale.setScalar(1); this._hat(a0, true); if (S.k) { a0.root.scale.setScalar(KyndPeople.SCALE); } }
+        (this.free[rig._drvKey] || (this.free[rig._drvKey] = [])).push(rig);
+        if (S.v.driverMesh) { S.v._kyndDrv = false; }
+        delete this.seats[S.v.id];
+    },
+    _seat: function (v, player) {
+        var look = this._lookFor(v, player);
+        var rig = this._rig(look, player ? Player.rig.palette : v._drvPal);
+        var d = v._drv;
+        rig.root.position.set(d.x, d.hip - 0.5, d.z);
+        rig.root.rotation.set(0, 0, 0);
+        v.root.add(rig.root);
+        var S = { v: v, rig: rig, player: player, fit: 0, roll: 0, look: 0, slump: 0 };
+        this.seats[v.id] = S;
+        return S;
+    },
+
+    update: function (dt) {
+        if (typeof KyndPeople === 'undefined' || !KyndPeople.enabled || typeof Vehicles === 'undefined') { return; }
+        if (!this._wrapped) {
+            var self = this, sync = KyndPeople.sync;
+            KyndPeople.sync = function (a, b) { sync.call(KyndPeople, a, b); try { self._post(a || 0.016); } catch (e) { if (window.console) { console.warn('drivers', e); } } };
+            this._wrapped = true;
+        }
+        var cam = Game.camera && Game.camera.position, want = {}, i, v, id;
+        var pv = Player.driving && !Vehicles.seq ? Vehicles.active : null;
+        if (pv && pv._drv) { want[pv.id] = true; }
+        if (cam) {
+            var near = [], r2 = this.RANGE * this.RANGE;
+            for (i = 0; i < Vehicles.list.length; i++) {
+                v = Vehicles.list[i];
+                if (v === pv || !v._drv || v.dormant || !v.root.visible || !v.root.parent) { continue; }
+                if (v.driver !== 'ai' && v._deadDriver !== 'slump') { continue; }
+                var d2 = v.root.position.distanceToSquared(cam);
+                if (d2 < r2) { near.push([d2, v]); }
+            }
+            near.sort(function (a, b) { return a[0] - b[0]; });
+            for (i = 0; i < near.length && i < this.MAX; i++) { want[near[i][1].id] = true; }
+        }
+        /* out of the car, out of range, or the player has taken it (a fresh seat with his own face) */
+        for (id in this.seats) {
+            var S = this.seats[id];
+            if (!want[id] || S.player !== (S.v === pv) || !S.v.root.parent) { this._release(S); }
+        }
+        for (i = 0; i < Vehicles.list.length; i++) {
+            v = Vehicles.list[i];
+            if (want[v.id] && !this.seats[v.id]) { this._seat(v, v === pv); }
+        }
+        /* the old seated figures are never drawn: the Kynd driver, or nobody while his body bakes */
+        for (i = 0; i < Vehicles.list.length; i++) {
+            v = Vehicles.list[i];
+            if (v.driverMesh && v.driverMesh.visible) { v.driverMesh.visible = false; }
+            if (v._vinny && v._vinny.visible) { v._vinny.visible = false; }
+        }
+        for (id in this.seats) {
+            var Q = this.seats[id], K = Q.rig._kynd;
+            if (K && K.av && !K.on) { KyndPeople._show(Q.rig, true); }
+            Q.rig.root.visible = !!(K && K.on);
+        }
+    },
+
+    /* after the Kynd skeleton has taken the rig's pose: fit him to the seat, then the hands to the rim */
+    _post: function (dt) {
+        var id, S, V = this._t || (this._t = { a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), gl: new THREE.Vector3(), gr: new THREE.Vector3(), q: new THREE.Quaternion() });
+        var camC = Game.camera && Game.camera.position;
+        for (id in this.seats) {
+            S = this.seats[id];
+            var rig = S.rig, K = rig._kynd, v = S.v, d = v._drv;
+            if (!K || !K.on || !K.av || !rig.root.visible) { continue; }
+            var av = K.av;
+            /* LOD: near the camera every frame, further out every third */
+            S.tick = (S.tick || 0) + 1;
+            var far = camC && v.root.position.distanceToSquared(camC) > 18 * 18 && !S.player;
+            S.acc = (S.acc || 0) + dt;
+            if (far && S.tick % 3 && S.fit > 2) { this._hold(S, av); continue; }
+            var sdt = S.acc; S.acc = 0;
+            v.root.updateMatrixWorld(true);
+            /* seat him: the pelvis 15 cm over the H-point, a hand back from the seat's middle */
+            if (S.fit < 3) {
+                av.root.updateMatrixWorld(true);
+                av.pelvis.getWorldPosition(V.a); v.root.worldToLocal(V.a);
+                rig.root.position.x += d.x - V.a.x;
+                rig.root.position.y += (d.hip + 0.15 - (S.drop || 0)) - V.a.y;
+                rig.root.position.z += (d.z - 0.04) - V.a.z;
+                S.fit++;
+                rig.root.updateMatrixWorld(true);
+            }
+            /* his head under the roof (a ray up from it against the shell): settle him into the cushion,
+               then the hat comes off - men did, in the low cars - and only then is he made a little smaller */
+            if (S.fit === 3 && !S.room) {
+                S.room = true;
+                var hp = av.head.getWorldPosition(new THREE.Vector3()), ray = new THREE.Raycaster(hp.clone().add(new THREE.Vector3(0, 0.03, 0)), new THREE.Vector3(0, 1, 0), 0, 1.2);
+                var hit = v.bodyMesh && !d.open ? ray.intersectObject(v.bodyMesh, false) : [];
+                if (hit.length) {
+                    var k0 = av.root.scale.x / KyndPeople.SCALE, roofL = v.root.worldToLocal(hit[0].point.clone()).y, headL = v.root.worldToLocal(hp).y;
+                    var need = headL + 0.246 * k0 + 0.015 - roofL;
+                    if (need > 0) { S.drop = Math.min(0.04, need); need -= S.drop; }
+                    if (need > 0) { S.hatOff = true; need -= 0.105 * k0; }
+                    if (need > 0) { S.k = Math.max(0.86, 1 - need / 0.66); av.root.scale.setScalar(KyndPeople.SCALE * k0 * S.k); }
+                    S.roomInfo = [roofL.toFixed(3), headL.toFixed(3), S.drop || 0, !!S.hatOff, S.k || 1];
+                    if (S.drop || S.k) { S.fit = 0; }
+                }
+            }
+            this._hat(av, !S.hatOff);
+            /* the body: lean against the corner, breathe; slumped, forward onto the wheel */
+            var sp = v.vel ? Math.sqrt(v.vel.x * v.vel.x + v.vel.z * v.vel.z) : 0;
+            var lat = (sp * sp * (v.steer || 0)) / 2.8 / 9.81;
+            S.roll += (Math.max(-0.12, Math.min(0.12, lat * 0.1)) - S.roll) * Math.min(1, sdt * 5);
+            var slump = v._deadDriver === 'slump';
+            S.slump += ((slump ? 1 : 0) - S.slump) * Math.min(1, sdt * 4);
+            V.q.setFromEuler(new THREE.Euler(0.55 * S.slump + 0.012 * Math.sin((SV.clock.elapsed || 0) * 1.7 + (v.id.length || 0)), 0, S.roll));
+            av.spine.quaternion.multiply(V.q);
+            av.neck.quaternion.multiply(V.q.setFromEuler(new THREE.Euler(-0.2 * S.slump, 0, -S.roll * 0.8)));
+            var wa = v._wheelA || 0;
+            S.look += (Math.max(-0.4, Math.min(0.4, wa * 0.22)) * (1 - S.slump) - S.look) * Math.min(1, sdt * 4);
+            av.head.quaternion.multiply(V.q.setFromEuler(new THREE.Euler(0.12 * S.slump, S.look, 0.3 * S.slump)));
+            av.spine.updateWorldMatrix(true, true);
+            /* the hands, unless he's slumped */
+            if (v._wheelPiv && S.slump < 0.5) {
+                var R = 0.2, ga = Math.max(-0.8, Math.min(0.8, wa)), ca = Math.cos(ga), sa = Math.sin(ga), j;
+                for (j = 0; j < 2; j++) {
+                    var px = (j ? -1 : 1) * 0.97 * R, py = -0.08 * R, T = j ? V.gr : V.gl;
+                    T.set(px * ca - py * sa, px * sa + py * ca, -0.012);
+                    v._wheelPiv.localToWorld(T);
+                }
+                /* which of the body's arms is on which side of the car */
+                av.shL.getWorldPosition(V.a); av.shR.getWorldPosition(V.b);
+                v.root.worldToLocal(V.a); v.root.worldToLocal(V.b);
+                V.c.copy(V.gl); v.root.worldToLocal(V.c);
+                var glX = V.c.x;
+                V.c.copy(V.gr); v.root.worldToLocal(V.c);
+                var lOnGl = (V.a.x > V.b.x) === (glX > V.c.x);
+                KyndPeople._hand(av, 1, 0.62); KyndPeople._hand(av, -1, 0.62);
+                /* the wheel's frame at the grip: its up turned with the wheel, outward, and toward him */
+                v._wheelPiv.getWorldQuaternion(V.q);
+                var up = this._w1 || (this._w1 = new THREE.Vector3()), rt = this._w2 || (this._w2 = new THREE.Vector3()), tw = this._w3 || (this._w3 = new THREE.Vector3());
+                up.set(-sa, ca, 0).applyQuaternion(V.q); rt.set(ca, sa, 0).applyQuaternion(V.q); tw.set(0, 0, -1).applyQuaternion(V.q);
+                this._grip(av, 'L', lOnGl ? V.gl : V.gr, up, rt, tw, lOnGl ? 1 : -1);
+                this._grip(av, 'R', lOnGl ? V.gr : V.gl, up, rt, tw, lOnGl ? -1 : 1);
+            } else {
+                KyndPeople._hand(av, 1, 0.2); KyndPeople._hand(av, -1, 0.2);
+            }
+            /* in the cockpit the camera is his eyes: no head in front of the lens */
+            var inCab = S.player && typeof Cockpit !== 'undefined' && Cockpit._inCab;
+            av.head.scale.setScalar(inCab ? 0.001 : 1);
+            this._keep(S, av);
+        }
+    },
+    /* the player's eyes in the car's space, from his own head: the cockpit camera sits there */
+    eyeOf: function (v) {
+        var S = this.seats[v.id], K = S && S.rig._kynd;
+        if (!S || !S.player || S.fit < 3 || !K || !K.on || !K.av) { return null; }
+        var e = this._eye || (this._eye = new THREE.Vector3());
+        K.av.head.getWorldPosition(e); v.root.worldToLocal(e);
+        e.y += 0.085; e.z += 0.085;
+        return e;
+    },
+    _hat: function (av, on) {
+        var i;
+        if (av._drvHat === on) { return; }
+        av._drvHat = on;
+        for (i = 0; i < av.meshes.length; i++) { if (av.meshes[i].name === 'hat') { av.meshes[i].visible = on; } }
+    },
+    /* the solved pose, kept for the frames a far driver is not re-solved */
+    _keep: function (S, av) {
+        var H = S.held || (S.held = []), i;
+        for (i = 0; i < av.bones.length; i++) { (H[i] || (H[i] = new THREE.Quaternion())).copy(av.bones[i].quaternion); }
+    },
+    _hold: function (S, av) {
+        var H = S.held, i;
+        if (!H) { return; }
+        for (i = 0; i < av.bones.length && i < H.length; i++) { av.bones[i].quaternion.copy(H[i]); }
+    },
+    /* one hand round the rim: reach, turn the fist onto the rim (index on top, the palm on its face),
+       then measure where the fist landed and take the arm the rest of the way - three passes */
+    _grip: function (av, side, rim, up, rt, tw, sgn) {
+        var B = KyndPeople.BI, wr = av.bones[side === 'L' ? B.wrL : B.wrR];
+        var fi = av.bones[B['fi' + side]], fp = av.bones[B['fp' + side]], fm = av.bones[B['fm' + side]], fm2 = av.bones[B['fm2' + side]];
+        var G = this._g || (this._g = { T: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), c: new THREE.Vector3(), w: new THREE.Vector3(), K: new THREE.Vector3(), F: new THREE.Vector3(), P: new THREE.Vector3(), m1: new THREE.Matrix4(), m2: new THREE.Matrix4(), q: new THREE.Quaternion(), pq: new THREE.Quaternion() });
+        if (!fi || !fp || !fm || !fm2) { this._ik(av, side, rim); return; }
+        /* the hand's own frame, in the wrist bone's space: knuckle line, finger line, palm (once per body and side) */
+        var HC = av._drvHand || (av._drvHand = {});
+        if (!HC[side]) {
+            var lp = function (bone, out) { out.copy(bone.position); var p = bone.parent; while (p && p !== wr) { out.applyMatrix4(new THREE.Matrix4().compose(p.position, p.quaternion, p.scale)); p = p.parent; } return out; };
+            lp(fi, G.a); lp(fp, G.b); lp(fm, G.c);
+            G.K.subVectors(G.b, G.a).normalize();
+            G.F.copy(G.c).addScaledVector(G.K, -G.c.dot(G.K)).normalize();
+            G.P.crossVectors(G.K, G.F);
+            lp(fm2, G.w); G.w.sub(G.c);
+            var s0 = G.w.dot(G.P) >= 0 ? 1 : -1;   /* the fingers curl toward the palm */
+            G.P.multiplyScalar(s0);
+            HC[side] = { s: s0, m: new THREE.Matrix4().makeBasis(G.K, G.F, G.P).transpose() };
+        }
+        var s = HC[side].s;
+        /* wanted: index on top (knuckles down the rim), palm onto the rim - inward and away from him */
+        var Kw = G.a.copy(up).multiplyScalar(-1);
+        var Pw = G.b.copy(rt).multiplyScalar(-0.7 * sgn).addScaledVector(tw, -0.7);
+        Pw.addScaledVector(Kw, -Pw.dot(Kw)).normalize();
+        var Fw = G.c.crossVectors(Pw, Kw).multiplyScalar(s);
+        G.m2.makeBasis(Kw, Fw, Pw).multiply(HC[side].m);
+        G.q.setFromRotationMatrix(G.m2);
+        G.T.copy(rim);
+        var it, cen = this._cen || (this._cen = new THREE.Vector3());
+        for (it = 0; it < 3; it++) {
+            this._ik(av, side, G.T);
+            wr.parent.getWorldQuaternion(G.pq);
+            wr.quaternion.copy(G.pq.invert().multiply(G.q));
+            wr.updateWorldMatrix(false, true);
+            /* the fist's middle: the middle finger's first two joints, half a finger in from the palm */
+            fm.getWorldPosition(cen); fm2.getWorldPosition(G.w); cen.add(G.w).multiplyScalar(0.5); cen.addScaledVector(Pw, 0.016);
+            G.w.subVectors(rim, cen);
+            if (G.w.lengthSq() < 1.6e-5) { break; }
+            G.T.add(G.w);
+        }
+        av._drvErr = Math.max(av._drvErr || 0, Math.sqrt(G.w.lengthSq()));
+    },
+    /* two-bone IK on one arm: the elbow bends on its own hinge to the reach, the shoulder swings the wrist on */
+    _ik: function (av, side, T) {
+        var B = KyndPeople.BI, sh = side === 'L' ? av.shL : av.shR, el = side === 'L' ? av.elL : av.elR, wr = av.bones[side === 'L' ? B.wrL : B.wrR];
+        var V = this._k || (this._k = { S: new THREE.Vector3(), E: new THREE.Vector3(), W: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), n: new THREE.Vector3(), q: new THREE.Quaternion(), bw: new THREE.Quaternion(), pw: new THREE.Quaternion() });
+        var turn = function (bone, q) {
+            bone.getWorldQuaternion(V.bw); bone.parent.getWorldQuaternion(V.pw);
+            bone.quaternion.copy(V.pw.invert().multiply(q.multiply(V.bw)));
+            bone.updateWorldMatrix(false, true);
+        };
+        sh.updateWorldMatrix(true, true);
+        var it;
+        for (it = 0; it < 3; it++) {
+            sh.getWorldPosition(V.S); el.getWorldPosition(V.E); wr.getWorldPosition(V.W);
+            var la = V.E.distanceTo(V.S), lb = V.W.distanceTo(V.E);
+            var c = Math.min(la + lb - 0.002, Math.max(Math.abs(la - lb) + 0.002, T.distanceTo(V.S)));
+            var want = Math.acos(Math.max(-1, Math.min(1, (la * la + lb * lb - c * c) / (2 * la * lb))));
+            V.a.subVectors(V.S, V.E).normalize(); V.b.subVectors(V.W, V.E).normalize();
+            var cur = Math.acos(Math.max(-1, Math.min(1, V.a.dot(V.b))));
+            V.n.crossVectors(V.b, V.a);
+            if (V.n.lengthSq() > 1e-10) { V.n.normalize(); turn(el, V.q.setFromAxisAngle(V.n, cur - want)); }
+            wr.getWorldPosition(V.W);
+            V.a.subVectors(V.W, V.S).normalize(); V.b.subVectors(T, V.S).normalize();
+            turn(sh, V.q.setFromUnitVectors(V.a, V.b));
+        }
+        wr.getWorldPosition(V.W);
+        return V.W.distanceTo(T);
+    }
+};
+
+SV.registerModule('drivers', Drivers);
 
 
 
