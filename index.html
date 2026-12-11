@@ -14785,7 +14785,67 @@ var World = {
         var out = g.toNonIndexed(); g.dispose();
         return out;
     },
+    /* v252: nothing grows out of a pavement - every tree (trunk, limbs and crown together) and every bush or hedge
+       that stands on a sidewalk, a road, a shell alley, a concrete pad, or inside a building, is taken out before
+       the bake. Draws no random numbers, so the city is otherwise unchanged. */
+    _noTreesOnPaving: function () {
+        var M = this.manifest, CELL = 16, grid = {}, i, e, PAVED = { concrete: 1, asphalt: 1, gravel: 1, slabs: 1, stone: 1, metal: 1 };
+        var from = this._ntpDone || 0;
+        for (i = 0; i < M.length; i++) {
+            e = M[i]; if (!e) { continue; }
+            var ground = e.h <= 0.4 && e.y <= 0.45 && PAVED[e.surface] && Math.max(e.w, e.d) >= 1.6;
+            /* a green slab is a lawn, a fairway, a green - whatever it is tagged */
+            if (ground) { var cr = (e.color >> 16) & 255, cg = (e.color >> 8) & 255, cb = e.color & 255; if (cg > cr + 6 && cg > cb + 6) { ground = false; } }
+            var bld = e.solid && e.h > 2.2 && e.y < 1.2 && e.w > 2.5 && e.d > 2.5;
+            if (!ground && !bld) { continue; }
+            var rad = (e.rotY ? Math.sqrt(e.w * e.w + e.d * e.d) : Math.max(e.w, e.d)) / 2, a0 = Math.floor((e.x - rad) / CELL), a1 = Math.floor((e.x + rad) / CELL),
+                b0 = Math.floor((e.z - rad) / CELL), b1 = Math.floor((e.z + rad) / CELL), a, b;
+            if ((a1 - a0) * (b1 - b0) > 900) { continue; }
+            for (a = a0; a <= a1; a++) { for (b = b0; b <= b1; b++) { (grid[a + ',' + b] || (grid[a + ',' + b] = [])).push(e); } }
+        }
+        var bad = function (x, z, pad) {
+            var L = grid[Math.floor(x / CELL) + ',' + Math.floor(z / CELL)], k, q;
+            if (!L) { return false; }
+            for (k = 0; k < L.length; k++) {
+                q = L[k]; var dx = x - q.x, dz = z - q.z;
+                if (q.rotY) { var c = Math.cos(q.rotY), sn = Math.sin(q.rotY), lx = dx * c - dz * sn, lz = dx * sn + dz * c; dx = lx; dz = lz; }
+                if (Math.abs(dx) < q.w / 2 + pad && Math.abs(dz) < q.d / 2 + pad) { return true; }
+            }
+            return false;
+        };
+        var S = this._static, gone = [], cur = null, out = 0, m, sf;
+        for (i = 0; i < S.length; i++) {
+            m = S[i]; sf = m.userData.material;
+            if (sf !== 'bark' && sf !== 'leaf') { cur = null; continue; }
+            var px = m.position.x, pz = m.position.z, py = m.position.y;
+            if (sf === 'bark' && py < 0.3) {
+                cur = { x: px, z: pz, kill: bad(px, pz, 0.25) };
+                if (cur.kill) { gone.push(m); out++; }
+                continue;
+            }
+            if (cur && Math.abs(px - cur.x) < 9 && Math.abs(pz - cur.z) < 9) { if (cur.kill) { gone.push(m); } continue; }
+            cur = null;
+            /* a bush or a hedge on its own */
+            if (py < 1.2 && bad(px, pz, 0.1)) { gone.push(m); out++; }
+        }
+        if (gone.length) {
+            var G = new Set(gone), tr = [];
+            gone.forEach(function (g) { if (g.parent) { g.parent.remove(g); } if (g.userData.material === 'bark' && g.position.y < 0.3) { tr.push(g.position); } });
+            this._static = S.filter(function (q) { return !G.has(q); });
+            this.hitMeshes = this.hitMeshes.filter(function (q) { return !G.has(q); });
+            /* and the trunks' colliders with them */
+            this.colliders = this.colliders.filter(function (c) {
+                if (!c.box) { return true; } var bx = c.box, w = bx.max.x - bx.min.x, d = bx.max.z - bx.min.z;
+                if (w > 2 || d > 2) { return true; }
+                var cx = (bx.max.x + bx.min.x) / 2, cz = (bx.max.z + bx.min.z) / 2, j;
+                for (j = 0; j < tr.length; j++) { if (Math.abs(tr[j].x - cx) < 0.7 && Math.abs(tr[j].z - cz) < 0.7) { return false; } }
+                return true;
+            });
+        }
+        this.pavedTreesRemoved = (this.pavedTreesRemoved || 0) + out;
+    },
     bakeStatic: function () {
+        this._noTreesOnPaving();
         var groups = {}, i, j, m, key, g, src, T = this.TILE, c = new THREE.Color();
         var surfIdx = {}, S = this.SURFS, bb = new THREE.Box3(), ctr = new THREE.Vector3(), sz = new THREE.Vector3();
         for (i = 0; i < S.length; i++) { surfIdx[S[i]] = i; }
@@ -20786,7 +20846,7 @@ var City = {
                 for (sd = -1; sd <= 1; sd += 2) {
                     /* in a tree pit on the pavement, just in from the kerb,
                        clear of the lamp standards and the walking line */
-                    var off = c.w / 2 + 0.8;
+                    var off = c.w / 2 + (c.walk || 2) + 2.4;   /* v252: in the front yard, behind the walk */
                     var tx = vert ? ax + sd * off : ax, tz = vert ? az : az + sd * off;
                     if (!this._onLand(tx, tz) || this._rand(0, 1) < 0.2) { continue; }
                     var clash = false, q;
@@ -20800,7 +20860,6 @@ var City = {
                     }
                     if (clash) { continue; }
                     var h = this._rand(7.5, 9.5), r = this._rand(3.6, 4.6);
-                    World.addBox(1.1, 0.04, 1.1, tx, 0.18, tz, this._mat(0x3e3428), { solid: false, cast: false, hit: false, surface: 'gravel' });
                     /* crown held up high enough to walk and drive under */
                     /* v224: street palms - a palm in ~45% of the pits; the oak's draws still happen (no meshes) */
                     var palmHere = this._hh(tx, tz, 77) < 0.45, smK = this._staticMesh, tcK = this._trunkCollider;
