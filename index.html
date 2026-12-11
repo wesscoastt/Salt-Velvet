@@ -38168,6 +38168,8 @@ var KyndPeople = {
             if (has('cowboy')) { look.headwear = 'stetson'; }
             if (has('straw')) { look.headwear = 'straw_hat'; }
             if (has('priest')) { look.outfit = 'suit'; look.accent = '#16161a'; look.headwear = 'none'; }
+            /* v262: the department - the uniform and the peaked cap, not a navy suit and a fedora */
+            if (pal.police || pal.band === 0xb8a050) { look.outfit = 'police'; look.headwear = pal.noHat ? 'none' : 'police_cap'; look.accent = '#141820'; look.trim = this.hex(pal.shirt, 0xb8c4d4); }
             if (look.beardStyle !== 'none' && look.beardStyle !== 'moustache' && look.beardStyle !== 'stubble') { look.beardStyle = 'stubble'; }
             look.beard = look.beardStyle !== 'none';
         }
@@ -57686,7 +57688,12 @@ var Drivers = {
     init: function () { },
 
     _palFor: function (v) {
-        if (v.unit || (v.spec && /POLICE|CRUISER/.test(v.spec.name || '')) || v._police) { return typeof Police !== 'undefined' && Police.NAVY ? Police.NAVY : null; }
+        if (v.unit || (v.spec && /POLICE|CRUISER/.test(v.spec.name || '')) || v._police || (v.livery && v.livery.police)) {
+            if (typeof Police === 'undefined' || !Police.NAVY) { return null; }
+            var np = {}, k; for (k in Police.NAVY) { if (Police.NAVY.hasOwnProperty(k)) { np[k] = Police.NAVY[k]; } }
+            np.police = true; np.shirt = 0xb8c4d4; np.tie = 0x141820;
+            return np;
+        }
         var hsh = 0, ci, sid = String(v.id);
         for (ci = 0; ci < sid.length; ci++) { hsh = (hsh * 31 + sid.charCodeAt(ci)) % 9973; }
         return CIV_PALETTES[(hsh * 7 + 3) % CIV_PALETTES.length];
@@ -57721,7 +57728,7 @@ var Drivers = {
         if (rig.root.parent) { rig.root.parent.remove(rig.root); }
         if (rig._kynd && rig._kynd.av) { var a0 = rig._kynd.av; a0.head.scale.setScalar(1); this._hat(a0, true); if (S.k) { a0.root.scale.setScalar(KyndPeople.SCALE); } }
         (this.free[rig._drvKey] || (this.free[rig._drvKey] = [])).push(rig);
-        if (S.v.driverMesh) { S.v._kyndDrv = false; }
+        if (S.seatHat) { if (S.seatHat.parent) { S.seatHat.parent.remove(S.seatHat); } S.seatHat = null; }
         delete this.seats[S.v.id];
     },
     _seat: function (v, player) {
@@ -57823,6 +57830,7 @@ var Drivers = {
                 }
             }
             this._hat(av, !S.hatOff);
+            if (S.hatOff && !S.seatHat) { this._seatHat(S, av); }
             /* the body: lean against the corner, breathe; slumped, forward onto the wheel */
             var sp = v.vel ? Math.sqrt(v.vel.x * v.vel.x + v.vel.z * v.vel.z) : 0;
             var lat = (sp * sp * (v.steer || 0)) / 2.8 / 9.81;
@@ -57875,6 +57883,25 @@ var Drivers = {
         K.av.head.getWorldPosition(e); v.root.worldToLocal(e);
         e.y += 0.085; e.z += 0.085;
         return e;
+    },
+    /* the hat he took off, on the bench beside him: a loose copy of its own mesh, crown up */
+    _seatHat: function (S, av) {
+        var m = null, i, v = S.v, d = v._drv;
+        for (i = 0; i < av.meshes.length; i++) { if (av.meshes[i].name === 'hat') { m = av.meshes[i]; } }
+        if (!m) { S.seatHat = true; return; }
+        var g = m.geometry, mat = KyndPeople._hatMats[m.material.uuid];
+        if (!mat) { mat = KyndPeople._hatMats[m.material.uuid] = m.material.clone(); mat.skinning = false; }
+        if (!g.boundingBox) { g.computeBoundingBox(); }
+        var bb = g.boundingBox, inner = new THREE.Mesh(g, mat), hat = new THREE.Group();
+        inner.position.set(-(bb.min.x + bb.max.x) / 2, -bb.min.y, -(bb.min.z + bb.max.z) / 2);
+        inner.castShadow = true; inner.raycast = function () {};
+        hat.add(inner);
+        hat.scale.setScalar(av.root.scale.x);
+        var seat = d.seatZ ? d.seatZ[0] : d.z;
+        hat.position.set(d.x > 0 ? d.x - 0.5 : d.x + 0.5, d.hip + 0.085, seat + 0.08);
+        hat.rotation.set(0, 0.6 + (v.id.length % 3) * 0.4, 0);
+        v.root.add(hat);
+        S.seatHat = hat;
     },
     _hat: function (av, on) {
         var i;
