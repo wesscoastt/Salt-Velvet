@@ -18581,7 +18581,8 @@ var City = {
         ];
         var made = 0, f, F, sI, c, cols, t, wx, wz, wy, ww, street, fcx, fcz;
         /* a custom budget (heroes pass one) still caps the whole building */
-        var cap = J.budget && J.budget !== this.WIN_BUDGET ? J.budget : 400;
+        /* v236: hero windows - a small custom budget ran out on the first faces and left the rest blank */
+        var cap = 400;
         for (f = 0; f < faces.length && made < cap; f++) {
             F = faces[f];
             if (F.span < 5) { continue; }
