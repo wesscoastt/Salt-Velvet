@@ -30451,6 +30451,135 @@ SV.registerModule('interiors', Interiors);
     };
 })();
 
+/* ===== 29c_seafood.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the seafood house on the Seawall (v276)
+   Pelican Seafood: an oyster bar with the day's catch on crushed ice - redfish,
+   flounder, shrimp, blue crabs, a tray of oysters on the half shell - the
+   fryer and the shucking board behind, a chalkboard and a mounted sailfish,
+   knotty pine walls hung with net and cork floats, a life ring and a wheel,
+   crab traps in the corner, picnic tables in red and white oilcloth.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.seafood = { name: 'PELICAN SEAFOOD', paper: 0xa8845a, floor: 0x9a8064, sign: 0x2a5a7a, awn: [0x2a5a7a, 0xf0ece0] };
+    S.seafood = { till: [-0.1, 0.5], text: 'A BASKET OF FRIED SHRIMP', cost: 1, heal: 30 };
+    Interiors.WANT.push({ kind: 'seafood', road: 'SEAWALL BOULEVARD', t: -120, side: -1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var chrome = 0xc4c8cc, pine = 0xa8845a, dark = 0x1c1c20, ice = 0xe8f0f4, steel = 0x9a9ea4;
+
+    Interiors._seafood = function (F, W, D) {
+        var cu = -2.0, cv = D * 0.5 + 0.6;
+        /* the oyster bar across the room, its ice bed on the front half */
+        this._box(F, cu, cv, 8.0, 1.0, 0.8, 0, 0x6a4a30, { surface: 'wood' });
+        this._box(F, cu, cv, 8.1, 0.05, 0.9, 1.0, 0x3a2a1c);
+        room(F, function (Kt, W, D, H) {
+            var k, j, sd;
+            var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+            /* knotty pine on the side walls to the plate rail, battens between the boards */
+            for (sd = -1; sd <= 1; sd += 2) {
+                Kt.box(0.03, 2.2, D - 0.8, sd * (W / 2 - 0.38), 1.1, D / 2, pine);
+                for (k = 0; k < 30; k++) { Kt.box(0.035, 2.2, 0.04, sd * (W / 2 - 0.39), 1.1, 0.7 + k * 0.5, 0x7a5a38); }
+                for (k = 0; k < 18; k++) { Kt.cyl(0.03, 0.03, 0.012, sd * (W / 2 - 0.4), 0.4 + hsh(k + sd) * 1.6, 1.0 + k * 0.8, 0x5a3a20, 0, Math.PI / 2, 8); }
+                Kt.box(0.14, 0.04, D - 0.8, sd * (W / 2 - 0.44), 2.22, D / 2, 0x5a3a20);
+            }
+            /* the bar's ice bed: redfish, flounder, shrimp, blue crab, oysters */
+            Kt.box(3.4, 0.08, 0.6, cu - 2.1, 1.06, cv - 0.05, ice);
+            Kt.box(3.5, 0.14, 0.04, cu - 2.1, 1.08, cv - 0.38, chrome);
+            for (k = 0; k < 5; k++) {
+                var fu = cu - 3.5 + k * 0.32;
+                Kt.soft(0.11, 0.09, 0.46, fu, 1.13, cv - 0.05, k % 2 ? 0xb8683a : 0xc8784a, 0.04);
+                Kt.box(0.012, 0.1, 0.1, fu, 1.13, cv + 0.2, 0x9a5a32, 0.6, 0, 0);
+                Kt.add(new THREE.SphereGeometry(0.012, 6, 4), dark, fu + 0.05, 1.16, cv - 0.22);
+            }
+            for (k = 0; k < 2; k++) { Kt.soft(0.34, 0.035, 0.5, cu - 1.85 + k * 0.38, 1.11, cv - 0.05, 0x8a7a5a, 0.015); Kt.add(new THREE.SphereGeometry(0.014, 6, 4), dark, cu - 1.9 + k * 0.38, 1.13, cv - 0.24); }
+            for (k = 0; k < 24; k++) { Kt.ring(0.028, 0.012, cu - 1.3 + (k % 6) * 0.08, 1.12, cv - 0.25 + Math.floor(k / 6) * 0.12, 0xe8988a, Math.PI / 2, 0, Math.PI * 1.4); }
+            for (k = 0; k < 4; k++) {
+                var bu = cu - 0.82 + (k % 2) * 0.2, bv = cv - 0.18 + Math.floor(k / 2) * 0.28;
+                Kt.soft(0.18, 0.05, 0.13, bu, 1.12, bv, 0x4a6a8a, 0.02);
+                Kt.box(0.28, 0.012, 0.015, bu, 1.12, bv, 0x3a5a7a, 0, 0.2, 0);
+                Kt.box(0.03, 0.02, 0.04, bu - 0.12, 1.14, bv - 0.07, 0xc8582a); Kt.box(0.03, 0.02, 0.04, bu + 0.12, 1.14, bv - 0.07, 0xc8582a);
+            }
+            for (k = 0; k < 12; k++) {
+                var ou = cu + 0.0 + (k % 4) * 0.14 - 0.2, ov = cv - 0.22 + Math.floor(k / 4) * 0.15;
+                Kt.cyl(0.06, 0.05, 0.025, ou, 1.11, ov, 0x8a8478, 0, 0, 10); Kt.cyl(0.04, 0.04, 0.012, ou, 1.125, ov, 0xd8ccb0, 0, 0, 10);
+            }
+            Kt.box(0.1, 0.03, 0.1, cu + 0.45, 1.12, cv - 0.2, 0xe8d43a);
+            /* the till end: the register, hot sauce, the cracker jar */
+            Kt.box(0.42, 0.28, 0.4, cu + 2.6, 1.17, cv + 0.05, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, cu + 2.6, 1.37, cv + 0.12, 0x6a6a6e, -0.4, 0, 0);
+            Kt.cyl(0.12, 0.12, 0.3, cu + 1.8, 1.18, cv, 0xd8e4e8, 0, 0, 12); Kt.cyl(0.13, 0.13, 0.04, cu + 1.8, 1.35, cv, chrome, 0, 0, 12);
+            for (k = 0; k < 3; k++) { Kt.cyl(0.025, 0.025, 0.16, cu + 1.3 + k * 0.08, 1.11, cv - 0.25, 0xb8221a, 0, 0, 8); }
+            /* behind the bar: the fryer and its baskets, the shucking board, the boil pot */
+            var bvb = D - 1.0;
+            Kt.box(1.4, 0.95, 0.8, -4.5, 0.475, bvb, steel);
+            Kt.box(1.3, 0.04, 0.7, -4.5, 0.97, bvb, 0x3a3020);
+            for (k = 0; k < 2; k++) { Kt.box(0.42, 0.2, 0.34, -4.8 + k * 0.6, 1.02, bvb - 0.05, 0xb8bcc0); Kt.rod([-4.8 + k * 0.6, 1.1, bvb - 0.23], [-4.8 + k * 0.6, 1.2, bvb - 0.5], 0.012, dark); }
+            Kt.box(1.6, 0.95, 0.7, -2.2, 0.475, bvb, 0x6a4a30); Kt.box(1.6, 0.1, 0.7, -2.2, 1.0, bvb, 0xc8b08a);
+            for (k = 0; k < 6; k++) { Kt.cyl(0.06, 0.05, 0.03, -2.6 + (k % 3) * 0.2, 1.06, bvb - 0.1 + Math.floor(k / 3) * 0.2, 0x8a8478, 0, 0, 10); }
+            Kt.box(0.04, 0.01, 0.14, -1.7, 1.06, bvb, chrome);
+            Kt.cyl(0.4, 0.36, 0.7, 0.2, 0.35, bvb, 0x8a8a8e, 0, 0, 16); Kt.cyl(0.36, 0.36, 0.02, 0.2, 0.7, bvb, 0x8a5a3a, 0, 0, 16);
+            Kt.cyl(0.42, 0.42, 0.06, 0.2, 0.72, bvb, steel, 0, 0, 16);
+            Kt.box(1.3, 0.12, 0.08, -4.5, 2.6, bvb + 0.1, steel); Kt.box(1.5, 0.4, 0.9, -4.5, 2.85, bvb, 0xb8bcc0);
+            /* the chalkboard and the sailfish on the back wall */
+            Kt.box(2.6, 1.2, 0.04, -2.0, 3.0, D - 0.34, 0x2a3a2e); Kt.box(2.7, 1.3, 0.03, -2.0, 3.0, D - 0.33, 0x5a3a20);
+            for (k = 0; k < 7; k++) { Kt.box(1.4 - (k % 3) * 0.25, 0.05, 0.045, -2.4 - (k % 3) * 0.12, 3.42 - k * 0.13, D - 0.36, 0xe8e4da); Kt.box(0.3, 0.05, 0.045, -0.95, 3.42 - k * 0.13, D - 0.36, 0xe8e4da); }
+            Kt.box(1.0, 0.07, 0.045, -2.0, 3.55, D - 0.36, 0xe8c84a);
+            Kt.box(0.8, 0.22, 0.04, 2.6, 3.0, D - 0.32, 0x5a3a20);
+            Kt.soft(1.7, 0.26, 0.08, 2.6, 3.1, D - 0.4, 0x2a4a7a, 0.1);
+            Kt.soft(0.7, 0.14, 0.09, 2.3, 3.12, D - 0.39, 0xc8ccd0, 0.06);
+            Kt.box(0.9, 0.5, 0.02, 2.4, 3.38, D - 0.41, 0x1a3a6a, 0, 0, 0.12);
+            Kt.rod([3.45, 3.1, D - 0.4], [3.9, 3.14, D - 0.4], 0.012, 0x1a2a4a);
+            Kt.box(0.04, 0.42, 0.02, 1.75, 3.1, D - 0.41, 0x1a3a6a, 0, 0, 0.5); Kt.box(0.04, 0.42, 0.02, 1.75, 3.1, D - 0.41, 0x1a3a6a, 0, 0, -0.5);
+            /* net and cork floats on the left wall above the pine, oars, a life ring and a ship's wheel on the right */
+            var nu = -W / 2 + 0.42;
+            for (k = 0; k < 15; k++) { Kt.rod([nu, 3.9, 1.5 + k * 0.4], [nu, 2.4 + hsh(k) * 0.3, 1.5 + k * 0.4 + 0.2], 0.006, 0x5a4a38); }
+            for (k = 0; k < 6; k++) { Kt.rod([nu, 3.9 - k * 0.26, 1.5], [nu, 3.9 - k * 0.24 - 0.12, 7.3], 0.006, 0x5a4a38); }
+            for (k = 0; k < 9; k++) { Kt.cyl(0.07, 0.07, 0.14, nu + 0.02, 2.55 + hsh(k + 3) * 0.35, 1.7 + k * 0.65, 0xc8a050, 0, Math.PI / 2, 10); }
+            Kt.rod([nu + 0.02, 3.6, 9.0], [nu + 0.02, 2.4, 11.6], 0.03, 0xb8946a); Kt.rod([nu + 0.02, 3.6, 11.6], [nu + 0.02, 2.4, 9.0], 0.03, 0xb8946a);
+            Kt.box(0.04, 0.5, 0.16, nu + 0.02, 2.3, 11.85, 0xb8946a, -0.7, 0, 0); Kt.box(0.04, 0.5, 0.16, nu + 0.02, 2.3, 8.75, 0xb8946a, 0.7, 0, 0);
+            var ru = W / 2 - 0.45;
+            Kt.ring(0.32, 0.07, ru, 3.0, 5.0, 0xf0ece0, 0, Math.PI / 2);
+            for (k = 0; k < 4; k++) { var a0 = k * Math.PI / 2 + Math.PI / 4; Kt.box(0.17, 0.17, 0.2, ru, 3.0 + Math.sin(a0) * 0.32, 5.0 + Math.cos(a0) * 0.32, 0xc8342a, a0, 0, 0); }
+            Kt.ring(0.48, 0.035, ru, 3.0, 9.0, 0x6a4a28, 0, Math.PI / 2);
+            for (k = 0; k < 8; k++) { var a = k * Math.PI / 4; Kt.rod([ru, 3.0, 9.0], [ru, 3.0 + Math.sin(a) * 0.62, 9.0 + Math.cos(a) * 0.62], 0.02, 0x6a4a28); }
+            Kt.cyl(0.08, 0.08, 0.1, ru, 3.0, 9.0, 0x6a4a28, 0, Math.PI / 2, 10);
+            /* crab traps stacked by the door wall */
+            for (k = 0; k < 3; k++) {
+                var tu = W / 2 - 0.9, tv = 12.6 + (k % 2) * 0.8, ty = 0.3 + Math.floor(k / 2) * 0.58;
+                Kt.box(0.62, 0.02, 0.62, tu, ty - 0.28, tv, 0x8a9a8a); Kt.box(0.62, 0.02, 0.62, tu, ty + 0.28, tv, 0x8a9a8a);
+                for (j = 0; j < 4; j++) { Kt.box(0.02, 0.56, 0.02, tu + (j % 2 ? 0.3 : -0.3), ty, tv + (j < 2 ? 0.3 : -0.3), 0x8a9a8a); }
+                for (j = 0; j < 5; j++) { Kt.box(0.6, 0.008, 0.008, tu, ty - 0.2 + j * 0.1, tv - 0.3, 0x7a8a7a); Kt.box(0.6, 0.008, 0.008, tu, ty - 0.2 + j * 0.1, tv + 0.3, 0x7a8a7a); }
+            }
+            /* picnic tables in oilcloth, baskets of shrimp, a bottle of hot sauce */
+            for (k = 0; k < 4; k++) {
+                var pu = -4.4 + (k % 2) * 4.4, pv = 2.6 + Math.floor(k / 2) * 2.9, i2, j2;
+                Kt.box(0.9, 0.05, 1.8, pu, 0.76, pv, 0x7a5a38);
+                for (i2 = 0; i2 < 4; i2++) { for (j2 = 0; j2 < 8; j2++) { Kt.box(0.24, 0.006, 0.24, pu - 0.36 + i2 * 0.24, 0.79, pv - 0.84 + j2 * 0.24, (i2 + j2) % 2 ? 0xf0ece0 : 0xc8342a); } }
+                for (sd = -1; sd <= 1; sd += 2) {
+                    Kt.box(0.3, 0.05, 1.8, pu + sd * 0.72, 0.45, pv, 0x7a5a38);
+                    Kt.rod([pu + sd * 0.3, 0.74, pv - 0.7], [pu + sd * 0.8, 0.0, pv - 0.7], 0.03, 0x5a3a20);
+                    Kt.rod([pu + sd * 0.3, 0.74, pv + 0.7], [pu + sd * 0.8, 0.0, pv + 0.7], 0.03, 0x5a3a20);
+                }
+                Kt.box(0.3, 0.08, 0.22, pu - 0.15, 0.84, pv - 0.3, 0xc8342a);
+                for (j = 0; j < 6; j++) { Kt.soft(0.06, 0.04, 0.05, pu - 0.24 + (j % 3) * 0.08, 0.9, pv - 0.36 + Math.floor(j / 3) * 0.1, 0xc88a3a, 0.02); }
+                Kt.cyl(0.025, 0.025, 0.17, pu + 0.25, 0.88, pv + 0.4, 0xb8221a, 0, 0, 8);
+                Kt.cyl(0.06, 0.055, 0.15, pu + 0.15, 0.87, pv + 0.2, 0x8a5a2a, 0, 0, 10);
+            }
+            });
+        this._fig(F, cu + 2.6 - 4.0, cv + 0.9, 0, 'stand', { coat: 0xf0ece0, shirt: 0xf0ece0, tie: 0xf0ece0, trousers: 0xe8e4da, hat: 0xf0ece0, band: 0xf0ece0, skin: 0x8a5a3a }, 0);
+        this._fig(F, -3.2, cv - 0.9, Math.PI, 'stand', { coat: 0x5a6a4a, shirt: 0xd8d0b8, trousers: 0x3a3a30, hat: 0x8a7a5a, skin: 0xb8865e }, 0);
+        this._fig(F, -4.4 - 0.72, 2.6 - 0.3, -Math.PI / 2, 'seated', { coat: 0x3a6a8a, shirt: 0xf0ece0, trousers: 0x3a3a40, noHat: true, skin: 0xd0a07c, hair: 0x5a3a20 }, 0.18);
+        this._fig(F, 0.72, 5.5 + 0.2, Math.PI / 2, 'seated', { coat: 0xe8c84a, female: true, noHat: true, trousers: 0x2a3a5a, skin: 0xe0b08a, hair: 0x2a1c14 }, 0.18);
+    };
+})();
+
 /* ===== 29a_wardrobe.js ===== */
 /* ==========================================================================
    SALT AND VELVET - clothes (v265)
