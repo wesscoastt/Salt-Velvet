@@ -14624,6 +14624,8 @@ var World = {
         var groups = {}, i, j, m, key, g, src, T = this.TILE, c = new THREE.Color();
         var surfIdx = {}, S = this.SURFS, bb = new THREE.Box3(), ctr = new THREE.Vector3(), sz = new THREE.Vector3();
         for (i = 0; i < S.length; i++) { surfIdx[S[i]] = i; }
+        /* v243: bakemem - pass 1 counts each batch, pass 2 writes into typed arrays sized to fit */
+        var recs = [];
         for (i = 0; i < this._static.length; i++) {
             m = this._static[i];
             m.updateMatrixWorld(true);
@@ -14647,44 +14649,60 @@ var World = {
             }
             if (!groups[key]) {
                 groups[key] = { mat: (key.indexOf('vc|') === 0) ? this._vcMat() : m.material, surface: surf,
-                                vc: key.indexOf('vc|') === 0, cast: m.castShadow, pos: [], nor: [], uv: [], col: [], sf: [], tx: [] };
+                                vc: key.indexOf('vc|') === 0, cast: m.castShadow, nv: 0, off: 0, uvAll: true, colAll: true };
             }
             g = groups[key];
-            src = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
-            /* v187: clipped hedge - a green box somebody built by hand is foliage: rounded and lumpy, not a sharp cube */
+            var hz = null;
             if (g.vc && !vc && m.geometry.type === 'BoxGeometry' && typeof Tex !== 'undefined' && Tex.L && sz.y < 3.2 && Math.max(sz.x, sz.z) < 9 && Math.min(sz.x, sz.y, sz.z) > 0.25 &&
                 Tex.classify(surf, m.material.color, sz.x, sz.y, sz.z, ctr.x, ctr.z)[1] === Tex.L.leaf) {
-                var gp = m.geometry.parameters; src.dispose(); src = this._hedgeGeo(gp.width, gp.height, gp.depth, ctr.x * 0.37 + ctr.z * 0.61); this.hedgeCount = (this.hedgeCount || 0) + 1;
+                var gp = m.geometry.parameters; hz = this._hedgeGeo(gp.width, gp.height, gp.depth, ctr.x * 0.37 + ctr.z * 0.61); if (hz.index) { hz = hz.toNonIndexed(); } this.hedgeCount = (this.hedgeCount || 0) + 1;
             }
+            var sg = hz || m.geometry, cc = sg.attributes.color ? 1 : null;
+            g.nv += hz ? hz.attributes.position.count : (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count);
+            if (!sg.attributes.uv) { g.uvAll = false; }
+            if (!cc) { g.colAll = false; }
+            var si = 0, kk = [0, 0];
+            if (g.vc) {
+                if (surfIdx[surf] === undefined) { surfIdx[surf] = S.length; S.push(surf); }
+                si = surfIdx[surf];
+                kk = (cc && vc) || typeof Tex === 'undefined' ? [0, 0] : (m.geometry.userData && m.geometry.userData.hull ? [Tex.L.metal, Tex.L.metal] : m.geometry.userData && m.geometry.userData.rock ? [Tex.L.stone, Tex.L.stone] : Tex.classify(surf, m.material.color, sz.x, sz.y, sz.z, ctr.x, ctr.z));
+            }
+            recs.push([m, g, hz, kk, si, vc]);
+        }
+        for (key in groups) {
+            g = groups[key]; var NV = g.nv;
+            g.pos = new Float32Array(NV * 3); g.nor = new Int16Array(NV * 3);
+            if (g.vc) { g.col = new Uint8Array(NV * 3); g.tx = new Uint8Array(NV); g.sf = new Uint8Array(Math.ceil(NV / 3)); g.uv = null; }
+            else { g.uv = g.uvAll && NV ? new Float32Array(NV * 2) : null; g.col = g.colAll && NV ? new Float32Array(NV * 3) : null; }
+        }
+        var c8 = function (v) { v = Math.round(v * 255); return v < 0 ? 0 : (v > 255 ? 255 : v); };
+        for (i = 0; i < recs.length; i++) {
+            var R = recs[i]; m = R[0]; g = R[1]; vc = R[5];
+            src = R[2] || (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
             src.applyMatrix4(m.matrixWorld);
-            var p = src.attributes.position.array;
-            var n = src.attributes.normal.array;
-            var u = src.attributes.uv ? src.attributes.uv.array : null;
-            for (j = 0; j < p.length; j++) { g.pos.push(p[j]); }
-            for (j = 0; j < n.length; j++) { g.nor.push(n[j]); }
-            if (u && !g.vc) { for (j = 0; j < u.length; j++) { g.uv.push(u[j]); } }
-            var nv = p.length / 3;
-            var cc = src.attributes.color ? src.attributes.color.array : null;
+            var p = src.attributes.position.array, n = src.attributes.normal.array, u = src.attributes.uv ? src.attributes.uv.array : null;
+            var nv = p.length / 3, o = g.off, o3 = o * 3, cc = src.attributes.color ? src.attributes.color.array : null, nx;
+            g.pos.set(p, o3);
+            for (j = 0; j < nv * 3; j++) { nx = n[j]; g.nor[o3 + j] = Math.round((nx > 1 ? 1 : (nx < -1 ? -1 : nx)) * 32767); }
+            if (g.uv && u) { g.uv.set(u, o * 2); }
             if (g.vc) {
                 if (cc && vc) {
-                    /* posed figures carry their own vertex colours */
                     var mc = m.material.color;
-                    for (j = 0; j < nv; j++) { g.col.push(cc[j * 3] * mc.r, cc[j * 3 + 1] * mc.g, cc[j * 3 + 2] * mc.b); }
+                    for (j = 0; j < nv; j++) { g.col[o3 + j * 3] = c8(cc[j * 3] * mc.r); g.col[o3 + j * 3 + 1] = c8(cc[j * 3 + 1] * mc.g); g.col[o3 + j * 3 + 2] = c8(cc[j * 3 + 2] * mc.b); }
                 } else {
-                    c.copy(m.material.color);
-                    for (j = 0; j < nv; j++) { g.col.push(c.r, c.g, c.b); }
+                    c.copy(m.material.color); var cr = c8(c.r), cg = c8(c.g), cb = c8(c.b);
+                    for (j = 0; j < nv; j++) { g.col[o3 + j * 3] = cr; g.col[o3 + j * 3 + 1] = cg; g.col[o3 + j * 3 + 2] = cb; }
                 }
-                if (surfIdx[surf] === undefined) { surfIdx[surf] = S.length; S.push(surf); }
-                for (j = 0; j < nv / 3; j++) { g.sf.push(surfIdx[surf]); }
-                /* which texture each face wears: see Tex.classify */
-                var kk = (cc && vc) || typeof Tex === 'undefined' ? [0, 0] : (m.geometry.userData && m.geometry.userData.hull ? [Tex.L.metal, Tex.L.metal] : m.geometry.userData && m.geometry.userData.rock ? [Tex.L.stone, Tex.L.stone] : Tex.classify(surf, m.material.color, sz.x, sz.y, sz.z, ctr.x, ctr.z));
-                for (j = 0; j < nv; j++) { g.tx.push(Math.abs(n[j * 3 + 1]) > 0.7 ? kk[0] : kk[1]); }
-            } else if (cc) { for (j = 0; j < cc.length; j++) { g.col.push(cc[j]); } }
+                for (j = 0; j < nv / 3; j++) { g.sf[o / 3 + j] = R[4]; }
+                for (j = 0; j < nv; j++) { g.tx[o + j] = Math.abs(n[j * 3 + 1]) > 0.7 ? R[3][0] : R[3][1]; }
+            } else if (cc && g.col) { g.col.set(cc, o3); }
+            g.off += nv;
             src.dispose();
-            /* marked, not removed: see below */
             m.userData._bakedOut = true;
             m.geometry.dispose();
+            R[0] = R[1] = R[2] = null;
         }
+        recs = null;
         /* out of the scene and the hit list in one pass each - removing them one
            by one shifted a 100k-long array every time, and was most of the load */
         var sc = this.scene.children, keep = [], q;
@@ -14701,11 +14719,11 @@ var World = {
         for (key in groups) {
             g = groups[key];
             var geo = new THREE.BufferGeometry();
-            geo.setAttribute('position', new THREE.Float32BufferAttribute(g.pos, 3));
-            geo.setAttribute('normal', new THREE.Float32BufferAttribute(g.nor, 3));
-            if (g.uv.length && g.uv.length / 2 === g.pos.length / 3) { geo.setAttribute('uv', new THREE.Float32BufferAttribute(g.uv, 2)); }
-            if (g.col.length === g.pos.length) { geo.setAttribute('color', new THREE.Float32BufferAttribute(g.col, 3)); }
-            if (g.tx.length && g.tx.length === g.pos.length / 3) { geo.setAttribute('aTex', new THREE.Float32BufferAttribute(g.tx, 1)); }
+            geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
+            geo.setAttribute('normal', new THREE.BufferAttribute(g.nor, 3, true));
+            if (g.uv) { geo.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2)); }
+            if (g.col) { geo.setAttribute('color', new THREE.BufferAttribute(g.col, 3, !!g.vc)); }
+            if (g.vc) { geo.setAttribute('aTex', new THREE.BufferAttribute(g.tx, 1)); }
             geo.computeBoundingSphere();
             geo.computeBoundingBox();
             var mesh = new THREE.Mesh(geo, g.mat);
@@ -14715,7 +14733,7 @@ var World = {
             mesh.userData.part = 'world';
             mesh.userData.material = g.surface;
             if (key.split('|').pop().charAt(0) === 'd') { this.detail.push(mesh); }
-            if (g.vc) { mesh.userData.surf = new Uint8Array(g.sf); }
+            if (g.vc) { mesh.userData.surf = g.sf; }
             this.scene.add(mesh);
             this.hitMeshes.push(mesh);
             this.baked.push(mesh);
