@@ -9073,6 +9073,39 @@ function hat1959(d       , hw        , band                                )    
   const { C } = d;
   // Felt in a sober colour off the suit: grey, brown or navy, never the tie.
   const felt = hw === 'police_cap' ? col('#1c2433') : mixCol(shade(C.tunic, 0.8), col('#4a3a2c'), 0.45);
+  if (hw === 'stetson') {
+    const seat = 0.19;
+    const pts = band(seat);
+    const rAvg = pts.reduce((s, p) => s + Math.hypot(p.x, p.z), 0) / pts.length;
+    const tan = mixCol(col('#a88a62'), shade(C.legs, 0.9), 0.25);
+    grid(d.B.garment, {
+      us: around(32, -Math.PI), vs: [0, 0.15, 0.3, 0.55, 0.8, 0.92, 1], wrapU: true, flip: true,
+      at: (th, t, out) => {
+        const pinch = 1 - 0.16 * Math.pow(Math.max(0, Math.cos(th)), 2) * smoothstep(0.45, 0.9, t);
+        let r = (rAvg + 0.008) * (t < 0.8 ? 1 - t * 0.06 : (1 - 0.05) * Math.sqrt(Math.max(0, 1 - ((t - 0.8) / 0.2) ** 2)) + 0.025) * pinch;
+        let y = seat + (t < 0.8 ? t * 0.14 : 0.112 + (t - 0.8) * 0.05);
+        if (t >= 0.9) { y -= 0.03 * (1 - Math.abs(Math.sin(th)) * 0.5); r *= 0.75; }
+        return hp(Math.sin(th) * r, y, Math.cos(th) * r * 1.08 - 0.006, out);
+      },
+      paint: (_th, t) => (t > 0.02 && t < 0.13 ? { c: col('#3a2a1c'), kind: KIND.leather } : { c: tan, kind: KIND.wool }),
+      weights: headW,
+    });
+    grid(d.B.garment, {
+      us: around(44, -Math.PI), vs: [0, 0.5, 1, 1.02, 1.05], wrapU: true,
+      at: (th, t, out) => {
+        const k = Math.min(1, t);
+        const r = lerp(rAvg + 0.004, rAvg + 0.085, k);
+        const c = Math.cos(th), sd = Math.abs(Math.sin(th));
+        // the cattleman's roll: up at the sides, dipping a little front and back
+        const y = seat + 0.004 + k * k * 0.042 * sd * sd - k * 0.012 * Math.abs(c) - (t > 1 ? 0.005 : 0);
+        const rr = t > 1.03 ? r - 0.004 : r;
+        return hp(Math.sin(th) * rr, y, Math.cos(th) * rr * 1.08 - 0.006, out);
+      },
+      paint: () => ({ c: shade(tan, 0.9), kind: KIND.wool }),
+      weights: headW,
+    });
+    return;
+  }
   if (hw === 'fedora') {
     const seat = 0.19;
     const pts = band(seat);
@@ -9190,6 +9223,7 @@ function hairCoverFor(h        )                                                
     case 'straw_hat':
     case 'felt_cap':
     case 'fedora':
+    case 'stetson':
     case 'flat_cap':
     case 'police_cap':
     case 'pillbox':
@@ -9259,7 +9293,7 @@ function buildHeadwear(d       )       {
     }
     return;
   }
-  if (hw === 'fedora' || hw === 'flat_cap' || hw === 'police_cap' || hw === 'pillbox') return hat1959(d, hw, band);
+  if (hw === 'fedora' || hw === 'stetson' || hw === 'flat_cap' || hw === 'police_cap' || hw === 'pillbox') return hat1959(d, hw, band);
   if (hw === 'straw_hat') {
     const straw = col('#d6b56a');
     const seat = 0.215;
@@ -21299,8 +21333,6 @@ var City = {
             var out = i % 2 ? 1 : -1;
             Tableau.add(fx, fz, out * Math.PI / 2, 'stand', { coat: [0x7a6f62, 0x5a6d78, 0x9a8354, 0x44584a][i],
                 trousers: 0x4a4238, hat: 0x8a7a5c, skin: sk[i], shirtsleeves: true }, 0.22);
-            World.addBox(2.6, 0.04, 0.04, fx + out * 1.9, 1.45, fz, this._mat(0x3a2a1c), { solid: false });
-            World.addBox(0.01, 1.8, 0.01, fx + out * 3.2, -0.35, fz, this._mat(0xe8e2d4), { solid: false });
             World.addBox(0.4, 0.3, 0.3, fx - out * 0.4, 0.22, fz + 0.6, this._mat(0x3a4a5a), { solid: false });
         }
     },
@@ -27497,6 +27529,475 @@ var Smoking = {
 };
 SV.registerModule('smoking', Smoking);
 
+/* ==========================================================================
+   COUNTRYSIDE (v253) - the island west of town and the rice country across
+   the bay, as they were in 1959: cattle on the coastal prairie (Brahman,
+   Hereford, a few Angus), cowhands at the Cross T corral, fishermen on the
+   bait-camp deck, the Saturday crowd on the Driftwood's porch, neighbours
+   outside their trailers, farm folk at work. People run on Kynd's own
+   animation (fish, garden, wash, cook, talk, laugh, smoke...); cattle are
+   instanced (nine draws for the lot) and graze, step on, lie down to chew,
+   look up at you, and bolt from a gunshot or a car.
+   ========================================================================== */
+var Countryside = {
+    folk: [], cows: [], herds: [], props: [],
+    init: function () {
+        var self = this;
+        SV.bus.on('world:baked', function () { self._build(); });
+        SV.bus.on('combat:shot', function (e) { if (e && e.pos) { self._scare(e.pos.x, e.pos.z, e.noise || 60); } });
+        /* the world may already be baked by the time the modules start: then build on the first frame */
+        if (World.baked && World.baked.length) { this._late = true; }
+    },
+    /* ---------------------------------------------------------------- people */
+    PAL: {
+        cow1: { shirtsleeves: true, coat: 0x9a7a54, trousers: 0x2e3a52, kit: 'cowboy', skin: 0xd8a882, hair: 0x5a4030 },
+        cow2: { shirtsleeves: true, coat: 0x5e7088, trousers: 0x2a3448, kit: 'cowboy', skin: 0xa8784e, hair: 0x1a1410 },
+        cow3: { shirtsleeves: true, coat: 0xb0a690, trousers: 0x3a3e4a, kit: 'cowboy', skin: 0x7a5034, hair: 0x141010 },
+        farm1: { shirtsleeves: true, coat: 0x6a7c92, trousers: 0x34466a, kit: 'straw suspenders', skin: 0xe0b48c, hair: 0x8a6a4a },
+        farm2: { shirtsleeves: true, coat: 0xd8d0bc, trousers: 0x5a5444, kit: 'straw', skin: 0x6a4430, hair: 0x141010 },
+        fish1: { shirtsleeves: true, coat: 0xe8e2d4, trousers: 0x6a6048, kit: 'straw', skin: 0xc09872, hair: 0x2a2018 },
+        fish2: { shirtsleeves: true, coat: 0x7a8a6a, trousers: 0x4a4238, kit: 'cap', hat: 0x3a3a3a, skin: 0x8a5a3a, hair: 0x1a1410 },
+        fish3: { shirtsleeves: true, coat: 0xc8b48a, trousers: 0x3a4250, kit: 'cap', hat: 0x5a5040, skin: 0xe8c09a, hair: 0x6a4a2a },
+        bait: { shirtsleeves: true, coat: 0xf0ece0, trousers: 0x4a4a44, kit: 'cap', hat: 0x2a4a7a, skin: 0xd8a882, hair: 0x3a2a1c },
+        bar1: { coat: 0x4a4a3e, trousers: 0x2e3a52, kit: 'cap', hat: 0x2a2a2a, skin: 0xc09872, hair: 0x2a2018 },
+        bar2: { shirtsleeves: true, coat: 0x8a3a2e, trousers: 0x2e3a52, kit: 'cowboy', skin: 0xe0b48c, hair: 0x5a4030 },
+        bar3: { shirtsleeves: true, coat: 0xd8d0bc, trousers: 0x3a3a42, noHat: true, skin: 0x6a4430, hair: 0x141010 },
+        gal1: { female: true, coat: 0xc85a5a, shirt: 0xf0ece0, trousers: 0x3a3a3a, noHat: true, skin: 0xe8c09a, hair: 0x6a3a1a },
+        gal2: { female: true, coat: 0x5a8aa8, shirt: 0xf4f0e6, trousers: 0x2a2a2e, noHat: true, skin: 0xa8784e, hair: 0x1a1410 },
+        gal3: { female: true, coat: 0xd8b860, shirt: 0xf4f0e6, trousers: 0x5a4a3a, noHat: true, skin: 0xd8a882, hair: 0xb89058 },
+        old1: { shirtsleeves: true, coat: 0xe8e4d8, trousers: 0x5a5a52, noHat: true, skin: 0xd8b494, hair: 0xb8b4ac }
+    },
+    _st: function (o) {
+        var st = { posture: 'stand', activity: 'idle', carrying: undefined, moving: false, running: false, distanceWalked: 0, lieHeight: 0, riding: false, tucked: false };
+        var k; for (k in o) { if (o.hasOwnProperty(k)) { st[k] = o[k]; } }
+        return st;
+    },
+    /* a person at (x, z) facing yaw, on ground y, doing st; seat: something under them */
+    _person: function (x, z, yaw, y, pal, st, seat) {
+        if (seat) { this._crate(x - Math.sin(yaw) * 0.12, z - Math.cos(yaw) * 0.12, yaw, y, seat); }
+        var w = Tableau.add(x, z, yaw, 'stand', this.PAL[pal] || pal, y);
+        var L = Tableau.live[Tableau.live.length - 1];
+        var f = { rig: L.rig, wrap: w, x: x, z: z, yaw: yaw, st: this._st(st), look: 0 };
+        this.folk.push(f);
+        return f;
+    },
+    _crate: function (x, z, yaw, y, kind) {
+        var g = new THREE.Group();
+        var add = function (w, h, d, px, py, pz, hex) { var b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: hex })); b.position.set(px, py, pz); b.castShadow = true; g.add(b); };
+        if (kind === 'chair') {
+            /* a folding lawn chair: aluminium frame, green-and-white webbing */
+            add(0.5, 0.04, 0.46, 0, 0.43, 0, 0x5a9a7a); add(0.5, 0.5, 0.04, 0, 0.7, -0.22, 0x5a9a7a);
+            add(0.03, 0.45, 0.03, -0.23, 0.22, 0.2, 0xb8bcc0); add(0.03, 0.45, 0.03, 0.23, 0.22, 0.2, 0xb8bcc0);
+            add(0.03, 0.92, 0.03, -0.23, 0.46, -0.22, 0xb8bcc0); add(0.03, 0.92, 0.03, 0.23, 0.46, -0.22, 0xb8bcc0);
+        } else if (kind === 'bucket') {
+            var pl = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.14, 0.4, 16, 1), new THREE.MeshLambertMaterial({ color: 0x9a9e9c })); pl.position.y = 0.2; pl.castShadow = true; g.add(pl);
+            var rim = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.012, 6, 20), new THREE.MeshLambertMaterial({ color: 0x7a7e7c })); rim.rotation.x = Math.PI / 2; rim.position.y = 0.4; g.add(rim);
+        } else {
+            /* an upturned fruit crate */
+            add(0.52, 0.42, 0.38, 0, 0.21, 0, 0xb89a68); add(0.54, 0.05, 0.4, 0, 0.1, 0, 0x8a6a44); add(0.54, 0.05, 0.4, 0, 0.32, 0, 0x8a6a44);
+        }
+        g.position.set(x, y, z); g.rotation.y = yaw;
+        World.scene.add(g); this.props.push(g);
+        return g;
+    },
+    _thing: function (kind, x, z, yaw, y) {
+        var g = new THREE.Group(), M = function (hex) { return new THREE.MeshLambertMaterial({ color: hex }); }, i;
+        if (kind === 'grill') {
+            /* half an oil drum on legs, coals glowing, the meat on the grate */
+            var d = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.8, 14, 1, true, 0, Math.PI), M(0x2a2a2c)); d.material.side = THREE.DoubleSide; d.rotation.z = Math.PI / 2; d.rotation.x = Math.PI; d.position.y = 0.8; g.add(d);
+            var gr = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.02, 0.56), M(0x6a6a66)); gr.position.y = 0.82; g.add(gr);
+            var co = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.02, 0.4), new THREE.MeshBasicMaterial({ color: 0xff6a20 })); co.position.y = 0.66; g.add(co); g.userData.coals = co;
+            [[-0.32, -0.2], [0.32, -0.2], [-0.32, 0.2], [0.32, 0.2]].forEach(function (p) { var l = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.62, 0.04), M(0x3a3a3a)); l.position.set(p[0], 0.31, p[1]); g.add(l); });
+            for (i = 0; i < 3; i++) { var s = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.03, 0.1), M(0x6a3020)); s.position.set(-0.2 + i * 0.2, 0.85, 0.02); g.add(s); }
+        } else if (kind === 'tub') {
+            var t = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.3, 0.34, 16), M(0x9a9e9a)); t.position.y = 0.62; g.add(t);
+            var wv = new THREE.Mesh(new THREE.CircleGeometry(0.33, 16), M(0x8aa0a8)); wv.rotation.x = -Math.PI / 2; wv.position.y = 0.76; g.add(wv);
+            var st = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.45, 0.5), M(0x7a6a52)); st.position.y = 0.225; g.add(st);
+        } else if (kind === 'line') {
+            /* a clothesline between two T posts, the wash on it */
+            [-3, 3].forEach(function (px) { var p = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2, 0.08), M(0x8a8a84)); p.position.set(px, 1, 0); g.add(p); var c = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.8), M(0x8a8a84)); c.position.set(px, 1.95, 0); g.add(c); });
+            var ln = new THREE.Mesh(new THREE.BoxGeometry(6, 0.01, 0.01), M(0xd8d4c8)); ln.position.set(0, 1.95, 0.25); g.add(ln);
+            var cols = [0xf4f0e6, 0x8ab0d0, 0xf4f0e6, 0xd8a0a0, 0xe8dcb0, 0xf4f0e6];
+            g.userData.wash = [];
+            for (i = 0; i < 6; i++) {
+                var hgt = 0.55 + (i % 2) * 0.25, piv = new THREE.Group(); piv.position.set(-2.4 + i * 0.95, 1.95, 0.25); g.add(piv);
+                var sh = new THREE.Mesh(new THREE.PlaneGeometry(0.7, hgt), new THREE.MeshLambertMaterial({ color: cols[i], side: THREE.DoubleSide })); sh.position.y = -hgt / 2; piv.add(sh);
+                g.userData.wash.push(piv);
+            }
+        }
+        g.position.set(x, y || 0, z); g.rotation.y = yaw || 0;
+        g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; } });
+        World.scene.add(g); this.props.push(g);
+        return g;
+    },
+    _scenes: function () {
+        var P = Math.PI, D = 0.22, i;
+        /* -- Jamaica Beach bait camp: lines in the canal off the deck; the bait man and a customer at the ice box -- */
+        this._person(-4745.3, 296.4, P / 2, D, 'fish1', { activity: 'fish', carrying: 'rod', waterBelow: 0.45 });
+        this._person(-4745.3, 303.2, P / 2 - 0.15, D, 'fish2', { activity: 'fish', carrying: 'rod', waterBelow: 0.45 });
+        this._person(-4745.5, 299.8, P / 2 + 0.1, D, 'old1', { posture: 'sit', activity: 'fish', carrying: 'rod', waterBelow: 0.45 }, 'bucket');
+        this._person(-4776, 306.35, 0, 0, 'bait', { activity: 'talk' });
+        this._person(-4775.7, 307.75, P, 0, 'fish3', { activity: 'laugh' });
+        /* -- the Driftwood: the porch crowd -- */
+        this._person(-5156.2, 300.1, P / 2 - 0.2, 0, 'bar2', { activity: 'drink', carrying: 'cup' });
+        this._person(-5154.6, 300.5, -P / 2 + 0.3, 0, 'gal1', { activity: 'laugh' });
+        this._person(-5155.3, 301.5, P - 0.2, 0, 'bar1', { activity: 'smoke', carrying: 'cig' });
+        this._person(-5145.2, 300.6, 0.4, 0, 'bar3', { posture: 'sit', activity: 'drink', carrying: 'cup' }, 'crate');
+        this._person(-5138.4, 304.2, -0.6, 0, 'cow3', { activity: 'smoke', carrying: 'cig' });
+        /* -- Skyline Trailer Court: the wash, the grill, the paper, a neighbour in a lawn chair -- */
+        this._thing('line', -2501, 357, P / 2, 0);
+        this._thing('tub', -2503.5, 322.2, 0, 0);
+        this._person(-2503.5, 321.45, 0, 0, 'gal2', { activity: 'wash' });
+        this._thing('grill', -2496.6, 331.8, 0, 0);
+        this._person(-2496.6, 330.9, 0, 0, 'farm2', { activity: 'cook' });
+        this._person(-2504.2, 344, P / 2, 0, 'old1', { posture: 'sit', activity: 'read', carrying: 'book' }, 'crate');
+        this._person(-2496, 349, -P / 2, 0, 'gal3', { posture: 'sit', activity: 'watch' }, 'chair');
+        /* -- the Cross T: hands on the corral fence, the rancher's wife on her porch, a roughneck at the pumpjack -- */
+        this._person(-3690.5, 58.75, 0, 0, 'cow1', { activity: 'watch' });
+        this._person(-3688.2, 58.85, -0.25, 0, 'cow2', { activity: 'smoke', carrying: 'cig' });
+        this._person(-3672, 75, P * 0.8, 0, 'cow3', { activity: 'hips' });
+        this._person(-3683.6, -33.4, 0, 0, 'gal3', { activity: 'watch' });
+        this._person(-3876.4, -57.6, P * 1.2, 0, 'farm1', { activity: 'think' });
+        /* -- the farms across the bay: a man hoeing his rows, the wash going up -- */
+        var F = (typeof Landmarks !== 'undefined' && Landmarks.FARMS) || [];
+        for (i = 0; i < F.length; i++) {
+            var fx = F[i][0], fz = F[i][1], sd = i % 2 ? -1 : 1;
+            this._person(fx + 18, fz - sd * 14, 0.3 + i, 0, i % 2 ? 'farm2' : 'farm1', { posture: i % 3 === 0 ? 'kneel' : 'stand', activity: 'garden' });
+            if (i % 2 === 0) { this._thing('line', fx + 6, fz - sd * 8, 0, 0); this._person(fx + 4, fz - sd * 7.3, 0, 0, i % 4 ? 'gal2' : 'gal1', { activity: 'reach' }); }
+        }
+        /* -- the pier: the men who stood holding a stick now fish -- */
+        for (i = 0; i < Tableau.live.length; i++) {
+            var L = Tableau.live[i], p = L.wrap.position;
+            if (Math.abs(p.x - 250) < 8 && p.z > 410 && p.z < 470 && L.pose === 'stand') {
+                this.folk.push({ rig: L.rig, wrap: L.wrap, x: p.x, z: p.z, yaw: L.wrap.rotation.y, st: this._st({ activity: 'fish', carrying: 'rod', waterBelow: 0.7 }), look: 0 });
+            }
+        }
+    },
+    /* --------------------------------------------------------------- cattle */
+    BREEDS: {
+        /* Hereford: red, the white face, brisket and underline; Brahman: grey, the hump and the dewlap, ears down;
+           Angus: black all over, polled */
+        hereford: { hide: [0.56, 0.24, 0.14], white: true, horn: true, hump: false, ears: 'side' },
+        brahman: { hide: [0.66, 0.64, 0.6], white: false, horn: true, hump: true, ears: 'down' },
+        angus: { hide: [0.09, 0.08, 0.08], white: false, horn: false, hump: false, ears: 'side' }
+    },
+    _geo: function (parts) {
+        var pos = [], nor = [], col = [], i, j;
+        for (i = 0; i < parts.length; i++) {
+            /* the primitives keep their smooth normals: scaling carries them through the normal matrix */
+            var p = parts[i], g = p.g;
+            if (p.s) { g.scale(p.s[0], p.s[1], p.s[2]); }
+            if (p.r) { g.rotateX(p.r[0] || 0); g.rotateY(p.r[1] || 0); g.rotateZ(p.r[2] || 0); }
+            g.translate(p.t[0], p.t[1], p.t[2]);
+            if (g.index) { g = g.toNonIndexed(); }
+            var a = g.attributes.position, n = g.attributes.normal;
+            for (j = 0; j < a.count; j++) {
+                pos.push(a.getX(j), a.getY(j), a.getZ(j)); nor.push(n.getX(j), n.getY(j), n.getZ(j));
+                var c = typeof p.c === 'function' ? p.c(a.getX(j), a.getY(j), a.getZ(j)) : p.c;
+                col.push(c[0], c[1], c[2]);
+            }
+        }
+        var G = new THREE.BufferGeometry();
+        G.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        G.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+        G.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+        G.computeBoundingSphere();
+        return G;
+    },
+    _bodyGeo: function (B) {
+        var S = function () { return new THREE.SphereGeometry(1, 14, 10); }, H = B.hide, W = [0.92, 0.9, 0.86];
+        /* the Hereford's white runs under the brisket and the belly */
+        var hide = B.white ? function (x, y, z) { return (y < 0.84 || (z > 0.66 && y < 1.08)) ? W : H; } : function () { return H; };
+        var parts = [
+            { g: S(), s: [0.37, 0.4, 0.92], t: [0, 1.06, 0], c: hide },
+            { g: S(), s: [0.38, 0.4, 0.42], t: [0, 1.1, -0.56], c: hide },
+            { g: S(), s: [0.34, 0.43, 0.4], t: [0, 1.02, 0.56], c: hide },
+            { g: S(), s: [0.32, 0.3, 0.62], t: [0, 0.86, 0.02], c: hide },
+            { g: S(), s: [0.3, 0.14, 0.22], t: [0, 1.28, -0.78], c: hide },
+            { g: S(), s: [0.24, 0.16, 0.3], t: [0, 1.36, 0.5], c: hide },
+            { g: S(), s: [0.12, 0.08, 0.14], t: [0, 0.6, -0.3], c: [0.5, 0.36, 0.34] }
+        ];
+        if (B.hump) {
+            parts.push({ g: S(), s: [0.2, 0.24, 0.26], t: [0, 1.46, 0.56], c: [H[0] * 0.8, H[1] * 0.8, H[2] * 0.8] });
+            parts.push({ g: S(), s: [0.1, 0.3, 0.32], t: [0, 0.78, 0.74], c: H });
+        }
+        return this._geo(parts);
+    },
+    _headGeo: function (B) {
+        var S = function () { return new THREE.SphereGeometry(1, 12, 9); }, H = B.hide, W = [0.93, 0.91, 0.87];
+        var face = B.white ? W : H, nose = B.white ? [0.72, 0.52, 0.5] : [0.12, 0.11, 0.11], dark = [0.05, 0.04, 0.04];
+        var parts = [
+            { g: S(), s: [0.21, 0.29, 0.36], t: [0, 0.02, 0.2], c: H },
+            { g: S(), s: [0.17, 0.2, 0.25], t: [0, 0.03, 0.64], c: face },
+            { g: S(), s: [0.15, 0.12, 0.14], t: [0, 0.14, 0.58], c: face },
+            { g: S(), s: [0.13, 0.12, 0.16], t: [0, -0.07, 0.9], c: face },
+            { g: S(), s: [0.105, 0.075, 0.05], t: [0, -0.07, 1.03], c: nose },
+            { g: S(), s: [0.026, 0.026, 0.02], t: [0.135, 0.06, 0.7], c: dark },
+            { g: S(), s: [0.026, 0.026, 0.02], t: [-0.135, 0.06, 0.7], c: dark }
+        ];
+        if (B.ears === 'down') {
+            parts.push({ g: S(), s: [0.05, 0.16, 0.025], t: [0.2, -0.04, 0.6], r: [0, 0, 0.5], c: H });
+            parts.push({ g: S(), s: [0.05, 0.16, 0.025], t: [-0.2, -0.04, 0.6], r: [0, 0, -0.5], c: H });
+        } else {
+            parts.push({ g: S(), s: [0.1, 0.035, 0.055], t: [0.21, 0.08, 0.56], r: [0, 0, -0.2], c: H });
+            parts.push({ g: S(), s: [0.1, 0.035, 0.055], t: [-0.21, 0.08, 0.56], r: [0, 0, 0.2], c: H });
+        }
+        if (B.horn) {
+            var hc = [0.86, 0.8, 0.66], big = B.hump ? 0.11 : 0.14;
+            parts.push({ g: new THREE.ConeGeometry(0.03, big, 6), t: [0.17, 0.17, 0.57], r: [0, 0, B.hump ? -0.3 : -1.1], c: hc });
+            parts.push({ g: new THREE.ConeGeometry(0.03, big, 6), t: [-0.17, 0.17, 0.57], r: [0, 0, B.hump ? 0.3 : 1.1], c: hc });
+        }
+        return this._geo(parts);
+    },
+    _legGeo: function (lower) {
+        var W = [1, 1, 1];
+        if (!lower) { return this._geo([{ g: new THREE.CylinderGeometry(0.1, 0.075, 0.52, 9), t: [0, -0.24, 0], c: W }, { g: new THREE.SphereGeometry(0.1, 9, 7), t: [0, 0, 0], c: W }]); }
+        return this._geo([{ g: new THREE.CylinderGeometry(0.058, 0.05, 0.38, 8), t: [0, -0.19, 0], c: W }, { g: new THREE.SphereGeometry(0.068, 8, 6), t: [0, 0, 0], c: W },
+                          { g: new THREE.CylinderGeometry(0.055, 0.07, 0.09, 8), t: [0, -0.42, 0.01], c: [0.12, 0.1, 0.09] }]);
+    },
+    _tailGeo: function () {
+        return this._geo([{ g: new THREE.CylinderGeometry(0.03, 0.018, 0.72, 6), t: [0, -0.36, 0], c: [1, 1, 1] },
+                          { g: new THREE.SphereGeometry(1, 7, 6), s: [0.05, 0.13, 0.05], t: [0, -0.76, 0], c: [0.25, 0.22, 0.2] }]);
+    },
+    _open: function (x, z) {
+        if (!City._onLand(x, z) || (typeof Water !== 'undefined' && Water.isWater && Water.isWater(x, z))) { return false; }
+        if (typeof Roads !== 'undefined' && Roads.onRoad && Roads.onRoad(x, z)) { return false; }
+        var C = World.colliders, i, b;
+        for (i = 0; i < C.length; i++) { b = C[i].box; if (b && x > b.min.x - 2 && x < b.max.x + 2 && z > b.min.z - 2 && z < b.max.z + 2 && b.max.y > 0.5) { return false; } }
+        return true;
+    },
+    _herd: function (cx, cz, r, n, mix, pen) {
+        if (!pen && !this._open(cx, cz)) { return; }
+        var H = { x: cx, z: cz, r: r, pen: pen, cows: [], moo: 8 + Math.random() * 20 }, i;
+        for (i = 0; i < n * 3 && H.cows.length < n; i++) {
+            var a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * r * 0.8, x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+            if (pen) { x = Math.max(pen.x0 + 1.5, Math.min(pen.x1 - 1.5, x)); z = Math.max(pen.z0 + 1.5, Math.min(pen.z1 - 1.5, z)); }
+            else if (!this._open(x, z)) { continue; }
+            var u = Math.random(), br = u < mix[0] ? 'brahman' : u < mix[0] + mix[1] ? 'hereford' : 'angus';
+            var c = { herd: H, breed: br, x: x, z: z, yaw: Math.random() * 6.283, st: Math.random() < 0.2 ? 'lie' : 'graze', t: Math.random() * 8, ph: Math.random() * 6.283,
+                      head: 1.2, hyaw: 0, low: 0, spd: 0, tx: x, tz: z, size: 0.9 + Math.random() * 0.2, tint: 0.86 + Math.random() * 0.24, chew: Math.random() * 6, tail: Math.random() * 9 };
+            c.low = c.st === 'lie' ? 1 : 0;
+            H.cows.push(c); this.cows.push(c);
+        }
+        if (H.cows.length) { this.herds.push(H); }
+    },
+    _herds: function () {
+        var MIX_W = [0.5, 0.38], MIX_M = [0.35, 0.45];
+        /* the Cross T: in the corral, and out on the pasture with the pumpjacks */
+        this._herd(-3682, 75, 12, 7, MIX_W, { x0: -3699, x1: -3665, z0: 61.5, z1: 88.5 });
+        this._herd(-3930, 40, 34, 12, MIX_W);
+        this._herd(-3850, 170, 26, 9, MIX_W);
+        this._herd(-4060, -60, 30, 10, MIX_W);
+        this._herd(-3300, 120, 28, 9, MIX_W);
+        this._herd(-4420, 130, 28, 8, MIX_W);
+        this._herd(-2950, 210, 24, 7, MIX_W);
+        /* the rice country: pasture between the fields */
+        var x, z, made = 0;
+        for (x = -1852; x > -5150 && made < 7; x -= 132 * 3) {
+            for (z = -1462; z > -2320 && made < 7; z -= 92 * 2) {
+                if (Math.floor(City._hh(x, z, 31) * 6) % 4 !== 0) { continue; }
+                var before = this.herds.length;
+                this._herd(x, z, 30, 7 + (made % 3) * 2, MIX_M);
+                if (this.herds.length > before) { made++; }
+            }
+        }
+    },
+    _cattleMeshes: function () {
+        var mat = new THREE.MeshLambertMaterial({ vertexColors: true }), self = this, N = this.cows.length, B, k;
+        var count = { hereford: 0, brahman: 0, angus: 0 };
+        this.cows.forEach(function (c) { c.bi = count[c.breed]++; });
+        var mk = function (geo, n) { var m = new THREE.InstancedMesh(geo, mat, Math.max(1, n)); m.count = n; m.frustumCulled = false; m.castShadow = true; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); World.scene.add(m); return m; };
+        this.M = { body: {}, head: {} };
+        for (k in this.BREEDS) { if (this.BREEDS.hasOwnProperty(k)) { B = this.BREEDS[k]; this.M.body[k] = mk(this._bodyGeo(B), count[k]); this.M.head[k] = mk(this._headGeo(B), count[k]); } }
+        this.M.legU = mk(this._legGeo(false), N * 4); this.M.legL = mk(this._legGeo(true), N * 4); this.M.tail = mk(this._tailGeo(), N);
+        var col = new THREE.Color(), sock = new THREE.Color(0.9, 0.88, 0.84);
+        this.cows.forEach(function (c, i) {
+            var H = self.BREEDS[c.breed].hide, t = c.tint;
+            col.setRGB(t, t, t); self.M.body[c.breed].setColorAt(c.bi, col); self.M.head[c.breed].setColorAt(c.bi, col);
+            col.setRGB(H[0] * t, H[1] * t, H[2] * t);
+            for (k = 0; k < 4; k++) { self.M.legU.setColorAt(i * 4 + k, col); self.M.legL.setColorAt(i * 4 + k, c.breed === 'hereford' && k < 2 ? col.clone().lerp(sock, 0.7) : col); }
+            self.M.tail.setColorAt(i, col);
+        });
+        ['legU', 'legL', 'tail'].forEach(function (n) { if (self.M[n].instanceColor) { self.M[n].instanceColor.needsUpdate = true; } });
+        for (k in this.M.body) { if (this.M.body[k].instanceColor) { this.M.body[k].instanceColor.needsUpdate = true; this.M.head[k].instanceColor.needsUpdate = true; } }
+        this._m = { r: new THREE.Matrix4(), b: new THREE.Matrix4(), t: new THREE.Matrix4(), u: new THREE.Matrix4(), q: new THREE.Quaternion(), e: new THREE.Euler(), v: new THREE.Vector3(), s: new THREE.Vector3(1, 1, 1) };
+    },
+    LEGS: [[0.19, 0.98, 0.6], [-0.19, 0.98, 0.6], [0.2, 1.0, -0.62], [-0.2, 1.0, -0.62]],
+    _pose: function (c, i) {
+        var m = this._m, M = this.M, k, sz = c.size;
+        var gy = World.groundY ? World.groundY(c.x, c.z) : 0;
+        var low = c.low, gait = c.spd > 0.05 ? 1 : 0, run = Math.min(1, Math.max(0, (c.spd - 1.6) / 2)), ph = c.ph;
+        var bob = gait ? Math.abs(Math.sin(ph)) * (0.025 + run * 0.06) : 0;
+        var breath = Math.sin(c.t * 1.6) * 0.006;
+        m.e.set(0, c.yaw, 0, 'XYZ'); m.q.setFromEuler(m.e); m.v.set(c.x, gy, c.z); m.s.set(sz, sz, sz);
+        m.r.compose(m.v, m.q, m.s);
+        m.e.set((gait ? Math.sin(ph * 2) * 0.015 : 0) + (c.st === 'graze' ? 0.04 : 0) - run * 0.04, 0, low * 0.05 * Math.sin(c.yaw * 7), 'XYZ'); m.q.setFromEuler(m.e);
+        m.v.set(0, -low * 0.58 + bob + breath, 0); m.s.set(1, 1, 1);
+        m.b.compose(m.v, m.q, m.s).premultiply(m.r);
+        M.body[c.breed].setMatrixAt(c.bi, m.b);
+        /* head and neck from the shoulder */
+        m.e.set(c.head, c.hyaw, 0, 'YXZ'); m.q.setFromEuler(m.e); m.v.set(0, 1.16, 0.72);
+        m.t.compose(m.v, m.q, m.s).premultiply(m.b);
+        M.head[c.breed].setMatrixAt(c.bi, m.t);
+        for (k = 0; k < 4; k++) {
+            var L = this.LEGS[k], front = k < 2, side = k % 2 ? 1 : -1;
+            var p = ph + (front ? 0 : Math.PI) + (side > 0 ? Math.PI : 0) + (run && front ? 0.4 : 0);
+            var amp = gait ? 0.32 + run * 0.35 : 0;
+            var a = Math.sin(p) * amp, lift = gait ? Math.max(0, Math.cos(p)) * (0.55 + run * 0.6) : 0;
+            /* folded under: forelegs tucked back, hind legs forward under the belly */
+            a = a * (1 - low) + low * (front ? 1.35 : -1.25);
+            var b = lift * (1 - low) + low * (front ? 2.4 : 2.3);
+            m.e.set(a, 0, side * low * 0.15, 'XYZ'); m.q.setFromEuler(m.e); m.v.set(L[0], L[1], L[2]);
+            m.t.compose(m.v, m.q, m.s).premultiply(m.b);
+            M.legU.setMatrixAt(i * 4 + k, m.t);
+            m.e.set(front ? b : -b * 0.9, 0, 0, 'XYZ'); m.q.setFromEuler(m.e); m.v.set(0, -0.5, 0);
+            m.u.compose(m.v, m.q, m.s).premultiply(m.t);
+            M.legL.setMatrixAt(i * 4 + k, m.u);
+        }
+        /* the tail: hangs, swishes at the flies */
+        var sw = Math.sin(c.t * 2.3) * 0.08 + (c.tail < 1.2 ? Math.sin(c.tail * 9) * 0.55 * Math.sin(c.tail / 1.2 * Math.PI) : 0);
+        m.e.set(0.12 + run * 0.9 + low * 0.2, 0, sw, 'XYZ'); m.q.setFromEuler(m.e); m.v.set(0, 1.26, -0.98);
+        m.t.compose(m.v, m.q, m.s).premultiply(m.b);
+        M.tail.setMatrixAt(i, m.t);
+    },
+    _scare: function (x, z, r) {
+        var i, c;
+        for (i = 0; i < this.cows.length; i++) {
+            c = this.cows[i];
+            var dx = c.x - x, dz = c.z - z, d = Math.sqrt(dx * dx + dz * dz);
+            if (d < r) { c.st = 'flee'; c.t = 0; c.dur = 3 + Math.random() * 3 + (r - d) / 20; c.fx = dx / (d || 1); c.fz = dz / (d || 1); }
+        }
+    },
+    _moo: function (c, dist) {
+        if (typeof Sfx === 'undefined' || !Sfx.ctx || !Sfx.enabled || !Sfx._out) { return; }
+        var ctx = Sfx.ctx, out = Sfx._out(null, { wet: 0.12 }); if (!out) { return; }
+        var t0 = Sfx._now ? Sfx._now() : ctx.currentTime, dur = 1.1 + Math.random() * 0.9, vol = Math.min(0.22, 5 / (dist + 6)) * 0.55;
+        var f0 = c.size > 1.0 ? 88 : 110, g = ctx.createGain(), bp = ctx.createBiquadFilter(), bp2 = ctx.createBiquadFilter(), lp = ctx.createBiquadFilter();
+        bp.type = 'bandpass'; bp.Q.value = 3; bp2.type = 'bandpass'; bp2.frequency.value = 1150; bp2.Q.value = 5; lp.type = 'lowpass'; lp.frequency.value = 1800;
+        var o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.type = 'sawtooth'; o2.type = 'sawtooth';
+        [o1, o2].forEach(function (o, k) {
+            var f = f0 * (k ? 1.006 : 1);
+            o.frequency.setValueAtTime(f * 0.86, t0); o.frequency.linearRampToValueAtTime(f * 1.18, t0 + dur * 0.35); o.frequency.linearRampToValueAtTime(f * 0.92, t0 + dur);
+            o.connect(bp); o.connect(bp2);
+        });
+        bp.frequency.setValueAtTime(420, t0); bp.frequency.linearRampToValueAtTime(700, t0 + dur * 0.4); bp.frequency.linearRampToValueAtTime(380, t0 + dur);
+        bp.connect(lp); bp2.connect(lp); lp.connect(g); g.connect(out);
+        g.gain.setValueAtTime(0.0001, t0); g.gain.linearRampToValueAtTime(vol, t0 + 0.18); g.gain.setValueAtTime(vol, t0 + dur * 0.7); g.gain.linearRampToValueAtTime(0.0001, t0 + dur);
+        o1.start(t0); o2.start(t0); o1.stop(t0 + dur + 0.05); o2.stop(t0 + dur + 0.05);
+    },
+    _build: function () {
+        if (this._built || typeof Tableau === 'undefined') { return; }
+        this._built = true;
+        try { this._scenes(); } catch (e) { if (window.console) { console.warn('countryside folk', e); } }
+        try { this._herds(); this._cattleMeshes(); var self = this; this.cows.forEach(function (c, i) { self._pose(c, i); }); this._flush(); } catch (e) { if (window.console) { console.warn('countryside cattle', e); } }
+    },
+    _flush: function () {
+        var k; for (k in this.M.body) { if (this.M.body.hasOwnProperty(k)) { this.M.body[k].instanceMatrix.needsUpdate = true; this.M.head[k].instanceMatrix.needsUpdate = true; } }
+        this.M.legU.instanceMatrix.needsUpdate = true; this.M.legL.instanceMatrix.needsUpdate = true; this.M.tail.instanceMatrix.needsUpdate = true;
+    },
+    _cowTick: function (c, dt, px, pz, threat) {
+        var H = c.herd, dx = px - c.x, dz = pz - c.z, d = Math.sqrt(dx * dx + dz * dz);
+        c.t += dt; c.chew += dt; c.tail += dt; if (c.tail > 4 + (c.ph % 5)) { c.tail = 0; }
+        if (d < (threat ? 13 : 5.5) && c.st !== 'flee') { c.st = 'flee'; c.t = 0; c.dur = 2.5 + Math.random() * 2.5; c.fx = -dx / (d || 1); c.fz = -dz / (d || 1); }
+        var want = 0, wantHead = 1.25, wantYaw = 0, lowT = 0;
+        switch (c.st) {
+            case 'graze':
+                wantHead = 1.28 + Math.sin(c.chew * 1.7) * 0.04; wantYaw = Math.sin(c.t * 0.5 + c.ph) * 0.25;
+                /* a step on to fresh grass now and then */
+                if ((c.t % 7) > 6.1) { want = 0.35; }
+                if (c.t > 10 + (c.ph * 3) % 12) { var r = Math.random(); c.t = 0; c.st = r < 0.3 ? 'walk' : r < 0.45 ? 'look' : r < 0.55 ? 'lie' : 'graze'; if (c.st === 'walk') { this._target(c); } }
+                if (d < 22) { c.st = 'look'; c.t = 0; }
+                break;
+            case 'look':
+                wantHead = -0.12 + Math.sin(c.chew * 2.2) * 0.015;
+                if (d < 30) { var ang = Math.atan2(dx, dz) - c.yaw; ang = Math.atan2(Math.sin(ang), Math.cos(ang)); wantYaw = Math.max(-0.9, Math.min(0.9, ang)); if (Math.abs(ang) > 1.2) { c.yaw += (ang > 0 ? 1 : -1) * dt * 0.4; } }
+                if (c.t > 4 + (c.ph % 4) && d > 18) { c.st = 'graze'; c.t = 0; }
+                break;
+            case 'walk':
+                wantHead = 0.35; want = 0.85;
+                var tx = c.tx - c.x, tz = c.tz - c.z;
+                if (tx * tx + tz * tz < 1 || c.t > 20) { c.st = 'graze'; c.t = 0; want = 0; }
+                break;
+            case 'lie':
+                lowT = 1; wantHead = 0.15 + Math.sin(c.chew * 1.9) * 0.03; wantYaw = Math.sin(c.t * 0.2 + c.ph) * 0.4;
+                if (c.t > 25 + (c.ph * 5) % 30) { c.st = 'graze'; c.t = 0; }
+                break;
+            case 'flee':
+                wantHead = 0.05; want = c.t < c.dur ? 4.2 : 1.0;
+                c.tx = c.x + c.fx * 10; c.tz = c.z + c.fz * 10;
+                if (c.t > c.dur + 2) { c.st = 'look'; c.t = 0; }
+                break;
+        }
+        /* getting up and lying down are slow; the rest eases */
+        c.low += (lowT - c.low) * Math.min(1, dt * (lowT ? 0.7 : 1.1));
+        if (c.low > 0.05 && lowT === 0) { want = 0; }
+        c.head += (wantHead - c.head) * Math.min(1, dt * 2.2);
+        c.hyaw += (wantYaw - c.hyaw) * Math.min(1, dt * 1.8);
+        c.spd += (want - c.spd) * Math.min(1, dt * (c.st === 'flee' ? 3 : 1.5));
+        if (c.spd > 0.02) {
+            var hx = c.tx - c.x, hz = c.tz - c.z;
+            if (c.st === 'graze') { hx = Math.sin(c.yaw); hz = Math.cos(c.yaw); }
+            var ty = Math.atan2(hx, hz), dy = Math.atan2(Math.sin(ty - c.yaw), Math.cos(ty - c.yaw));
+            c.yaw += Math.max(-1, Math.min(1, dy)) * dt * (c.st === 'flee' ? 3 : 1.2);
+            var nx = c.x + Math.sin(c.yaw) * c.spd * dt, nz = c.z + Math.cos(c.yaw) * c.spd * dt, R = H.r + (c.st === 'flee' ? 25 : 4);
+            var ok = H.pen ? (nx > H.pen.x0 + 0.8 && nx < H.pen.x1 - 0.8 && nz > H.pen.z0 + 0.8 && nz < H.pen.z1 - 0.8)
+                           : ((nx - H.x) * (nx - H.x) + (nz - H.z) * (nz - H.z) < R * R && !(Roads.onRoad && Roads.onRoad(nx, nz)) && City._onLand(nx, nz));
+            if (ok) { c.x = nx; c.z = nz; } else { c.yaw += dt * 2.5; if (c.st === 'walk') { this._target(c); } }
+            c.ph += dt * (2.4 + c.spd * 2.1);
+        }
+    },
+    _target: function (c) {
+        var H = c.herd, k;
+        for (k = 0; k < 6; k++) {
+            var a = Math.random() * 6.283, d = Math.sqrt(Math.random()) * H.r * 0.8;
+            var x = H.x + Math.cos(a) * d, z = H.z + Math.sin(a) * d;
+            if (H.pen) { x = Math.max(H.pen.x0 + 1.5, Math.min(H.pen.x1 - 1.5, x)); z = Math.max(H.pen.z0 + 1.5, Math.min(H.pen.z1 - 1.5, z)); }
+            if (H.pen || !(Roads.onRoad && Roads.onRoad(x, z))) { c.tx = x; c.tz = z; return; }
+        }
+        c.tx = c.x; c.tz = c.z;
+    },
+    update: function (dt) {
+        if (!this._built && World.baked && World.baked.length) { this._build(); }
+        if (!this._built || !dt) { return; }
+        dt = Math.min(dt, 0.1);
+        var P = Player.pos, cam = Game.camera.position, i, f, T = SV.clock.elapsed;
+        /* people: their own animation; a head turns to someone who comes up close */
+        for (i = 0; i < this.folk.length; i++) {
+            f = this.folk[i];
+            var K = f.rig._kynd; if (!K || !K.on || !K.av) { continue; }
+            if (K.own !== f.st) { K.own = f.st; }
+            var dx = P.x - f.x, dz = P.z - f.z, d2 = dx * dx + dz * dz, want = 0;
+            if (d2 < 49 && !Player.driving) { var a = Math.atan2(dx, dz) - f.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); if (Math.abs(a) < 2.2) { want = a; } }
+            f.look += (want - f.look) * Math.min(1, dt * 2.5);
+            f.st.lookTurn = Math.abs(f.look) > 0.03 ? f.look : undefined;
+        }
+        /* the props that move: coals, the wash in the breeze */
+        for (i = 0; i < this.props.length; i++) {
+            var g = this.props[i];
+            if (g.userData.coals) { var k = 0.75 + 0.25 * Math.sin(T * 7 + i) * Math.sin(T * 3.1); g.userData.coals.material.color.setRGB(1, 0.32 * k + 0.1, 0.08 * k); }
+            if (g.userData.wash) { g.userData.wash.forEach(function (w, j) { w.rotation.x = -0.12 - 0.12 * Math.sin(T * 1.7 + j * 0.9) * (0.6 + 0.4 * Math.sin(T * 0.3)); }); }
+        }
+        if (!this.M) { return; }
+        var V = Player.vehicle || (typeof Vehicles !== 'undefined' && Vehicles.current), threat = Player.driving && V && Math.abs(V.speed || 0) > 4;
+        var moved = false;
+        for (i = 0; i < this.cows.length; i++) {
+            var c = this.cows[i], cx = c.x - cam.x, cz = c.z - cam.z;
+            if (cx * cx + cz * cz > 260 * 260) { continue; }
+            this._cowTick(c, dt, P.x, P.z, threat);
+            this._pose(c, i); moved = true;
+        }
+        if (moved) { this._flush(); }
+        /* now and then, somebody in the herd lows */
+        for (i = 0; i < this.herds.length; i++) {
+            var H = this.herds[i]; H.moo -= dt;
+            if (H.moo < 0) { H.moo = 12 + Math.random() * 30; var hx = H.x - P.x, hz = H.z - P.z, hd = Math.sqrt(hx * hx + hz * hz); if (hd < 90 && H.cows.length) { this._moo(H.cows[Math.floor(Math.random() * H.cows.length)], hd); } }
+        }
+    },
+    serialize: function () { return {}; },
+    deserialize: function () {}
+};
+SV.registerModule('countryside', Countryside);
+
 /* ===== 27c_fishing.js ===== */
 /* ==========================================================================
    PORT HALCYON - fishing off the Miramar Pier
@@ -31645,6 +32146,7 @@ var Landmarks = {
             if (!land4(FX[k], fz, 60, 50)) { continue; }
             FARMS.push([FX[k], fz]);
         }
+        Landmarks.FARMS = FARMS;
         var near = function (x, z, r) { var q; for (q = 0; q < FARMS.length; q++) { if (Math.abs(FARMS[q][0] - x) < r && Math.abs(FARMS[q][1] - z) < r) { return true; } } return false; };
         /* -- the fields: rice, plowed ground, pasture, stubble -- */
         var FC = [[0, 'pasture'], [0x6a5a44, 'gravel'], [0x4a6a6a, 'gravel'], [0x7c6c4a, 'gravel'], [0, 'pasture'], [0x4a6a6a, 'gravel']];
@@ -33422,7 +33924,8 @@ var Landmarks = {
             var tp = at(-0.82, 0); K.rod([tp[0], 1.15, tp[1]], [tp[0], 0.45, tp[1]], 0.03, red ? 0x6a3220 : 0x222020);
         };
         var COWS = [[-3690, 70, 0.4], [-3684, 78, 2.6], [-3676, 66, -1.2], [-3696, 84, 1.9], [-3668, 82, 3.6], [-3760, 120, 0.8], [-3772, 140, -2.1], [-3740, 150, 1.2], [-3790, 110, 2.9], [-3710, 175, -0.4]];
-        for (k = 0; k < COWS.length; k++) { cowAt(COWS[k][0], COWS[k][1], COWS[k][2], k % 4 !== 3); }
+        /* v253: the herd lives now (Countryside) - the standing figures are gone */
+        if (!COWS) { cowAt(0, 0, 0, true); }
         /* the entrance arch over the drive off Sweetwater Road, with the brand */
         var ax0 = -3612, az0 = -40;
         K.cyl(0.18, 0.2, 5.2, ax0, 2.6, az0 - 3.2, wood, 0, 0, 8); K.cyl(0.18, 0.2, 5.2, ax0, 2.6, az0 + 3.2, wood, 0, 0, 8);
@@ -36984,6 +37487,9 @@ var KyndPeople = {
             look.legs = this.hex(pal.trousers, 0x2f333a);
             look.accent = this.hex(has('suspenders') ? 0x3a2a1e : pal.tie, 0x5b2330);
             look.headwear = pal.noHat ? 'none' : (has('cap') ? 'flat_cap' : 'fedora');
+            /* v253: the country - a Stetson on a cattleman, a straw hat on a farmer or a fisherman; suspenders on the work shirt */
+            if (has('cowboy')) { look.headwear = 'stetson'; }
+            if (has('straw')) { look.headwear = 'straw_hat'; }
             if (has('priest')) { look.outfit = 'suit'; look.accent = '#16161a'; look.headwear = 'none'; }
             if (look.beardStyle !== 'none' && look.beardStyle !== 'moustache' && look.beardStyle !== 'stubble') { look.beardStyle = 'stubble'; }
             look.beard = look.beardStyle !== 'none';
