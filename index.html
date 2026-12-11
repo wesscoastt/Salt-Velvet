@@ -1942,6 +1942,7 @@ Object.defineProperty(__exports, "pageTurn", { enumerable: true, get: function (
 Object.defineProperty(__exports, "wander", { enumerable: true, get: function () { return wander; } });
 Object.defineProperty(__exports, "eatCycle", { enumerable: true, get: function () { return eatCycle; } });
 Object.defineProperty(__exports, "drinkCycle", { enumerable: true, get: function () { return drinkCycle; } });
+Object.defineProperty(__exports, "smokeCycle", { enumerable: true, get: function () { return smokeCycle; } });
 Object.defineProperty(__exports, "walkLayer", { enumerable: true, get: function () { return walkLayer; } });
 Object.defineProperty(__exports, "idleHabit", { enumerable: true, get: function () { return idleHabit; } });
 Object.defineProperty(__exports, "cloakClearance", { enumerable: true, get: function () { return cloakClearance; } });
@@ -2081,6 +2082,9 @@ const TO_MOUTH                                                                  
   // The cup tipped to the lips: its foot raised out in front, its mouth turned to the face.
   cup: { at: new THREE.Vector3(0, CUP_H / 2, 0.03), offset: new THREE.Vector3(0, -0.006, 0.028), spine: 0.0, neck: -0.22, axis: new THREE.Vector3(0, -0.35, -1).normalize() },
   bread: { at: new THREE.Vector3(0, 0, 0.05), offset: new THREE.Vector3(0, -0.01, 0.04), spine: 0.07, neck: 0.23 },
+  // A smoke: the filter (or the cigar's cut end) between the lips, the rest pointing out and a little down.
+  cig: { at: new THREE.Vector3(0, 0.036, 0), offset: new THREE.Vector3(0, -0.004, 0.012), spine: 0.0, neck: 0.02, axis: new THREE.Vector3(0, 0.18, -1).normalize() },
+  cigar: { at: new THREE.Vector3(0, 0.062, 0), offset: new THREE.Vector3(0, -0.004, 0.012), spine: 0.0, neck: 0.02, axis: new THREE.Vector3(0, 0.12, -1).normalize() },
 };
 
 /** An arm's angles for hand to mouth, and how far from the lips the held thing still is. */
@@ -2094,7 +2098,7 @@ const TO_MOUTH                                                                  
                
  
 
-const CARRY_GRIP                                         = { bowl: 0.5, bread: 0.6, book: 0.35, pot: 0.55, lute: 0.4, rod: 1, lance: 0.9, cup: 0.8 };
+const CARRY_GRIP                                         = { bowl: 0.5, bread: 0.6, book: 0.35, pot: 0.55, lute: 0.4, rod: 1, lance: 0.9, cup: 0.8, cig: 0.42, cigar: 0.55 };
 
 function handLayer(p      , activity          , carrying           , t        , seed        )       {
   const h = HAND_FOR[activity];
@@ -2258,6 +2262,27 @@ function drinkCycle(t        )                                                  
 }
 
 /**
+ * Smoking, a drag at a time: up to the lips (`lift`), the drag itself (`drag`, the tip glowing), the
+ * hand back down, and the smoke let out a beat later (`exhale`) with the chin up; every drag its own
+ * length, some long and slow, and now and then a while with the hand just resting.
+ */
+function smokeCycle(t        )                                                              {
+  const P = 8.5;
+  const k = Math.floor(t / P), u = t / P - k;
+  if (hash01(k, 7) < 0.14) return { lift: 0, drag: 0, exhale: 0, flick: u > 0.45 && u < 0.52 ? Math.sin((u - 0.45) / 0.07 * Math.PI) : 0 };
+  const long = 0.75 + 0.5 * hash01(k, 8);
+  const at = (x0        , x1        ) => ease((u - x0) / (x1 - x0));
+  const up = 0.11, hold = up + 0.12 * long;
+  const lift = at(0.02, up) * (1 - at(hold + 0.01, hold + 0.13));
+  const drag = at(up - 0.01, up + 0.02) * (1 - at(hold - 0.01, hold + 0.02));
+  const ex0 = hold + 0.1;
+  const exhale = at(ex0, ex0 + 0.04) * (1 - at(ex0 + 0.12 * long, ex0 + 0.2 * long));
+  // A tap of ash off the end, once in a while, between drags.
+  const flick = hash01(k, 9) < 0.5 && u > 0.7 && u < 0.77 ? Math.sin((u - 0.7) / 0.07 * Math.PI) : 0;
+  return { lift, drag, exhale, flick };
+}
+
+/**
  * The life in any pose that isn't walking or lying down: breathing (the chest and shoulders rise
  * and fall), the head never quite still, and on their feet a slow shift of weight. Small, so it adds
  * to an action without changing it.
@@ -2296,6 +2321,19 @@ function activityLayer(p      , activity          , t        , posture         )
       p.neckTurn += c.look * 0.35;
       // Standing (no table to steady the bowl on): the free hand hangs at the side.
       if (posture === 'stand') Object.assign(p, { shLx: -0.06, elL: -0.32, shLz: 0.1 });
+      break;
+    }
+    case 'smoke': {
+      // Between drags the smoke hangs by the hip in a loose hand, the elbow bent, the other hand in a
+      // trouser pocket; at the drag the eyes narrow; letting it out, the chin comes up and the smoke goes
+      // up and away.
+      const c = smokeCycle(t);
+      Object.assign(p, { shRx: -0.18, elR: -1.05 - 0.12 * c.flick, shRz: -0.06, wristR: 0.1 + 0.35 * c.flick });
+      if (posture === 'stand') Object.assign(p, { shLx: 0.1, elL: -0.42, shLz: 0.16, twistL: -0.4 });
+      else Object.assign(p, { shLx: -0.4, elL: -0.9 });
+      p.neck += 0.03 * c.drag - 0.24 * c.exhale;
+      p.spine += -0.025 * c.exhale;
+      p.neckTurn += 0.12 * c.exhale + s(t * 0.21) * 0.18;
       break;
     }
     case 'drink': {
@@ -2947,6 +2985,14 @@ function expressionFor(state             , t        , seed        )             
       e.smile = Math.max(e.smile, 0.15);
       break;
     }
+    case 'smoke': {
+      // Lips round the filter, eyes narrowed against the smoke; blown out, a small round mouth.
+      const c = smokeCycle(t + seed);
+      e.pucker = Math.max(c.drag * 0.55, c.exhale * 0.75);
+      e.jaw = c.exhale * 0.09;
+      e.lid = Math.min(e.lid, 1 - 0.3 * c.drag - 0.1 * c.exhale);
+      break;
+    }
     case 'drink': {
       // Lips to the rim, eyes half down over the cup; a swallow now and then.
       const c = drinkCycle(t + seed);
@@ -3459,6 +3505,29 @@ class KyndAvatar {
     band.position.y = CUP_H / 2 - 0.01;
     cup.add(band);
     cup.position.copy(CUP_AT);
+    const smoke = (len, r, paper, band) => {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len * 0.72, 10), mat(paper, { rough: 0.85 }));
+      body.position.y = -len * 0.14;
+      g.add(body);
+      const end = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.01, r * 1.01, len * 0.28, 10), mat(band, { rough: 0.7 }));
+      end.position.y = len * 0.36;
+      g.add(end);
+      const ash = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.96, r, len * 0.05, 10), mat('#8a8680', { rough: 1 }));
+      ash.position.y = -len * 0.525;
+      g.add(ash);
+      const tip = new THREE.Object3D();
+      tip.name = 'tip';
+      tip.position.y = -len * 0.56;
+      g.add(tip);
+      g.position.set(0.05, -0.016, 0.02);
+      return g;
+    };
+    const cig = smoke(0.088, 0.0042, '#f4f0e6', '#c89a5a');
+    const cigar = smoke(0.14, 0.0095, '#5a3a1e', '#5e3c20');
+    const cband = new THREE.Mesh(new THREE.CylinderGeometry(0.0098, 0.0098, 0.012, 12), mat('#b8862a', { rough: 0.4, metal: 0.4 }));
+    cband.position.y = 0.03;
+    cigar.add(cband);
     const bread = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), mat(COLORS.bread, { rough: 0.8 }));
     bread.scale.set(1.3, 0.8, 1);
     const book = new THREE.Group();
@@ -3529,7 +3598,7 @@ class KyndAvatar {
     lance.position.set(-0.19, 0.3, 0.06);
     lance.rotation.set(-0.04, 0.2, 0);
     this.buildOpenBook(mat);
-    for (const [k, o] of [['bowl', bowl], ['bread', bread], ['book', book], ['pot', pot], ['lute', lute], ['rod', rod], ['lance', lance], ['cup', cup]]         ) {
+    for (const [k, o] of [['bowl', bowl], ['bread', bread], ['book', book], ['pot', pot], ['lute', lute], ['rod', rod], ['lance', lance], ['cup', cup], ['cig', cig], ['cigar', cigar]]         ) {
       o.visible = false;
       o.traverse((c) => {
         c.castShadow = true;
@@ -3858,8 +3927,8 @@ class KyndAvatar {
       // bowl, the bread or the cup's rim meets the lips (not a hand's breadth off, on a child or a
       // tall man alike).
       const m = state.carrying ? TO_MOUTH[state.carrying] : undefined;
-      if (m && !walking && (state.activity === 'eat' || state.activity === 'drink')) {
-        const lift = state.activity === 'eat' ? eatCycle(time + this.seed).lift : drinkCycle(time + this.seed).lift;
+      if (m && !walking && (state.activity === 'eat' || state.activity === 'drink' || state.activity === 'smoke')) {
+        const lift = state.activity === 'eat' ? eatCycle(time + this.seed).lift : state.activity === 'smoke' ? smokeCycle(time + this.seed).lift : drinkCycle(time + this.seed).lift;
         if (lift > 0) {
           // Up through a point in front of the chest (so the hand never sweeps across the face),
           // then to the lips.
@@ -12706,7 +12775,7 @@ var Input = {
               'fire', 'aim', 'cover', 'melee', 'sprint', 'roll', 'reload',
               'interact', 'holster', 'walk', 'pause', 'weapon', 'objective', 'debug', 'view',
               'forward', 'back', 'left', 'right', 'action', 'horn', 'lights', 'lookBehind', 'map',
-              'slot1', 'slot2'],
+              'slot1', 'slot2', 'smoke'],
 
     /* ------------------------------------------------------------------
        Keyboard and mouse, laid out the way GTA V lays them out on a PC, and
@@ -12724,7 +12793,7 @@ var Input = {
         holster: ['Tab', 'WheelDown'], slot1: ['Digit1'], slot2: ['Digit2'],
         view: ['KeyV'], lookBehind: ['KeyC'], lights: ['KeyH'],
         radioStation: ['Period', 'BracketLeft'], radioNext: ['Comma', 'BracketRight'],
-        objective: ['KeyZ'], map: ['KeyM'], pause: ['Escape', 'KeyP'], debug: ['Backquote']
+        objective: ['KeyZ'], map: ['KeyM'], smoke: ['KeyG'], pause: ['Escape', 'KeyP'], debug: ['Backquote']
     },
     BIND_ROWS: [
         ['ON FOOT'],
@@ -12738,7 +12807,7 @@ var Input = {
         ['roll', 'HANDBRAKE'], ['action', 'HORN'], ['lights', 'HEADLIGHTS'], ['lookBehind', 'LOOK BEHIND'],
         ['radioStation', 'RADIO  -  NEXT STATION  /  OFF'], ['radioNext', 'RADIO  -  NEXT SONG'],
         ['GENERAL'],
-        ['view', 'CHANGE CAMERA'], ['objective', 'SHOW OBJECTIVE'], ['map', 'MAP'], ['pause', 'PAUSE']
+        ['view', 'CHANGE CAMERA'], ['smoke', 'LIGHT A SMOKE  /  PUT IT OUT'], ['objective', 'SHOW OBJECTIVE'], ['map', 'MAP'], ['pause', 'PAUSE']
     ],
     binds: null,
     _codeMap: null,
@@ -25543,7 +25612,7 @@ var Tableau = {
         var self = this;
         if (opts && opts.live) {
             if (typeof KyndPeople !== 'undefined') { r.root.traverse(function (o) { if (o.isMesh) { o.visible = false; } }); r._ghost = true; }
-            this.live.push({ wrap: wrap, rig: r }); return wrap;
+            this.live.push({ wrap: wrap, rig: r, pose: pose }); return wrap;
         }
         r.hitMeshes.forEach(function (m) {
             m.userData.material = 'flesh';
@@ -27033,6 +27102,246 @@ var Kustom = {
     deserialize: function (s) { if (s && s.saved) { this.saved = s.saved; this._pending = true; } }
 };
 SV.registerModule('kustom', Kustom);
+
+/* ==========================================================================
+   SMOKING (v249) - 1959: everybody smokes. G lights one: a cigarette, or a
+   cigar once you own a house on the island. Kynd's own animation does the
+   drags (smokeCycle in the kit, the arm to the lips by the body's own reach);
+   this module adds the light, the ember, the smoke and the people on the
+   corners doing the same.
+   ========================================================================== */
+var Smoking = {
+    BRANDS: {
+        cig: ['GULFSTREAM KINGS', 'CASTILLE FILTERS', 'PELICAN PLAIN', 'RED ANCHOR'],
+        cigar: ['HABANA REAL', 'DON ALVARO CORONA']
+    },
+    LIFE: { cig: 52, cigar: 95 },
+    me: null,
+    smokers: [],
+    pool: [], _pi: 0,
+    init: function () {
+        var c = document.createElement('canvas'); c.width = c.height = 64;
+        var g = c.getContext('2d'), gr = g.createRadialGradient(32, 32, 2, 32, 32, 31);
+        gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+        g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+        /* a little lumpiness so a puff is not a perfect disc */
+        var k; for (k = 0; k < 18; k++) { g.globalCompositeOperation = 'destination-out'; g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath(); g.arc(8 + Math.random() * 48, 8 + Math.random() * 48, 3 + Math.random() * 7, 0, 7); g.fill(); }
+        this._tex = new THREE.CanvasTexture(c);
+        for (k = 0; k < 180; k++) {
+            var m = new THREE.SpriteMaterial({ map: this._tex, color: 0xdedad2, transparent: true, opacity: 0, depthWrite: false, fog: true });
+            var sp = new THREE.Sprite(m); sp.visible = false; sp.renderOrder = 3;
+            World.scene.add(sp);
+            this.pool.push({ s: sp, life: 0, age: 0, v: new THREE.Vector3(), g0: 0, g1: 0, a: 0, spin: 0 });
+        }
+        this._flame = new THREE.Sprite(new THREE.SpriteMaterial({ map: this._tex, color: 0xffb040, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending }));
+        this._flame.scale.set(0.035, 0.055, 1); this._flame.visible = false; World.scene.add(this._flame);
+        this._v = new THREE.Vector3(); this._w = new THREE.Vector3(); this._q = new THREE.Quaternion();
+        var self = this;
+        SV.bus.on('world:baked', function () { self._pickSmokers(); });
+        SV.bus.on('game:start', function () { if (!self._picked) { self._pickSmokers(); } });
+    },
+    /* the people standing about on the corners - and a few at the tables - light up */
+    _pickSmokers: function () {
+        if (this._picked || typeof Tableau === 'undefined') { return; }
+        this._picked = true;
+        var i, L, n = 0;
+        for (i = 0; i < Tableau.live.length; i++) {
+            L = Tableau.live[i];
+            var pose = L.pose || 'stand', h = Math.abs(Math.sin(i * 12.9898 + 4.1) * 43758.5453) % 1;
+            if (!((pose === 'stand' || pose === 'guard') && h < 0.45) && !(pose === 'seated' && h < 0.22)) { continue; }
+            this.smokers.push({ rig: L.rig, kind: h < 0.06 ? 'cigar' : 'cig', st: { posture: pose === 'seated' ? 'sit' : 'stand', activity: 'smoke', carrying: h < 0.06 ? 'cigar' : 'cig', moving: false, running: false, distanceWalked: 0, lieHeight: 0, riding: false, tucked: false }, wisp: Math.random(), ex: 0 });
+            n++;
+        }
+        this._nSmokers = n;
+    },
+    _puff: function (x, y, z, vx, vy, vz, size0, size1, alpha, life) {
+        var P = this.pool[this._pi]; this._pi = (this._pi + 1) % this.pool.length;
+        P.s.position.set(x, y, z); P.v.set(vx, vy, vz); P.g0 = size0; P.g1 = size1; P.a = alpha; P.life = life; P.age = 0;
+        P.spin = (Math.random() - 0.5) * 0.8; P.s.material.rotation = Math.random() * 6.28;
+        P.s.visible = true;
+    },
+    _tipOf: function (av, kind, out) {
+        var p = av.props && av.props.get(kind); if (!p || !p.visible) { return null; }
+        var t = p.getObjectByName('tip'); if (!t) { return null; }
+        return t.getWorldPosition(out);
+    },
+    _mouthOf: function (av, out) {
+        av.head.getWorldPosition(out);
+        av.head.getWorldQuaternion(this._q);
+        this._w.set(0, -0.035, 0.11).applyQuaternion(this._q);
+        return out.add(this._w);
+    },
+    _ember: function (av, kind, glow) {
+        var p = av.props && av.props.get(kind); if (!p) { return; }
+        var e = p.getObjectByName('ember');
+        if (!e) {
+            var tip = p.getObjectByName('tip'), r = kind === 'cigar' ? 0.0085 : 0.0043;
+            e = new THREE.Mesh(new THREE.SphereGeometry(r, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff5a14 }));
+            e.name = 'ember'; e.scale.y = 0.5; e.userData.keep = true;
+            if (tip) { e.position.copy(tip.position); e.position.y += r * 0.6; }
+            p.add(e);
+        }
+        var k = 0.35 + 0.65 * glow;
+        e.material.color.setRGB(1.0 * k + 0.25, 0.32 * k + 0.05, 0.06 * k);
+    },
+    _brightness: function () { return 1 - 0.72 * ((typeof Landmarks !== 'undefined' && Landmarks.night) ? Landmarks.night() : 0); },
+    /* the smoke off the end, the drag's glow, the breath let out */
+    _emit: function (av, kind, c, dt, S, near) {
+        var V = this._v;
+        this._ember(av, kind, c ? c.drag : 0);
+        if (!near) { return; }
+        S.wisp = (S.wisp || 0) - dt;
+        if (S.wisp <= 0 && this._tipOf(av, kind, V)) {
+            S.wisp = (kind === 'cigar' ? 0.09 : 0.13) * (c && c.drag > 0.5 ? 2.5 : 1);
+            this._puff(V.x, V.y + 0.01, V.z, (Math.random() - 0.5) * 0.04, 0.22 + Math.random() * 0.1, (Math.random() - 0.5) * 0.04, 0.014, kind === 'cigar' ? 0.36 : 0.26, kind === 'cigar' ? 0.34 : 0.24, 2.4 + Math.random());
+        }
+        if (c && c.exhale > 0.15) {
+            S.ex = (S.ex || 0) - dt;
+            if (S.ex <= 0) {
+                S.ex = 0.03;
+                this._mouthOf(av, V);
+                av.head.getWorldQuaternion(this._q);
+                this._w.set(0, 0.35, 1).normalize().applyQuaternion(this._q).multiplyScalar(0.45 + Math.random() * 0.25);
+                this._puff(V.x, V.y, V.z, this._w.x + (Math.random() - 0.5) * 0.08, this._w.y + 0.08, this._w.z + (Math.random() - 0.5) * 0.08, 0.04, 0.5 + Math.random() * 0.25, 0.55 * c.exhale, 1.8 + Math.random() * 0.9);
+            }
+        }
+    },
+    _canLight: function () {
+        var P = Player;
+        if (P.isDead() || P.driving || P.aiming || P.state === 'roll' || P.boatLock || P.trainLock || P.rideLock || P.fishLock) { return false; }
+        if (typeof Water !== 'undefined' && (Water.swimming || Water.wading)) { return false; }
+        if (typeof Cinema !== 'undefined' && Cinema.playing) { return false; }
+        if (typeof Intro !== 'undefined' && Intro.playing) { return false; }
+        if (typeof Properties !== 'undefined' && Properties._pose && Properties._pose.kind !== 'sit') { return false; }
+        if (P.controlLock && !(typeof Properties !== 'undefined' && Properties._pose)) { return false; }
+        var R = P.rig; return !!(R && R._kynd && R._kynd.on && R._kynd.av && R._kynd.av.props);
+    },
+    _cigarMan: function () {
+        if (typeof Properties === 'undefined' || !Properties.owned) { return false; }
+        return Properties.owned.some(function (id) { return /^estate_/.test(id); });
+    },
+    light: function () {
+        var kind = this._cigarMan() ? 'cigar' : 'cig', B = this.BRANDS[kind];
+        if (Player.drawn) { Player.drawn = false; SV.bus.emit('player:holster', false); }
+        var av = Player.rig._kynd.av, sd = av.seed || 0, n, h = function (a, q) { var v = Math.sin(a * 12.9898 + q * 78.233) * 43758.5453; return v - Math.floor(v); };
+        for (n = 5; n < 90; n++) { if (h(n, 7) >= 0.14) { break; } }
+        this.me = { kind: kind, t: 0, base: n * 8.5 - sd - 0.35, still: 0, S: {},
+                    st: { posture: 'stand', activity: 'smoke', carrying: kind, moving: false, running: false, distanceWalked: 0, lieHeight: 0, riding: false, tucked: false } };
+        SV.bus.emit('hud:note', { text: B[Math.floor(Math.random() * B.length)] + (kind === 'cigar' ? '  ·  A GOOD CIGAR' : '') + '  ·  G TO PUT IT OUT' });
+        if (typeof Sfx !== 'undefined' && Sfx.ctx && Sfx.enabled) {
+            var d = Sfx._out(null, { wet: 0.05 }), t = Sfx._now();
+            if (d) { Sfx._burst(d, t + 0.32, 'highpass', 3500, 0.7, 0.18, 0.001, 0.03); Sfx._burst(d, t + 0.36, 'bandpass', 900, 0.8, 0.12, 0.02, 0.35, true); }
+        }
+    },
+    putOut: function (flick) {
+        var me = this.me; if (!me) { return; }
+        var R = Player.rig, av = R._kynd && R._kynd.av, V = this._v;
+        if (av) {
+            if (flick && this._tipOf(av, me.kind, V)) {
+                /* flicked away: the butt arcs off and a few sparks jump where it lands */
+                var bk = me.kind;
+                this._butt(V, bk);
+            }
+            var p = av.props && av.props.get(me.kind); if (p) { p.visible = false; }
+            if (R._kynd.own === me.st) { R._kynd.own = null; }
+            R._kynd.carry = null;
+        }
+        this.me = null;
+    },
+    _butts: [],
+    _butt: function (from, kind) {
+        var m = new THREE.Mesh(new THREE.CylinderGeometry(kind === 'cigar' ? 0.009 : 0.0042, kind === 'cigar' ? 0.009 : 0.0042, kind === 'cigar' ? 0.05 : 0.025, 6),
+                               new THREE.MeshStandardMaterial({ color: kind === 'cigar' ? 0x5a3a1e : 0xc89a5a, roughness: 0.8 }));
+        m.position.copy(from); World.scene.add(m);
+        var f = Player.forward ? Player.forward(new THREE.Vector3()) : new THREE.Vector3(Math.sin(Player.yaw), 0, Math.cos(Player.yaw));
+        this._butts.push({ m: m, v: new THREE.Vector3(f.x * 2.2 + 0.6, 2.0, f.z * 2.2 + 0.6), t: 0, landed: false });
+        if (this._butts.length > 6) { var o = this._butts.shift(); World.scene.remove(o.m); }
+    },
+    update: function (dt) {
+        if (!dt || !this.pool.length) { return; }
+        var me = this.me, P = Player, R = P.rig, i, V = this._v;
+        var KA = typeof KyndPeople !== 'undefined' ? KyndPeople.KA : null;
+        /* G: light one, or put it out */
+        if (Game.started && Input.pressed('smoke')) {
+            if (me) { this.putOut(true); me = null; }
+            else if (this._canLight()) { this.light(); me = this.me; }
+        }
+        if (me) {
+            me.t += dt;
+            var stop = P.isDead() || P.driving || P.aiming || P.drawn || P.state === 'roll' || (typeof Water !== 'undefined' && Water.swimming) ||
+                       (typeof Cinema !== 'undefined' && Cinema.playing) || !(R._kynd && R._kynd.on) || (typeof Properties !== 'undefined' && Properties._pose && Properties._pose.kind !== 'sit');
+            if (stop || me.t > this.LIFE[me.kind]) { this.putOut(true); me = null; }
+        }
+        if (me && KA) {
+            var av = R._kynd.av, sitting = typeof Properties !== 'undefined' && Properties._pose && Properties._pose.kind === 'sit';
+            var moving = !sitting && (P.vel.lengthSq() > 0.04 || (P.speed01 || 0) > 0.05 || P.jumpY > 0);
+            me.still = moving ? 0 : me.still + dt;
+            me.st.time = me.base + me.t;
+            var prop = av.props.get(me.kind); prop.visible = true; R._kynd.carry = me.kind;
+            var c = null;
+            if (sitting) {
+                /* on the sofa the pose's own state smokes */
+                var ps = Properties._pose.st; ps.activity = 'smoke'; ps.carrying = me.kind; ps.time = me.st.time;
+                if (Properties._pose.t > 0.5) { c = KA.smokeCycle(me.st.time + (av.seed || 0)); }
+            } else if (me.still > 0.25 && !P.controlLock) {
+                if (R._kynd.own !== me.st) { R._kynd.own = me.st; }
+                c = KA.smokeCycle(me.st.time + (av.seed || 0));
+            } else if (R._kynd.own === me.st) { R._kynd.own = null; }
+            /* walking, it goes in the corner of the mouth? no - it stays in the hand, still burning */
+            this._emit(av, me.kind, c, dt, me.S, true);
+            /* the first drag lights it: a match flame at the tip */
+            var fl = this._flame;
+            if (me.t > 0.5 && me.t < 1.6 && c && c.drag > 0.3 && this._tipOf(av, me.kind, V)) {
+                fl.visible = true; fl.position.set(V.x, V.y - 0.02, V.z); fl.material.opacity = 0.85 * Math.min(1, (me.t - 0.5) * 6) * (0.8 + Math.random() * 0.2);
+            } else { fl.visible = false; }
+            /* a smoke settles the nerves */
+            P.nerve = Math.min(100, (P.nerve || 0) + dt * 1.2);
+        } else if (this._flame) { this._flame.visible = false; }
+        /* the corners */
+        if (KA && this.smokers.length) {
+            var cam = Game.camera.position, S, rr, near;
+            for (i = 0; i < this.smokers.length; i++) {
+                S = this.smokers[i]; rr = S.rig;
+                if (!rr._kynd || !rr._kynd.on || !rr._kynd.av) { continue; }
+                if (rr._kynd.own !== S.st) { rr._kynd.own = S.st; }
+                rr.root.getWorldPosition(V);
+                near = V.distanceToSquared(cam) < 32 * 32;
+                var a2 = rr._kynd.av;
+                var c2 = KA.smokeCycle(SV.clock.elapsed + (a2.seed || 0));
+                this._emit(a2, S.kind, c2, dt, S, near);
+            }
+        }
+        /* the smoke: up, out, spreading and thinning; dimmer by night */
+        var br = this._brightness(), sh = 0.86 * br + 0.1;
+        for (i = 0; i < this.pool.length; i++) {
+            var q = this.pool[i]; if (!q.s.visible) { continue; }
+            q.age += dt;
+            var u = q.age / q.life;
+            if (u >= 1) { q.s.visible = false; continue; }
+            q.v.multiplyScalar(1 - dt * 1.4); q.v.y += dt * 0.12;
+            q.s.position.addScaledVector(q.v, dt);
+            q.s.position.x += dt * 0.08; q.s.position.z += dt * 0.03;   /* the Gulf breeze */
+            var sz = q.g0 + (q.g1 - q.g0) * Math.sqrt(u);
+            q.s.scale.set(sz, sz, 1);
+            q.s.material.rotation += q.spin * dt;
+            q.s.material.opacity = q.a * Math.min(1, u * 8) * (1 - u) * (1 - u);
+            q.s.material.color.setRGB(sh, sh * 0.99, sh * 0.96);
+        }
+        /* butts on the pavement */
+        for (i = 0; i < this._butts.length; i++) {
+            var b = this._butts[i]; if (b.landed) { continue; }
+            b.t += dt; b.v.y -= 9.8 * dt; b.m.position.addScaledVector(b.v, dt); b.m.rotation.x += dt * 9;
+            var gy = (typeof World !== 'undefined' && World.groundY) ? World.groundY(b.m.position.x, b.m.position.z) : 0;
+            if (b.m.position.y < gy + 0.005) {
+                b.m.position.y = gy + 0.005; b.landed = true; b.m.rotation.set(0, Math.random() * 6, Math.PI / 2);
+                var k2; for (k2 = 0; k2 < 3; k2++) { this._puff(b.m.position.x, b.m.position.y + 0.01, b.m.position.z, (Math.random() - 0.5) * 0.1, 0.15, (Math.random() - 0.5) * 0.1, 0.01, 0.12, 0.12, 1.4); }
+            }
+        }
+    },
+    serialize: function () { return {}; },
+    deserialize: function () {}
+};
+SV.registerModule('smoking', Smoking);
 
 /* ===== 27c_fishing.js ===== */
 /* ==========================================================================
@@ -36673,7 +36982,9 @@ var KyndPeople = {
             if (rig._kynd.hat) { rig._kynd.hat.obj.visible = true; }
             /* v248: at home the body moves by Kynd's own animation - sitting down with its weight, lying back,
                sleeping, a bottle to the lips sip by sip - not the light figure's joints */
-            if (rig._kynd.own) { try { av.animate(rig._kynd.own, rig._kynd.own.time !== undefined ? rig._kynd.own.time : time, dt); } catch (e) { if (window.console) { console.warn('kynd own', e); } rig._kynd.own = null; } continue; }
+            /* v249: from the rig's joints to Kynd's own animation and back is a crossfade, never a snap */
+            if (!!rig._kynd.own !== !!rig._kynd.ownWas) { rig._kynd.ownWas = !!rig._kynd.own; this._xfStart(rig._kynd, av); }
+            if (rig._kynd.own) { try { av.animate(rig._kynd.own, rig._kynd.own.time !== undefined ? rig._kynd.own.time : time, dt); } catch (e) { if (window.console) { console.warn('kynd own', e); } rig._kynd.own = null; } this._xfade(rig._kynd, av, dt); continue; }
             var rp = av.rest[this.BI.pelvis];
             av.pelvis.position.set(rp.x + rig.hips.position.x / R, rp.y + (rig.hips.position.y - 0.92) / R, rp.z + rig.hips.position.z / R);
             av.pelvis.quaternion.copy(rig.hips.quaternion);
@@ -36710,7 +37021,7 @@ var KyndPeople = {
                the left hand is put on the fore-end here, on this body's own bones */
             var fored = holding && rig._long && this._foreGrip(rig, av);
             this._hand(av, 1, holding ? 0.8 : 0.12);
-            this._hand(av, -1, fored ? 0.7 : holding && rig.armL.pivot.rotation.x < -1.0 ? 0.55 : 0.12);
+            this._hand(av, -1, rig._kynd.carry ? 0.42 : fored ? 0.7 : holding && rig.armL.pivot.rotation.x < -1.0 ? 0.55 : 0.12);
             /* the face lives on its own: blinks, glances, a mood; laid out flat (dead, or knocked
                down), the hips' up axis has tipped past 60 degrees and the eyes stay shut */
             var hq = rig.hips.quaternion, down = 1 - 2 * (hq.x * hq.x + hq.z * hq.z) < 0.5;
@@ -36718,7 +37029,22 @@ var KyndPeople = {
             /* a fall knocks the hat off; it goes back on when they get up */
             if (down && !rig._kynd.hat) { this._hatOff(rig, av); } else if (!down && rig._kynd.hat) { this._hatBack(rig); }
             if (rig._kynd.hat) { this._hatFall(rig._kynd.hat, dt); }
+            this._xfade(rig._kynd, av, dt);
         }
+    },
+    _xfStart: function (K, av) {
+        var X = K.xf || (K.xf = { q: [], p: new THREE.Vector3() }), i;
+        for (i = 0; i < av.bones.length; i++) { (X.q[i] || (X.q[i] = new THREE.Quaternion())).copy(av.bones[i].quaternion); }
+        X.p.copy(av.pelvis.position); X.t = 0; X.on = true;
+    },
+    _xfade: function (K, av, dt) {
+        var X = K.xf; if (!X || !X.on) { return; }
+        X.t += dt || 0.016;
+        var w = Math.min(1, X.t / 0.32), i, tq = this._xq || (this._xq = new THREE.Quaternion()), tv = this._xv || (this._xv = new THREE.Vector3());
+        w = w * w * (3 - 2 * w);
+        if (w >= 1) { X.on = false; return; }
+        for (i = 0; i < av.bones.length; i++) { tq.copy(av.bones[i].quaternion); av.bones[i].quaternion.copy(X.q[i]).slerp(tq, w); }
+        tv.copy(av.pelvis.position); av.pelvis.position.copy(X.p).lerp(tv, w);
     },
 
     /* Close up, a person is a Kynd; past FAR they go back to the light figure. The body, once
@@ -46609,7 +46935,7 @@ var UI = {
                 row('MOVE', K('forward') + ' ' + K('left') + ' ' + K('back') + ' ' + K('right')) + row('SPRINT', K('sprint')) +
                 row('JUMP', K('roll')) + row('AIM', K('aim')) + row('FIRE  /  PUNCH', K('fire')) +
                 row('COVER', K('cover')) + row('ENTER A CAR', K('interact')) + row('TALK  /  USE', K('action')) +
-                row('CAMERA', K('view')) + row('PAUSE', K('pause')) +
+                row('CAMERA', K('view')) + row('SMOKE', K('smoke')) + row('PAUSE', K('pause')) +
                 '<p>Change any key in the pause menu, under CONTROLS.</p>';
         } else if (what === 'credits') {
             h = '<div class="pk">CREDITS</div><h3>Salt &amp; Velvet</h3>' +
