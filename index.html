@@ -374,7 +374,7 @@ canvas{display:block;width:100%;height:100%}
   transform:translateX(-50%);font-size:10px;letter-spacing:.32em;
   color:var(--amber);opacity:0;animation:beat 1.8s infinite;
   text-shadow:0 2px 10px rgba(0,0,0,.9);white-space:nowrap;z-index:5;
-  pointer-events:none}
+  pointer-events:auto;cursor:pointer;padding:10px 18px}
 #tapToStart.on{opacity:.85}
 
 @media (max-width:820px){
@@ -12854,7 +12854,9 @@ var Input = {
         }, true);
         this._el.addEventListener('mousedown', function (e) {
             self.lastDevice = 'kb';
-            if (!self._pointerLocked && !self.usingTouch) { self.requestLock(); return; }
+            /* v247: a click that asks for the pointer still counts - only a first left click is eaten (no stray shot), and
+               never once the browser has refused the lock: then every click was swallowed and right-click never aimed */
+            if (!self._pointerLocked && !self.usingTouch) { self.requestLock(); if (e.button === 0 && !self._lockFailed) { return; } }
             self._keys['Mouse' + e.button] = true;
             if (e.button === 0) { self._mouseFire = true; }
             if (e.button === 2) { self._mouseAim = true; }
@@ -25404,22 +25406,23 @@ var Actor = {
         } else {
             var aa = (0.16 + speed01 * 0.62 + run * 0.35) * g;
             var elbow = 0.22 + speed01 * 0.45 + run * 1.0;
+            var gunR = !!(opts.drawn && rig.gun && !rig._long);
             E(L.pivot.rotation, 'x', -s * aa - lean * 0.6, k);
-            E(R.pivot.rotation, 'x', s * aa - lean * 0.6, k);
+            if (!gunR) { E(R.pivot.rotation, 'x', s * aa - lean * 0.6, k); }
             E(L.pivot.rotation, 'z', 0.09 + run * 0.06 + breath * 0.02 * idle, kp);
-            E(R.pivot.rotation, 'z', -0.09 - run * 0.06 - breath * 0.02 * idle, kp);
-            E(L.pivot.rotation, 'y', 0, kp); E(R.pivot.rotation, 'y', 0, kp);
+            if (!gunR) { E(R.pivot.rotation, 'z', -0.09 - run * 0.06 - breath * 0.02 * idle, kp); }
+            E(L.pivot.rotation, 'y', 0, kp); if (!gunR) { E(R.pivot.rotation, 'y', 0, kp); }
             /* the forearm bends more on the forward swing */
             E(L.fore.rotation, 'x', -elbow - Math.max(0, -s) * 0.35 * g, k);
-            E(R.fore.rotation, 'x', -elbow - Math.max(0, s) * 0.35 * g, k);
+            if (!gunR) { E(R.fore.rotation, 'x', -elbow - Math.max(0, s) * 0.35 * g, k); }
             if (cr > 0.3) {
                 /* crouched and unarmed: hands on the knees */
-                E(L.pivot.rotation, 'x', -0.9, kp); E(R.pivot.rotation, 'x', -0.9, kp);
-                E(L.fore.rotation, 'x', -0.6, kp); E(R.fore.rotation, 'x', -0.6, kp);
+                E(L.pivot.rotation, 'x', -0.9, kp); if (!gunR) { E(R.pivot.rotation, 'x', -0.9, kp); }
+                E(L.fore.rotation, 'x', -0.6, kp); if (!gunR) { E(R.fore.rotation, 'x', -0.6, kp); }
             }
             /* a handgun drawn, not aimed: the low ready, muzzle down and ahead (v107) */
-            if (opts.drawn && rig.gun && !rig._long) {
-                E(R.pivot.rotation, 'x', -0.22 - lean * 0.5, kp); E(R.pivot.rotation, 'y', -0.18, kp); E(R.pivot.rotation, 'z', -0.06, kp);
+            if (gunR) {
+                E(R.pivot.rotation, 'x', -0.22 - lean * 0.5 + breath * 0.01 * idle, kp); E(R.pivot.rotation, 'y', -0.18, kp); E(R.pivot.rotation, 'z', -0.06, kp);
                 E(R.fore.rotation, 'x', -0.85, kp);
             }
             rig.gun.visible = !!opts.drawn;
@@ -28698,24 +28701,67 @@ var Nightlife = {
     _music: function (dt, n) {
         if (typeof Sfx === 'undefined' || !Sfx.ctx || !Sfx.enabled || n < 0.4 || !this.active || !this.active.length) { return; }
         var v = this.active[0], P = Player.pos, d = Math.sqrt((v.x - P.x) * (v.x - P.x) + (v.z - P.z) * (v.z - P.z));
-        if (d > 55) { return; }
-        var now = Sfx._now(), beat = 60 / 132;
-        if (!this._next || this._next < now) { this._next = now + 0.05; this._bar = 0; this._b = 0; }
-        var dst = Sfx._out({ x: v.x, y: 1.6, z: v.z }, { wet: 0.6, ref: 4, range: 60 });
+        if (d > 55) { this._next = 0; return; }
+        var C = Sfx.ctx, now = Sfx._now(), beat = 60 / 138, sw = beat * 0.64;
+        if (!this._next || this._next < now) { this._next = now + 0.05; this._bar = 0; this._b = 0; this._phr = null; }
+        var dst = Sfx._out({ x: v.x, y: 1.6, z: v.z }, { wet: 0.55, ref: 4, range: 60 });
         if (!dst) { return; }
-        /* C blues roots per bar, and a walking line through each */
-        var ROOT = [0, 0, 0, 0, 5, 5, 0, 0, 7, 5, 0, 7], WALK = [0, 4, 7, 9];
-        while (this._next < now + 0.35) {
-            var t = this._next, bar = this._bar % 12, b = this._b;
-            var f = 65.4 * Math.pow(2, (ROOT[bar] + WALK[b]) / 12);
-            Sfx._tone(dst, t, 'triangle', f, 0.16, 0.005, beat * 0.9);
-            /* ride: ding, ding-a */
-            Sfx._burst(dst, t, 'highpass', 7000, 0.8, 0.035, 0.001, 0.12);
-            if (b % 2 === 1) { Sfx._burst(dst, t + beat * 0.66, 'highpass', 7000, 0.8, 0.025, 0.001, 0.08); }
-            /* piano comp on 2 and 4, pushed a little */
-            if (b === 1 || b === 3) {
-                var base = 261.6 * Math.pow(2, ROOT[bar] / 12), ch = [0, 4, 10, 14], q;
-                for (q = 0; q < ch.length; q++) { Sfx._tone(dst, t + beat * 0.12, 'sine', base * Math.pow(2, ch[q] / 12), 0.03, 0.004, beat * 0.5); }
+        var mt = function (m) { return 440 * Math.pow(2, (m - 69) / 12); };
+        /* upright bass: a thumbed string, round and short */
+        var bass = function (t, m, a) {
+            var o = C.createOscillator(), o2 = C.createOscillator(), lp = C.createBiquadFilter(), g = C.createGain();
+            o.type = 'triangle'; o2.type = 'sawtooth'; o.frequency.value = mt(m); o2.frequency.value = mt(m);
+            lp.type = 'lowpass'; lp.frequency.setValueAtTime(900, t); lp.frequency.exponentialRampToValueAtTime(220, t + 0.25); lp.Q.value = 2;
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.012); g.gain.exponentialRampToValueAtTime(a * 0.35, t + 0.12); g.gain.exponentialRampToValueAtTime(0.0001, t + beat * 0.95);
+            o.connect(lp); o2.connect(lp); lp.connect(g); g.connect(dst);
+            o.start(t); o2.start(t); o.stop(t + beat); o2.stop(t + beat);
+        };
+        /* tenor: a breathy reed with a little vibrato */
+        var horn = function (t, m, len, a) {
+            var o = C.createOscillator(), lp = C.createBiquadFilter(), g = C.createGain(), lfo = C.createOscillator(), lg = C.createGain();
+            o.type = 'sawtooth'; o.frequency.value = mt(m);
+            lfo.frequency.value = 5.2; lg.gain.value = 0; lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(14, t + len);
+            lfo.connect(lg); lg.connect(o.detune);
+            lp.type = 'lowpass'; lp.frequency.setValueAtTime(700, t); lp.frequency.linearRampToValueAtTime(1500, t + 0.06); lp.frequency.linearRampToValueAtTime(1000, t + len); lp.Q.value = 1.2;
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(a, t + 0.05); g.gain.setValueAtTime(a * 0.8, t + len * 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + len + 0.12);
+            o.connect(lp); lp.connect(g); g.connect(dst);
+            o.start(t); lfo.start(t); o.stop(t + len + 0.2); lfo.stop(t + len + 0.2);
+            Sfx._burst(dst, t, 'bandpass', 2400, 1.2, a * 0.25, 0.02, len * 0.6);
+        };
+        /* piano: struck, two strings a hair apart */
+        var key = function (t, m, a) {
+            Sfx._tone(dst, t, 'triangle', mt(m), a, 0.004, 0.9);
+            Sfx._tone(dst, t, 'sine', mt(m) * 2.003, a * 0.35, 0.003, 0.45);
+        };
+        /* a twelve-bar in F, the changes with their shells */
+        var ROOT = [41, 46, 41, 41, 46, 46, 41, 38, 43, 48, 41, 48], SHELL = [[3, 9], [3, 10], [4, 10]];
+        var BLUES = [0, 3, 5, 6, 7, 10, 12, 15];
+        while (this._next < now + 0.4) {
+            var t = this._next, bar = this._bar % 12, b = this._b, root = ROOT[bar], nxt = ROOT[(bar + 1) % 12];
+            /* walking: root, a chord tone, a passing note, then a half step into the next bar */
+            var walk = [root, root + (Math.random() < 0.5 ? 4 : 7), root + (Math.random() < 0.5 ? 7 : 9), nxt + (Math.random() < 0.5 ? -1 : 1)];
+            bass(t, walk[b], 0.11);
+            /* ride: ding, ding-a-ding, and the hat on two and four */
+            Sfx._burst(dst, t, 'highpass', 6500, 0.7, 0.03, 0.001, 0.22);
+            if (b % 2 === 1) {
+                Sfx._burst(dst, t + sw, 'highpass', 6500, 0.7, 0.02, 0.001, 0.14);
+                Sfx._burst(dst, t, 'bandpass', 7500, 2.5, 0.03, 0.001, 0.04);
+                Sfx._burst(dst, t, 'bandpass', 2800, 0.6, 0.018, 0.03, 0.16);   /* the brush */
+            }
+            /* comp: shells, pushed on the and */
+            if ((b === 1 && Math.random() < 0.7) || (b === 3 && Math.random() < 0.5)) {
+                var sh = SHELL[(bar + b) % 3], at = t + (Math.random() < 0.5 ? sw : 0), q;
+                for (q = 0; q < sh.length; q++) { key(at, root + 12 + sh[q], 0.022); }
+            }
+            /* the tenor: a phrase every other bar, rests between */
+            if (b === 0 && bar % 2 === 0 && Math.random() < 0.75) {
+                var nn = 3 + Math.floor(Math.random() * 4), pos = 0, deg = 2 + Math.floor(Math.random() * 3), k;
+                for (k = 0; k < nn && pos < 6; k++) {
+                    deg = Math.max(0, Math.min(BLUES.length - 1, deg + (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2))));
+                    var len = (Math.random() < 0.6 ? 1 : 2), off = Math.floor(pos / 2) * beat + (pos % 2 ? sw : 0);
+                    horn(t + off, 65 + BLUES[deg], len * beat * 0.5 + 0.05, 0.035);
+                    pos += len;
+                }
             }
             this._next += beat;
             this._b++;
@@ -36326,6 +36372,14 @@ var KyndPeople = {
     },
 
     /* put a rig in a Kynd body: now if the body is cached, else when the worker has built it */
+    /* v247: someone put into a shot mid-shot: in their body at once if it is baked, else unseen till it is - never the light figure */
+    now: function (rig) {
+        if (!this.enabled || !rig) { return; }
+        if (!rig._kynd) { this.dress(rig, this.lookFor(rig.palette, JSON.stringify(rig.palette || {}))); }
+        if (rig._kynd && rig._kynd.av) { this._show(rig, true); }
+        var on = !!(rig._kynd && rig._kynd.on);
+        rig._crowd = !on; rig.hips.visible = on;
+    },
     dress: function (rig, look) {
         if (!this.enabled || !rig || rig._kynd) { return; }
         var key = this.KA.bodyKey(look, 'adult');
@@ -36377,6 +36431,7 @@ var KyndPeople = {
         var scene = this._inScene(), now = SV.clock.elapsed || 0;
         if (scene && !this._wasScene) { this._sceneAt = now; this._wasScene = true; }
         if (!scene) { this._wasScene = false; }
+        if (scene && this._cutFresh) { return true; }   /* v247: every cut, not only the first, may change bodies */
         if (scene && ((typeof Cinema !== 'undefined' && Cinema.playing && Cinema.t < 0.12) || (typeof Intro !== 'undefined' && Intro.playing && Intro.t < 0.12))) { return true; }   /* v180: a late body comes in at the next cut */
         return !scene || now - this._sceneAt < 1.2;   /* v146: 1.2s (was 0.8) - room for one urgent bake behind the one at the worker */
     },
@@ -36509,7 +36564,7 @@ var KyndPeople = {
        about 0.3ms of CPU and four draw calls (the face is 32k of its 62k triangles) */
     /* v124: PC-first - out to 45m and sixteen at once. At 20m/8 everyone across the street was
        the light figure; measured on desktop, a body is ~0.1ms of CPU to pose and a few ms once to dress */
-    NEAR: 80, FAR: 90, MAX: 40,   /* v181b: 40 */   /* v180: 80m and 28 at once - the old figure only past where a person is a few pixels */
+    NEAR: 110, FAR: 120, MAX: 44,   /* v181b: 40 */   /* v180: 80m and 28 at once - the old figure only past where a person is a few pixels */
     _show: function (rig, on) {
         var K = rig._kynd, i;
         if (!K || !K.av || K.on === on) { return; }
@@ -36546,7 +36601,8 @@ var KyndPeople = {
             r._kyndD2 = d2;
             if (d2 < n2 && r.root.visible) { near.push(r); }
             else if (r._kynd && r._kynd.on && (d2 > f2 || !r.root.visible)) { this._show(r, false); }
-            if (r._crowd && d2 > f2) { r._crowd = false; r.hips.visible = true; }   /* v181b: far off, the light figure again */
+            /* v247: nobody in the old figure, near or far - past the bodies' reach a person is not drawn (the cast keeps it till theirs comes) */
+            if (!(d2 < n2 && r.root.visible) && r.ownerId !== 'cast' && !(r._kynd && r._kynd.on) && !r._crowd) { r._crowd = true; r.hips.visible = false; }
         }
         /* v146: the story's people first - a street full of extras nearer the camera kept Lena out of the sixteen for eight seconds */
         var rank = function (r) { return r.ownerId === 'cast' ? -1e9 : (r.ownerId === 'tableau-live' ? -5e8 : 0); };   /* v180: then the tableau - unbodied they are not drawn at all */
@@ -36557,7 +36613,7 @@ var KyndPeople = {
             if (i >= this.MAX && r._kyndD2 > 900 && r.ownerId !== 'cast') { if (r._kynd && r._kynd.on) { this._show(r, false); } if (!r._crowd) { r._crowd = true; r.hips.visible = false; } if (!r._kynd) { this.dress(r, this.lookFor(r.palette, JSON.stringify(r.palette || {}))); } continue; }
             /* the palette is the person: the same character gets the same face in every mission */
             if (!r._kynd) { this.dress(r, this.lookFor(r.palette, JSON.stringify(r.palette || {}))); }
-            else if (r._kynd.av && !r._kynd.on && mayOn) { this._show(r, true); }
+            if (r._kynd && r._kynd.av && !r._kynd.on && (mayOn || r.ownerId === 'cast' || (r._crowd && r._kyndD2 > 900))) { this._show(r, true); }
             /* v181b: an extra whose body is still baking waits unseen; the cast keeps the light figure till theirs comes */
             var wait = r.ownerId !== 'cast' && !(r._kynd && r._kynd.on);
             if (wait && !r._crowd) { r._crowd = true; r.hips.visible = false; }
@@ -36630,7 +36686,11 @@ var KyndPeople = {
         this._lodT = (this._lodT || 0) - (dt || 0.016);
         /* v146: a scene's first frame looks for bodies at once - its cast is new, and only its opening moment may change */
         if (!this._wasScene && this._inScene()) { this._lodT = 0; }
-        if (this._lodT <= 0) { this._lodT = 0.5; this._lod(); }
+        /* v247: every cut - with the look every 0.5s the 0.12s window at a cut's start was missed,
+           and a person stood in the old figure (or not at all) for the whole shot */
+        var cutKey = (typeof Intro !== 'undefined' && Intro.playing ? 'i' + Intro.shot : '') + (typeof Cinema !== 'undefined' && Cinema.playing ? 'c' + Cinema.shot + (Cinema.scene && Cinema.scene.id) : '');
+        if (cutKey !== this._cutKey) { this._cutKey = cutKey; if (cutKey) { this._cutFresh = true; this._lodT = 0; } }
+        if (this._lodT <= 0) { this._lodT = 0.5; this._lod(); this._cutFresh = false; }
         /* Vinny first: authored, not rolled */
         if (!this._vinny && typeof Player !== 'undefined' && Player.rig) {
             this._vinny = true;
@@ -46292,11 +46352,15 @@ var UI = {
                     self.menuIndex = (self.menuIndex + self.MENU.length - 1) %
                                      self.MENU.length;
                     self.refreshMenu();
-                } else if (e.code === 'Enter' || e.code === 'Space') {
+                } else if (e.code === 'Enter' || e.code === 'NumpadEnter' || e.code === 'Space') {
+                    e.preventDefault();
                     self.menuActivate();
                 }
             }, false);
+            var tap = document.getElementById('tapToStart');
+            if (tap) { tap.addEventListener('click', function (e) { e.stopPropagation(); if (typeof Game !== 'undefined' && Game.started) { return; } self.menuActivate(); }); }
         }
+        if (!this._saveInfo()) { this.menuIndex = 1; }
         this.refreshMenu();
     },
 
@@ -54193,15 +54257,17 @@ var SFX = {
         }
     },
     /* the church bell counting the hour, from the Strand */
+    /* v247: the courthouse chime - a soft four-note phrase and a stroke or two, every third hour (it was the
+       hour struck in full, every hour, which in a fifteen-minute day was a bong every few seconds) */
     bell: function (count) {
         if (!this.ctx || !this.enabled) { return; }
-        var t = this._now(), dst = this._out({ x: -250, y: 30, z: 60 }, { wet: 1.2, ref: 60, roll: 0.6, range: 1400 }), k;
+        var t = this._now(), dst = this._out({ x: -250, y: 30, z: 60 }, { wet: 1.3, ref: 60, roll: 0.7, range: 1100 }), k, i;
         if (!dst) { return; }
-        var parts = [[196, 0.09, 3.4], [392.4, 0.06, 3.0], [470.1, 0.035, 2.6], [588, 0.03, 2.2], [784.6, 0.02, 1.8]];
-        for (k = 0; k < Math.min(count, 12); k++) {
-            var at = t + k * 2.1, i;
-            for (i = 0; i < parts.length; i++) { this._tone(dst, at, 'sine', parts[i][0], parts[i][1], 0.003, parts[i][2]); }
-        }
+        var self = this, part = [[1, 1, 2.6], [2.0, 0.42, 1.9], [2.76, 0.2, 1.3], [5.4, 0.06, 0.6]];
+        var strike = function (at, f, a) { for (i = 0; i < part.length; i++) { self._tone(dst, at, 'sine', f * part[i][0], a * part[i][1], 0.004, part[i][2]); } };
+        var PH = [415.3, 370, 329.6, 246.9];   /* G#, F#, E, B: the quarters everyone knows */
+        for (k = 0; k < PH.length; k++) { strike(t + k * 0.85, PH[k], 0.022); }
+        for (k = 0; k < Math.min(count || 1, 2); k++) { strike(t + 4.2 + k * 2.4, 164.8, 0.03); }
     },
     /* a freight blowing for the crossing at the Yards, or out on the mainland */
     trainHorn: function () {
@@ -54415,8 +54481,8 @@ var SFX = {
         this.lap.g.gain.setTargetAtTime(bay * 0.05 * (0.6 + 0.4 * Math.sin(t * 1.3)), t, 0.1);
         /* rain */
         var raining = weather === 'rain' ? 1 : 0;
-        this.rain.g.gain.setTargetAtTime(raining * (indoor ? 0.015 : 0.05), t, 1.2);
-        this.rainLo.g.gain.setTargetAtTime(raining * 0.05, t, 1.2);
+        this.rain.g.gain.setTargetAtTime(raining * (indoor ? 0.004 : 0.014), t, 1.2);
+        this.rainLo.g.gain.setTargetAtTime(raining * (indoor ? 0.008 : 0.018), t, 1.2);
         if (raining) {
             this._thunderT -= dt;
             if (this._thunderT <= 0) { this._thunderT = 25 + Math.random() * 40; this.thunder(Math.random() < 0.3); }
@@ -54506,8 +54572,8 @@ var SFX = {
         }
         /* the hour, rung out from seven in the morning to nine at night */
         var hr = Math.floor((Sky.dayT / Sky.DAY_LENGTH) * 24);
-        if (this._lastHour !== undefined && hr !== this._lastHour && hr >= 7 && hr <= 21) {
-            this.bell(((hr + 11) % 12) + 1);
+        if (this._lastHour !== undefined && hr !== this._lastHour && hr >= 9 && hr <= 21 && hr % 3 === 0 && !indoor) {
+            this.bell(hr === 12 ? 2 : 1);
         }
         this._lastHour = hr;
         this._trainT = (this._trainT === undefined ? 70 : this._trainT) - dt;
@@ -55169,7 +55235,7 @@ var Intro = {
         var Q = (typeof Missions !== 'undefined' && Missions._roadPt) ? Missions._roadPt(24, -200) : [24, -200];
         function q(dx, y, dz) { return [Q[0] + dx, y, Q[1] + dz]; }
         function qp(dx, dz) { return [Q[0] + dx, Q[1] + dz]; }
-        S.push({ black: 1, hold: 4.6, title: 'A SALT AND VELVET PICTURE', sub: '', grade: 'bw', time: 0.93, weather: 'rain',
+        S.push({ black: 1, hold: 3.0, title: 'A SALT AND VELVET PICTURE', sub: '', grade: 'bw', time: 0.93, weather: 'rain',
                  from: q(-4, 3, 5), look: q(-4, 2, 1) });
         S.push({ grade: 'bw', time: 0.93, weather: 'rain', hold: 9.5, title: 'PORT HALCYON, TEXAS', sub: 'APRIL 1943',
                  from: q(36, 1.3, 5.5), to: q(16, 1.6, 5), look: q(14, 1.4, -1), lookTo: q(0, 1.4, -1),
@@ -55365,6 +55431,7 @@ var Intro = {
             rig.gun.visible = false;
             rig.root.rotation.order = 'YXZ';
             World.scene.add(rig.root);
+            if (typeof KyndPeople !== 'undefined' && KyndPeople.now) { KyndPeople.now(rig); }
             this._walkers.push({ rig: rig, w: w, d: 0, key: w.key });
         }
         /* a car driven by the script */
@@ -55393,14 +55460,14 @@ var Intro = {
         }
         if (!v) { for (i = 0; i < Vehicles.list.length; i++) { if (Vehicles.list[i].traffic && !(Vehicles.list[i].livery && Vehicles.list[i].livery.police)) { v = Vehicles.list[i]; break; } } }
         if (!v) { return; }
-        v.dormant = false; v.root.visible = true; v.repair(); v.driver = 'ai'; v.chase = true;
+        v.dormant = false; v.root.visible = true; v.repair(); v.driver = 'ai'; v.chase = true; v._hoodWant = 0; v.hoodOpen = 0;
         v.lightMode = 1;
         this._car = { v: v, c: c };
     },
     _releaseCar: function () {
         if (!this._car) { return; }
         var v = this._car.v;
-        v.chase = false; v.lightMode = 0; v._doorWant = 0;
+        v.chase = false; v.lightMode = 0; v._doorWant = 0; v._hoodWant = undefined;
         var idx = Civilians._trafficCars().indexOf(v);
         if (idx >= 0) { Traffic._respawn(v, Traffic.ctl[idx], idx); }
         this._car = null;
@@ -55421,6 +55488,7 @@ var Intro = {
                 r.gun.visible = k === 0;
                 r.gun.scale.set(1.6, 1.9, 1.6);
                 World.scene.add(r.root);
+                if (typeof KyndPeople !== 'undefined' && KyndPeople.now) { KyndPeople.now(r); }
                 this._thugs.push(r);
             }
             v._doorWant = 1;
@@ -55505,6 +55573,7 @@ var Intro = {
             var cx = cp[0][0] + (cp[1][0] - cp[0][0]) * ce, cz = cp[0][1] + (cp[1][1] - cp[0][1]) * ce;
             var dx2 = cp[1][0] - cp[0][0], dz2 = cp[1][1] - cp[0][1];
             var sp = ce < 1 ? Math.sqrt(dx2 * dx2 + dz2 * dz2) / C.c.dur : 0;
+            cv.engineDead = false; cv.health = Math.max(cv.health, 80); cv.radiatorLeak = 0; cv.temp = 20; cv._hoodWant = 0; cv._trunkWant = 0;
             cv.pos.set(cx, 0, cz); cv.yaw = Math.atan2(dx2, dz2);
             cv.vel.set(Math.sin(cv.yaw) * sp, 0, Math.cos(cv.yaw) * sp);
             cv.throttle = ce < 1 ? 0.5 : 0; cv.brake = ce >= 1 ? 1 : 0;
@@ -55817,7 +55886,7 @@ var Game = {
         });
 
         SV.bus.on('input:lock', function (locked) {
-            if (!locked && self.started && !Player.isDead() && !SV.util.isMobile()) {
+            if (!locked && self.started && !Player.isDead() && !SV.util.isMobile() && !(typeof Intro !== 'undefined' && Intro.playing)) {
                 self.setPaused(true);
             }
         });
@@ -55921,6 +55990,9 @@ var Game = {
         Glare.draw(this.renderer, this.scene, this.camera);
         World.dropAfterRender();
         this._adapt(t);
+        /* v247: compile behind the loader - the cars' reflection cube compiled every shader in the city again
+           on the opening's first second, a five-second freeze after ENTER */
+        if (!this._ldGone) { try { this.renderer.compile(this.scene, this.camera); if (typeof Vehicles !== 'undefined' && Vehicles._cubeStep) { var wf; for (wf = 0; wf < 6; wf++) { Vehicles._cubeStep(true); } } } catch (e) { } }
         if (!this._ldGone) { this._ldGone = true; var ld = document.getElementById('loader'); if (ld) { ld.className = 'gone'; setTimeout(function () { ld.style.display = 'none'; }, 900); } }
     },
 
