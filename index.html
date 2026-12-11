@@ -14344,7 +14344,9 @@ var Tex = {
                     '     t *= 1.0 - 0.32 * smoothstep(0.82, 1.08, oil);\n' +
                     '     float cn = txN(texture(txArr, vec3(uv * 0.12 + 0.29, 13.0)).r * txGain[13]);\n' +
                     '     float cw = fwidth(cn) * 1.2 + 0.004; float ck = 1.0 - smoothstep(0.0, cw, abs(cn - 0.55));\n' +
-                    '     t *= 1.0 - 0.38 * ck * (1.0 - smoothstep(0.02, 0.09, fwidth(cn * 8.0))); }\n' +
+                    '     t *= 1.0 - 0.38 * ck * (1.0 - smoothstep(0.02, 0.09, fwidth(cn * 8.0)));\n' +
+                    /* v234: asphalt tone - deeper and cooler so a sunlit street is dark grey, not pale beige */
+                    '     t *= vec3(0.6, 0.6, 0.61); }\n' +
                     /* v219: tar roofs - slabs above 4m become tar-and-gravel rolled roofing (tile texture swapped for its
                        average; gravel grain, 0.91m roll seams, tar patches, dried puddle rings) */
                     '   if (li == 11 && an.y > 0.7 && vTxW.y <= 4.0) { float ws = fract(sin(dot(floor(uv / 1.5), vec2(27.17, 61.3))) * 43758.5453);\n' +
