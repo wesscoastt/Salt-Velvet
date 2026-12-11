@@ -2098,7 +2098,7 @@ const TO_MOUTH                                                                  
                
  
 
-const CARRY_GRIP                                         = { bowl: 0.5, bread: 0.6, book: 0.35, pot: 0.55, lute: 0.4, rod: 1, lance: 0.9, cup: 0.8, cig: 0.42, cigar: 0.55 };
+const CARRY_GRIP                                         = { bowl: 0.5, bread: 0.6, book: 0.35, pot: 0.55, lute: 0.4, rod: 1, lance: 0.9, cup: 0.8, cig: 0.2, cigar: 0.3 };
 
 function handLayer(p      , activity          , carrying           , t        , seed        )       {
   const h = HAND_FOR[activity];
@@ -3520,7 +3520,8 @@ class KyndAvatar {
       tip.name = 'tip';
       tip.position.y = -len * 0.56;
       g.add(tip);
-      g.position.set(0.05, -0.016, 0.02);
+      g.rotation.z = -Math.PI / 2 + 0.22;
+      g.position.set(-0.012, -0.044, -0.019);
       return g;
     };
     const cig = smoke(0.088, 0.0042, '#f4f0e6', '#c89a5a');
@@ -3923,6 +3924,11 @@ class KyndAvatar {
     if (state.riding || (state.mounting !== undefined && state.mounting < 1)) Object.assign(target, { gripL: 0.85, gripR: 0.85 });
     else {
       handLayer(target, walking ? 'idle' : state.activity, state.carrying, time, this.seed);
+      if (!walking && state.posture === 'stand' && (state.activity === 'smoke' || state.pocket)) {
+        const pk = this.pocketFor();
+        target.shLx = pk.shLx + 0.015 * Math.sin(time * 1.5); target.shLy = pk.shLy; target.shLz = pk.shLz; target.elL = pk.elL; target.twistL = pk.twistL; target.wristL = pk.wristL;
+        target.gripL = 0.5;
+      }
       // Hand to mouth: at the top of each bite or sip the arm takes this body's own reach, so the
       // bowl, the bread or the cup's rim meets the lips (not a hand's breadth off, on a child or a
       // tall man alike).
@@ -4112,6 +4118,8 @@ class KyndAvatar {
 
   /** On the way up: held out in front, below the chin, upright (where the arm passes through). */
           static          WAY = new THREE.Vector3(0, -0.13, 0.17);
+  /** The hand in the pocket: the wrist this far from the hip joint (hips space), the fingers this way. */
+          static          POCKET = { at: new THREE.Vector3(0.045, -0.02, 0.03), down: new THREE.Vector3(0, -1, 0.2) };
 
   /**
    * Solve, on this Kynd's own skeleton, the right arm's angles that put the held thing's lip point
@@ -4119,6 +4127,47 @@ class KyndAvatar {
    * few dozen forward passes down the arm, once per thing held: a child's short arm and a tall
    * man's long one each get their own.
    */
+  /** The left hand into the trouser pocket (in the hips' space, so it goes with the body): solved once. */
+  pocketFor()        {
+    const known = this.reach.get('pocketL');
+    if (known) return known;
+    const saved = { ...this.pose }, p = this.pose;
+    Object.assign(p, basePose());
+    const state = { posture: 'stand', tucked: false, lieHeight: 0 }               ;
+    const hip = this.rest[BI.hipL], wr = this.bones[BI.wrL], fm = this.bones[BI.fm2L];
+    const goal = KyndAvatar.POCKET.at.clone().add(hip), down = KyndAvatar.POCKET.down.clone().normalize();
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), g = new THREE.Vector3();
+    const LIMITS = [[-1.2, 0.6], [-0.8, 0.8], [-0.9, 0.9], [-2.2, 0], [-1.7, 1.7], [-0.7, 0.7]];
+    const err = (v) => {
+      [p.shLx, p.shLy, p.shLz, p.elL, p.twistL, p.wristL] = v;
+      this.apply(state);
+      this.root.updateMatrixWorld(true);
+      wr.getWorldPosition(a); fm.getWorldPosition(b);
+      this.pelvis.localToWorld(g.copy(goal));
+      const d = a.distanceTo(g);
+      b.sub(a).normalize();
+      const w = down.clone().transformDirection(this.pelvis.matrixWorld);
+      return d + (1 - b.dot(w)) * 0.03;
+    };
+    let best = [0.05, 0, 0.2, -0.5, -0.4, 0.1], e0 = err(best);
+    for (const step of [0.3, 0.15, 0.08, 0.04, 0.02, 0.01, 0.005]) {
+      for (let improved = true, guard = 0; improved && guard < 40; guard++) {
+        improved = false;
+        for (let i = 0; i < 6; i++) for (const d of [-1, 1]) {
+          const c = best.slice();
+          c[i] = Math.max(LIMITS[i][0], Math.min(LIMITS[i][1], c[i] + d * step));
+          const e = err(c);
+          if (e < e0 - 1e-6) { e0 = e; best = c; improved = true; }
+        }
+      }
+    }
+    Object.assign(this.pose, saved);
+    this.apply(state);
+    const r = { shLx: best[0], shLy: best[1], shLz: best[2], elL: best[3], twistL: best[4], wristL: best[5], miss: e0 };
+    this.reach.set('pocketL', r);
+    return r;
+  }
+
   reachFor(item                        , onTheWay = false)        {
     const key = onTheWay ? `${item}:way` : item;
     const known = this.reach.get(key);
@@ -14473,6 +14522,41 @@ var Tex = {
                     '     float rk = txN(texture(txArr, vec3(uv * 0.085 + 0.13, 13.0)).r * txGain[13]);\n' +
                     '     float rk2 = txN(texture(txArr, vec3(uv * 0.021 + 0.57, 13.0)).r * txGain[13]);\n' +
                     '     t *= mix(0.8, 0.56, smoothstep(0.5, 0.9, rk) * smoothstep(0.25, 0.7, rk2));\n' +
+                    '   }\n' +
+                    '   /* v250: one land - every grass patch (lawn squares, field strips, the land itself) takes its colour from the\n' +
+                    '      place, not the box, so no block reads as a tile: town lawns; out west and across the bay the 1959 coastal\n' +
+                    '      prairie - olive and straw grass, dark cordgrass marsh in the low ground */\n' +
+                    '   if (li == 8 && an.y > 0.7 && vTxW.y < 0.35) {\n' +
+                    '     float q1 = txN(texture(txArr, vec3(vTxW.xz * 0.0011 + 0.83, 13.0)).r * txGain[13]);\n' +
+                    '     float q2 = txN(texture(txArr, vec3(vTxW.xz * 0.0047 + 0.29, 13.0)).r * txGain[13]);\n' +
+                    '     float rural = max(smoothstep(-1450.0, -2050.0, vTxW.x), smoothstep(-1180.0, -1420.0, vTxW.z));\n' +
+                    '     vec3 lawn = mix(vec3(0.353, 0.455, 0.220), vec3(0.40, 0.46, 0.24), smoothstep(0.3, 0.8, q2));\n' +
+                    '     vec3 prai = mix(vec3(0.5, 0.48, 0.28), vec3(0.58, 0.52, 0.32), smoothstep(0.35, 0.85, q2));\n' +
+                    '     prai = mix(prai, vec3(0.30, 0.38, 0.215), smoothstep(0.55, 0.85, q1) * 0.85);\n' +
+                    '     vec3 reg = mix(lawn, prai, rural);\n' +
+                    '     diffuseColor.rgb = mix(diffuseColor.rgb, reg, 0.88);\n' +
+                    '     t *= mix(vec3(1.0), vec3(1.14, 0.95, 0.8), rural);\n' +
+                    '   }\n' +
+                    '   /* v250: the fields across the bay (rice country): plowed rows and stubble run one way per field, a grass verge\n' +
+                    '      round each one; a teal-tinted field is a flooded rice paddy - dark water between rows of green shoots */\n' +
+                    '   if (li == 10 && an.y > 0.7 && vTxW.y < 0.1 && vTxW.z < -1250.0) {\n' +
+                    '     vec2 cl = (vTxW.xz - vec2(-1654.0, -1324.0)) / vec2(132.0, 92.0); vec2 cid = floor(cl); vec2 cf = fract(cl);\n' +
+                    '     float hs = fract(sin(dot(cid, vec2(12.9898, 78.233))) * 43758.5453);\n' +
+                    '     float ang = (hs < 0.5 ? 0.0 : 1.5708) + (hs - 0.5) * 0.12;\n' +
+                    '     vec2 dr = vec2(cos(ang), sin(ang));\n' +
+                    '     bool rice = diffuseColor.b > diffuseColor.r + 0.03;\n' +
+                    '     float fr = dot(vTxW.xz, vec2(-dr.y, dr.x)) / (rice ? 0.35 : 0.95);\n' +
+                    '     float fw = fwidth(fr); float amp = 1.0 - smoothstep(0.25, 0.8, fw);\n' +
+                    '     float rid = sin(fr * 6.2832) * 0.5 + 0.5;\n' +
+                    '     float n2 = txN(texture(txArr, vec3(vTxW.xz * 0.02 + 0.61, 13.0)).r * txGain[13]);\n' +
+                    '     if (rice) { vec3 wat = vec3(0.30, 0.38, 0.40) * mix(0.85, 1.15, n2); vec3 shoot = vec3(0.36, 0.52, 0.22);\n' +
+                    '       vec3 rc = mix(mix(wat, shoot, 0.45), mix(wat, shoot, smoothstep(0.45, 0.8, rid)), amp);\n' +
+                    '       diffuseColor.rgb = rc; t = vec3(0.6) * mix(0.9, 1.1, n2); }\n' +
+                    '     else { t *= mix(1.0, mix(0.74, 1.14, rid), amp) * mix(0.9, 1.08, n2); }\n' +
+                    '     float ed = min(min(cf.x, 1.0 - cf.x) * 132.0, min(cf.y, 1.0 - cf.y) * 92.0);\n' +
+                    '     float vg = 1.0 - smoothstep(1.5 + 2.0 * n2, 4.0 + 3.0 * n2, ed);\n' +
+                    '     vec3 gt = texture(txArr, vec3(vTxW.xz * txScale[8], 8.0)).rgb * txGain[8] * vec3(0.36, 0.5, 0.62) * 1.1;\n' +
+                    '     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.33, 0.37, 0.2), vg); t = mix(t, gt * 0.92, vg);\n' +
                     '   }\n' +
                     '   diffuseColor.rgb *= t;\n' +
                     '  }\n' +
@@ -31493,14 +31577,14 @@ var Landmarks = {
         }
         var near = function (x, z, r) { var q; for (q = 0; q < FARMS.length; q++) { if (Math.abs(FARMS[q][0] - x) < r && Math.abs(FARMS[q][1] - z) < r) { return true; } } return false; };
         /* -- the fields: rice, plowed ground, pasture, stubble -- */
-        var FC = [[0x7aa04a, 'grass'], [0x6a5a44, 'sand'], [0x8a9a5a, 'grass'], [0xb8a878, 'sand'], [0x6e8e40, 'grass']];
+        var FC = [[0, 'pasture'], [0x6a5a44, 'gravel'], [0x4a6a6a, 'gravel'], [0x7c6c4a, 'gravel'], [0, 'pasture'], [0x4a6a6a, 'gravel']];
         for (x = -1720; x > -5150; x -= 132) {
             var rz0 = lerpZ(HB, x);
             for (z = -1370; z > -2320; z -= 92) {
                 if (Math.abs(z - rz0) < 40 || Math.abs(x + 2600) < 70 || Math.abs(x + 3600) < 70 || near(x, z, 80)) { continue; }
                 if (!land4(x, z, 124, 86)) { continue; }
                 var c = FC[Math.floor(hh(x, z, 31) * FC.length)];
-                this.box(124, 0.03, 86, x, 0.02, z, c[0], { solid: false, cast: false, surface: c[1] });
+                if (c[1] !== 'pasture') { this.box(124, 0.03, 86, x, 0.02, z, c[0], { solid: false, cast: false, surface: c[1] }); }
                 /* a fence down one side, now and then */
                 if (hh(x, z, 32) < 0.35) { this.deco(124, 1.1, 0.12, x, 0, z - 44, 0x7a6a58); }
             }
@@ -37021,7 +37105,7 @@ var KyndPeople = {
                the left hand is put on the fore-end here, on this body's own bones */
             var fored = holding && rig._long && this._foreGrip(rig, av);
             this._hand(av, 1, holding ? 0.8 : 0.12);
-            this._hand(av, -1, rig._kynd.carry ? 0.42 : fored ? 0.7 : holding && rig.armL.pivot.rotation.x < -1.0 ? 0.55 : 0.12);
+            this._hand(av, -1, rig._kynd.carry ? 0.22 : fored ? 0.7 : holding && rig.armL.pivot.rotation.x < -1.0 ? 0.55 : 0.12);
             /* the face lives on its own: blinks, glances, a mood; laid out flat (dead, or knocked
                down), the hips' up axis has tipped past 60 degrees and the eyes stay shut */
             var hq = rig.hips.quaternion, down = 1 - 2 * (hq.x * hq.x + hq.z * hq.z) < 0.5;
