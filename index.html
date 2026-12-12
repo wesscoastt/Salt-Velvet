@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v325';
+SV.BUILDNO = 'v326';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -14712,6 +14712,7 @@ var Tex = {
         if (surf === 'brick') { return [L.roof, L.brick]; }
         if (surf === 'plaster') { return [L.roof, L.stucco]; }
         if (surf === 'paint') { return [L.none, L.none]; }
+        if (surf === 'poured') { return [L.concrete, L.concrete]; }   /* v326: slip-formed concrete, never a wall mix */
         var brickish = h < 0.1 && s > 0.28 && l < 0.52 && l > 0.18;
         if (surf === 'wood') {
             if (flat) { return [L.planks, L.planks]; }
@@ -39196,11 +39197,21 @@ var Landmarks = {
         var alongX = S[2] > S[3];
         for (k = 0; k < 6; k++) {
             var sx = alongX ? S[0] - S[2] / 2 + 4 + k * 8 : S[0], sz = alongX ? S[1] : S[1] - S[3] / 2 + 4 + k * 8;
-            this.cyl(3.9, 34, sx, 0, sz, 0xc8c0b0, 16, 'concrete');
-            this.cyl(4.1, 0.6, sx, 34, sz, 0xb3aa98, 16, 'concrete', false);
+            this.cyl(3.9, 34, sx, 0, sz, 0xc8c0b0, 20, 'poured');
+            this.cyl(4.1, 0.6, sx, 34, sz, 0xb3aa98, 20, 'poured', false);
+            for (var pl = 1; pl < 6; pl++) { this.cyl(3.93, 0.12, sx, pl * 5.6 + (k % 2) * 0.4, sz, 0xa89e8c, 20, 'paint', false); }
+            this.cyl(3.92, 2.2, sx, 31.8, sz, 0x9a9282, 20, 'poured', false);
+            this.cyl(3.92, 0.9, sx, 0, sz, 0x8a8274, 20, 'poured', false);
         }
         var hx = alongX ? S[0] + S[2] / 2 - 2 : S[0], hz = alongX ? S[1] : S[1] + S[3] / 2 - 2;
-        this.box(8, 46, 10, hx, 0, hz, 0xb8b0a0, { surface: 'concrete' });
+        this.box(8, 46, 10, hx, 0, hz, 0xb8b0a0, { surface: 'poured' });
+        /* v326: the headhouse's window stack on both long faces, its cap, the gallery and the spout */
+        for (var hw = 0; hw < 9; hw++) { var wy = 6 + hw * 4.2; if (alongX) { this.box(1.2, 1.8, 0.1, hx, wy, hz - 5.03, 0x26303a, { solid: false, surface: 'glass' }); this.box(1.2, 1.8, 0.1, hx, wy, hz + 5.03, 0x26303a, { solid: false, surface: 'glass' }); } else { this.box(0.1, 1.8, 1.2, hx - 4.03, wy, hz, 0x26303a, { solid: false, surface: 'glass' }); this.box(0.1, 1.8, 1.2, hx + 4.03, wy, hz, 0x26303a, { solid: false, surface: 'glass' }); } }
+        this.box(8.6, 0.5, 10.6, hx, 46, hz, 0x9a9282, { solid: false, surface: 'poured' }); this.box(5, 3.2, 6, hx, 46.5, hz, 0x8a8274, { solid: false, surface: 'metal' });
+        this.box(1.8, 6, 1.8, hx + (alongX ? 0 : 3), 0, hz + (alongX ? 3.5 : 0), 0x8a8274, { surface: 'poured' });
+        var spx = alongX ? hx : hx - 4.5, spz = alongX ? hz - 6 : hz, sp = new THREE.CylinderGeometry(0.35, 0.35, 1, 10); sp.translate(0, 0.5, 0);
+        City._staticMesh(sp, this._m(0x5a4a3a), spx, 20, spz, 1, 18, 1, alongX ? -0.6 : 0, 0, alongX ? 0 : 0.6, 'metal', true);
+        for (var gl = 0; gl < 4; gl++) { this.deco(0.3, 4, 0.3, hx + (alongX ? -4 - gl * 0.01 : (gl < 2 ? -4.2 : 4.2)), 40, hz + (alongX ? (gl < 2 ? -5.2 : 5.2) : -4 - gl * 0.01), 0x5a4a3a); }
         this.deco(alongX ? S[2] - 6 : 3, 2.4, alongX ? 3 : S[3] - 6, S[0] - (alongX ? 3 : 0), 34.6, S[1] - (alongX ? 0 : 3), 0xa89c88);
         this.sign(['WHARF 9 GRAIN'], { x: hx, y: 42, z: hz - 5.1, yaw: Math.PI, w: 7.6, h: 1.8, fg: '#f0ece0', bg: '#6a5a4a', edge: '#f0ece0', day: 0.6, noBack: true });
         this.spot(hx - 5, hz - 7, Math.PI, [6, 18], 'stand'); this.group(hx - 9, hz - 8, 3, 1, [6, 7], 'talk'); this.group(hx - 9, hz - 8, 3, 1, [14, 15], 'talk');
@@ -40024,8 +40035,19 @@ var Landmarks = {
         F.d(0.08, 5, 0.06, 0, 0, fr + 0.19, 0x8a6a3a);
         F.b(7, 0.3, 2.2, 0, 0, fr + 1.1, 0xd8d0bc, { solid: false }); F.b(5.6, 0.3, 1.4, 0, 0.3, fr + 0.75, 0xd8d0bc, { solid: false });
         var ce = F.p(0, F.half - 1.95);
-        this.sign([' '], { x: ce[0], y: 8.6, z: ce[1], yaw: F.yaw, w: 2.8, h: 2.8, fg: '#e8b45c', bg: '#2a3a5a', noBack: true, day: 0.3,
-            draw: function (g, W, H) { var c = ['#c83a3a', '#3a6ac8', '#e8b45c', '#5ac87a']; for (var i = 0; i < 8; i++) { g.fillStyle = c[i % 4]; g.beginPath(); g.moveTo(W / 2, H / 2); g.arc(W / 2, H / 2, 58, i / 8 * 6.283, (i + 1) / 8 * 6.283); g.fill(); } } });
+        /* v326: the rose window */
+        var rcv = document.createElement('canvas'); rcv.width = rcv.height = 256; var rg = rcv.getContext('2d'), ri;
+        rg.fillStyle = '#d8d0bc'; rg.fillRect(0, 0, 256, 256);
+        var rcol = ['#b8322a', '#2a5ab8', '#e8b45c', '#3a8a5a', '#7a3a9a', '#2a5ab8'];
+        for (ri = 0; ri < 12; ri++) { var ra = ri / 12 * Math.PI * 2, rb = (ri + 1) / 12 * Math.PI * 2; rg.fillStyle = rcol[ri % 6]; rg.beginPath(); rg.moveTo(128, 128); rg.arc(128, 128, 118, ra + 0.04, rb - 0.04); rg.closePath(); rg.fill(); }
+        for (ri = 0; ri < 12; ri++) { var rm = (ri + 0.5) / 12 * Math.PI * 2; rg.fillStyle = ri % 2 ? '#e8d890' : '#8ac8e8'; rg.beginPath(); rg.arc(128 + Math.cos(rm) * 84, 128 + Math.sin(rm) * 84, 14, 0, Math.PI * 2); rg.fill(); }
+        rg.strokeStyle = '#d8d0bc'; rg.lineWidth = 7; for (ri = 0; ri < 12; ri++) { var rl = ri / 12 * Math.PI * 2; rg.beginPath(); rg.moveTo(128 + Math.cos(rl) * 30, 128 + Math.sin(rl) * 30); rg.lineTo(128 + Math.cos(rl) * 122, 128 + Math.sin(rl) * 122); rg.stroke(); }
+        rg.lineWidth = 6; rg.beginPath(); rg.arc(128, 128, 64, 0, Math.PI * 2); rg.stroke(); rg.beginPath(); rg.arc(128, 128, 120, 0, Math.PI * 2); rg.stroke();
+        rg.fillStyle = '#d8d0bc'; rg.beginPath(); rg.arc(128, 128, 30, 0, Math.PI * 2); rg.fill(); rg.fillStyle = '#e8b45c'; rg.beginPath(); rg.arc(128, 128, 22, 0, Math.PI * 2); rg.fill();
+        var rtx = new THREE.CanvasTexture(rcv); rtx.encoding = THREE.sRGBEncoding;
+        var rmat = new THREE.MeshLambertMaterial({ map: rtx, emissive: 0xffffff, emissiveMap: rtx, emissiveIntensity: 0.05 }); this._roseGlow = rmat;
+        var rp = F.p(0, F.half - 1.9), rose = new THREE.Mesh(new THREE.CircleGeometry(1.6, 40), rmat); rose.position.set(rp[0], 8.9, rp[1]); rose.rotation.y = F.yaw; World.scene.add(rose);
+        City._staticMesh(new THREE.TorusGeometry(1.72, 0.2, 6, 36), this._m(0xe0d6bc), rp[0], 8.9, rp[1], 1, 1, 1, 0, F.yaw, 0, 'stone', false);
         F.d(3, 5, 0.3, 0, 0, F.half - 1.9, 0x3a2a1e);
         this.group(F.p(0, F.half + 2.2)[0], F.p(0, F.half + 2.2)[1], 8, 2.6, [9, 12], 'talk', [6]);
         this.poi(S[0], S[1], 'gov', 'OUR LADY OF THE GULF');
@@ -40143,6 +40165,7 @@ var Landmarks = {
         }
         if (this._dinerGlow) { this._dinerGlow.emissiveIntensity = n * 0.42; }   /* v321 */
         if (this._operaGlow) { this._operaGlow.emissiveIntensity = this.inHours(h, 18.5, 0.5) ? 0.15 + n * 0.45 : 0; }   /* v323 */
+        if (this._roseGlow) { this._roseGlow.emissiveIntensity = 0.05 + n * 0.55; }   /* v326 */
         this._animate(dt, h, n);
         this._crowd(dt, h, wd);
         this._calypso(h);
