@@ -12611,7 +12611,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v299';
+SV.BUILDNO = 'v300';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -59191,6 +59191,79 @@ var RadioTalk = {
     deserialize: function () {}
 };
 SV.registerModule('radiotalk', RadioTalk);
+/* ===== v300: the radio follows the story ===== */
+/* Only ten of forty-six missions ever reached the news, and a fresh one
+   could wait a dozen songs. Now every story mission has a bulletin, the
+   newest one airs at the next news break, and the bulletins between are
+   1959 - Havana, the Kitchen Debate, the fiftieth state, the moon. */
+(function () {
+    var S = RadioTalk.STORY, add = {
+        m01_small_favour: "A Chrysler reported stolen from the Ratline last week has turned up in Little Trapani, washed, waxed, and with a full tank. Police are calling it the politest theft in county history.",
+        m02_tailors_debt: "Aldo Bruni of Bruni Tailoring, Postoffice Row, says business is fine, his books are in order, and he fell down his own stairs. Twice.",
+        m03_not_errands: "A Ratline bookmaker missing for three weeks has been found, alive, in a rowboat off the Pelican Island flats. He says he went fishing. He did not say for what.",
+        m04_sunday: "Society notes: Don Salvatore Bevilacqua hosted Sunday dinner in Little Trapani for family and friends. Guests describe the veal as excellent and the conversation as none of our business.",
+        m05_the_strand: "Jack Maldera of Maldera Import tells this station he has never received an envelope he did not like.",
+        m06_honest_work: "Crystal Ice and Cold Storage reports a record morning: three deliveries before noon, and only one of them was ice.",
+        m07_riley: "Shots fired near Wharf 9. A police spokesman says Detective Thomas Riley was not involved, was not hurt, and would like everyone to stop asking him about nineteen forty-three.",
+        m08_lena: "A reminder from the Ladies of St. Vincent’s: the bake sale is Saturday, and Mrs. Lena Moretti’s cannoli are already spoken for.",
+        m09_calypso: "Someone tried to rob a cash courier between the Calypso Room and the Merchants Bank last night. The courier arrived on time. The robbers are still looking for their car.",
+        m11_bennys_way: "Pelican Motor Court reports one broken window, one broken door and one broken guest. The management stresses the swimming pool remains open.",
+        m12_rosalie: "Lovers on the seawall, says our man on the beat, are back in season. So are fistfights, which he says go with it.",
+        m13_the_yards: "A night-shift worker missing from the Ambrose sugar refinery has come home safe. The Ambrose Company says it was never worried and has no idea where he was.",
+        m15_ambrose: "Sugar man Marco Ambrose lunched at the Grand Mariner today. He tipped the waiter, the maitre d’ and, according to some, a city councilman.",
+        m17_sunday_best: "Ten o’clock Mass at St. Vincent’s started on time this Sunday for the first time since the war. Father O’Malley thanks a careful driver.",
+        m18_confession: "Father O’Malley reminds the faithful that the confessional is for sins, not for leaving packages.",
+        m19_the_palms: "The Palms supper club reports a quiet night and a debt settled in full. A young man was seen leaving with his father’s associate, and in some hurry.",
+        m20_the_hall: "The Sons of Trapani Hall held a private ceremony last night. Nobody gave a speech. Everybody wore a white shirt.",
+        m22_the_ferry: "The Bayard ferry was briefly delayed this afternoon by two men having a discussion on the car deck. The ferry company apologizes for the gunfire.",
+        m23_suitcases: "Two suitcases full of paper were found on the mainland slip at Bayard. The Sheriff says they contained nothing but laundry receipts. Very old laundry.",
+        m25_the_gym: "Fire at Fontaine’s Gym on Harbor Boulevard. The old man walked out on his own feet carrying a heavy bag. He says he couldn’t leave it.",
+        m27_the_flagship: "Jack Maldera hosted friends for drinks on the Flagship terrace. Witnesses say it was a very short drink.",
+        m28_ma: "Neighbours report two cars idling outside a widow’s house for most of an evening. Then, they say, a third car, and the first two left in a hurry.",
+        m29_red_neon: "Don Salvatore Bevilacqua dined in the window at Rosalie’s last night, where everybody could see him. Everybody did.",
+        m30_sal: "Police are asking about a price on a man’s head in Little Trapani. Little Trapani says it does not know what a price is.",
+        m31_back_room: "The Calypso Room safe stood open this morning. The house says nothing was taken, except a book nobody admits writing.",
+        m32_rosalie_knew: "The Gulf Queen spent the night at anchor off the jetties, lights on in one cabin, till dawn.",
+        m33_jack: "One spin of the roulette wheel at the Calypso Room last night: black. The house would like it known that Mr. Maldera lost.",
+        m35_benny: "A shrimp boat out of Wharf 9 for Tampico has not reported in. The Coast Guard says the weather was bad and the passenger list was short.",
+        m36_kitchen: "Quiet at the Moretti house. A neighbour reports a very long cup of coffee.",
+        m37_warrant: "Federal agents and one Halcyon detective called at the Ambrose estate with a warrant this morning. The butler says Mr. Ambrose is travelling.",
+        m39_sals_deal: "A peace meeting at the Palms ended without peace. The Palms would like its tablecloths back.",
+        m40_the_don: "Neighbours in Little Trapani heard raised voices in the Bevilacqua garden last night. Then nothing. Then a car.",
+        m41_cadillac: "A black Cadillac doing ninety on Seawall Boulevard was seen heading for the Flagship, driven, witnesses say, by a man in a hurry and his conscience.",
+        m43_flagship: "The Flagship Hotel terrace is closed until further notice. Management cites structural concerns, and the bullet holes.",
+        m45_last_envelope: "Hundreds turned out at St. Vincent’s for the funeral of Don Salvatore Bevilacqua. Flowers came from the Port Authority, the Council, and three people who swear they never met him.",
+        m46_the_wheel: "The Pleasure Pier Ferris wheel ran late into the evening. The operator says one couple rode it until closing and did not seem to want to get off."
+    }, k;
+    for (k in add) { if (add.hasOwnProperty(k) && !S[k]) { S[k] = add[k]; } }
+    RadioTalk.NEWS = RadioTalk.NEWS.concat([
+        "From Havana: Fidel Castro’s government says the casinos will stay open. The casinos say they will believe it when they see it.",
+        "Vice President Nixon and Premier Khrushchev argued about kitchens in Moscow. Both men claim they won. The kitchen has declined to comment.",
+        "Hawaii is now the fiftieth state. The flag makers of America are working overtime and would like a word with Congress.",
+        "The Russians say their rocket has hit the moon. The moon has not filed a complaint.",
+        "The Weather Bureau is watching a tropical disturbance in the Gulf. Islanders are reminded where the seawall is, and that it is not a promise.",
+        "The St. Lawrence Seaway is open, meaning ships can now sail to Chicago. Chicago is reportedly thrilled. Port Halcyon is less thrilled.",
+        "Gasoline is up to thirty cents a gallon. Motorists are asked to drive less, which nobody in Port Halcyon has ever done."
+    ]);
+    var ot = RadioTalk._onTrack;
+    RadioTalk._aired = {};
+    RadioTalk._onTrack = function (d) {
+        var done = (typeof Missions !== 'undefined' && Missions.completed) || [], last = done[done.length - 1];
+        if (this.el && last && this.STORY[last] && !this._aired[last] && typeof Game !== 'undefined' && Game.started) {
+            this._aired[last] = true;
+            var self = this, line = this.STORY[last], who = 'HALCYON NEWS · BULLETIN';
+            clearTimeout(this._t);
+            this._t = setTimeout(function () {
+                self.el.innerHTML = '<span class="rt-who">' + who + '</span>' + line;
+                self.el.style.opacity = '1';
+                self._t = setTimeout(function () { self._hide(); }, 7000 + line.length * 45);
+            }, 2600);
+            return;
+        }
+        return ot.call(this, d);
+    };
+}());
+
 
 
 /* ===== 66_sfx.js ===== */
