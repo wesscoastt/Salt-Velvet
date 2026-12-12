@@ -30832,6 +30832,122 @@ SV.registerModule('interiors', Interiors);
     };
 })();
 
+/* ===== 29f_radiotv.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the radio and television store on Broadway (v279)
+   Beacon Radio & TV: sets in the window with their screens lit, blond and
+   walnut consoles on the floor, table radios in rows on the wall shelves,
+   a hi-fi with its lid up, a refrigerator and a washer by the far wall, and
+   the repair bench at the back - the chassis out, the tubes in their boxes,
+   the tester and the soldering iron.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.radiotv = { name: 'BEACON RADIO & TV', paper: 0xd8d0b8, floor: 0x8a7a64, sign: 0x2a4a8a, awn: [0x2a4a8a, 0xe8c84a] };
+    S.radiotv = { till: [0.25, 0.5], text: 'A TRANSISTOR RADIO', cost: 6, nerve: 30 };
+    Interiors.WANT.push({ kind: 'radiotv', road: 'BROADWAY', t: 140, side: -1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var chrome = 0xc4c8cc, walnut = 0x3a2214, blond = 0x9a7a4a, dark = 0x141416, screen = 0x8aa8b8, enamel = 0xe8e8e0;
+
+    /* a television: cabinet, screen, knobs, rabbit ears; face toward -v (the street) unless turned */
+    var tv = function (Kt, u, y, v, w, wood, ry, legs) {
+        var h = w * 0.82, d = w * 0.85;
+        Kt.box(w, h, d, u, y + h / 2, v, wood, 0, ry, 0);
+        var fx = u - Math.sin(ry) * (d / 2 + 0.005), fz = v - Math.cos(ry) * (d / 2 + 0.005);
+        Kt.soft(w * 0.66, h * 0.62, 0.02, fx - Math.cos(ry) * w * 0.09, y + h * 0.56, fz + Math.sin(ry) * w * 0.09, screen, 0.04);
+        Kt.box(w * 0.66 + 0.04, h * 0.62 + 0.04, 0.012, fx - Math.cos(ry) * w * 0.09 + Math.sin(ry) * 0.004, y + h * 0.56, fz + Math.sin(ry) * w * 0.09 + Math.cos(ry) * 0.004, 0xb8b4a8, 0, ry, 0);
+        for (var k = 0; k < 2; k++) { Kt.cyl(0.03, 0.03, 0.03, fx + Math.cos(ry) * w * 0.36, y + h * (0.65 - k * 0.22), fz - Math.sin(ry) * w * 0.36, 0xc8c0a8, Math.PI / 2, ry === 0 ? 0 : 0, 10); }
+        Kt.rod([u, y + h, v], [u - 0.22, y + h + 0.42, v + 0.05], 0.006, chrome); Kt.rod([u, y + h, v], [u + 0.22, y + h + 0.42, v + 0.05], 0.006, chrome);
+        Kt.soft(0.12, 0.06, 0.1, u, y + h + 0.03, v, dark, 0.02);
+        if (legs) { for (k = 0; k < 4; k++) { Kt.rod([u + (k % 2 ? 0.35 : -0.35) * w, y, v + (k < 2 ? 0.3 : -0.3) * d], [u + (k % 2 ? 0.42 : -0.42) * w, 0, v + (k < 2 ? 0.36 : -0.36) * d], 0.012, dark); } }
+    };
+
+    Interiors._radiotv = function (F, W, D) {
+        var cu = 0.25 * W, cv = D * 0.5 + 0.6;
+        this._box(F, cu, cv, 3.6, 0.95, 0.7, 0, 0x5a4030, { surface: 'wood' });
+        this._box(F, cu, cv, 3.7, 0.04, 0.76, 0.95, 0x2a2018);
+        room(F, function (Kt, W, D, H) {
+            var k, j;
+            var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+            /* the window: a stepped riser with three sets lit, a sign card on each */
+            Kt.box(5.0, 0.35, 1.2, -3.2, 0.175, 1.0, 0x8a2a22);
+            Kt.box(5.0, 0.35, 0.6, -3.2, 0.525, 1.3, 0x8a2a22);
+            for (k = 0; k < 3; k++) {
+                tv(Kt, -4.8 + k * 1.6, k === 1 ? 0.7 : 0.35, k === 1 ? 1.35 : 0.9, 0.62, k === 1 ? blond : walnut, 0, false);
+                Kt.box(0.3, 0.2, 0.01, -4.8 + k * 1.6 + 0.35, 0.45 + (k === 1 ? 0.35 : 0), 0.45, 0xf0ece0, -0.3, 0, 0);
+                Kt.box(0.22, 0.04, 0.012, -4.8 + k * 1.6 + 0.35, 0.49 + (k === 1 ? 0.35 : 0), 0.44, 0xc8342a, -0.3, 0, 0);
+            }
+            /* consoles on the floor: big sets in cabinets with doors, on legs */
+            for (k = 0; k < 4; k++) {
+                var fu = -4.3 + (k % 2) * 2.4, fv = 4.2 + Math.floor(k / 2) * 2.6;
+                Kt.box(1.1, 0.75, 0.55, fu, 0.5, fv, k % 2 ? blond : walnut);
+                for (j = 0; j < 4; j++) { Kt.rod([fu + (j % 2 ? 0.45 : -0.45), 0.13, fv + (j < 2 ? 0.2 : -0.2)], [fu + (j % 2 ? 0.5 : -0.5), 0, fv + (j < 2 ? 0.24 : -0.24)], 0.014, dark); }
+                Kt.soft(0.62, 0.48, 0.02, fu - 0.12, 0.55, fv - 0.28, screen, 0.05);
+                Kt.box(0.24, 0.5, 0.01, fu + 0.38, 0.55, fv - 0.28, 0x8a7a5a);
+                for (j = 0; j < 3; j++) { Kt.cyl(0.025, 0.025, 0.02, fu + 0.38, 0.42 + j * 0.14, fv - 0.29, 0xc8c0a8, Math.PI / 2, 0, 8); }
+                Kt.box(0.2, 0.25, 0.015, fu + 0.15, 0.95, fv - 0.1, 0xf0ece0, -0.25, 0, 0);
+            }
+            /* the hi-fi console, lid up, a record on the changer */
+            Kt.box(1.8, 0.62, 0.5, 2.6, 0.55, 3.6, blond);
+            for (j = 0; j < 4; j++) { Kt.rod([2.6 + (j % 2 ? 0.8 : -0.8), 0.24, 3.6 + (j < 2 ? 0.18 : -0.18)], [2.6 + (j % 2 ? 0.85 : -0.85), 0, 3.6 + (j < 2 ? 0.22 : -0.22)], 0.014, dark); }
+            Kt.box(0.7, 0.02, 0.46, 2.6, 1.1, 3.82, blond, -1.2, 0, 0);
+            Kt.cyl(0.15, 0.15, 0.012, 2.6, 0.87, 3.6, dark, 0, 0, 18); Kt.cyl(0.05, 0.05, 0.014, 2.6, 0.872, 3.6, 0xd8b048, 0, 0, 10);
+            Kt.box(0.6, 0.4, 0.01, 1.95, 0.55, 3.345, 0x8a7a5a); Kt.box(0.6, 0.4, 0.01, 3.25, 0.55, 3.345, 0x8a7a5a);
+            /* shelves of table radios down the left wall, in every colour of plastic */
+            var rc = [0xd8b048, 0x8a2a22, 0xe8e0c8, 0x3a6a7a, 0x6a3a1e, 0xd88a8a, 0x2a2a2e, 0x5a8a5a];
+            for (j = 0; j < 3; j++) {
+                Kt.box(0.42, 0.035, 9.0, -W / 2 + 0.6, 1.1 + j * 0.55, 8.0, 0x5a4030);
+                for (k = 0; k < 13; k++) {
+                    var rv = 4.0 + k * 0.66, rcol = rc[Math.floor(hsh(k * 5 + j) * rc.length)];
+                    Kt.soft(0.24, 0.17, 0.36, -W / 2 + 0.58, 1.205 + j * 0.55, rv, rcol, 0.05);
+                    Kt.box(0.012, 0.09, 0.14, -W / 2 + 0.7, 1.21 + j * 0.55, rv - 0.06, 0xe8e0c8);
+                    Kt.cyl(0.035, 0.035, 0.02, -W / 2 + 0.71, 1.21 + j * 0.55, rv + 0.1, 0xd8c890, 0, Math.PI / 2, 10);
+                }
+            }
+            /* a refrigerator, a range and a washer by the right wall */
+            var au = W / 2 - 0.75;
+            Kt.box(0.8, 1.6, 0.75, au, 0.8, 10.6, enamel); Kt.box(0.02, 0.3, 0.05, au - 0.41, 1.2, 10.35, chrome); Kt.box(0.81, 0.01, 0.76, au, 1.2, 10.6, 0xb8b8b0);
+            Kt.box(0.8, 0.92, 0.7, au, 0.46, 11.6, enamel); Kt.box(0.82, 0.04, 0.72, au, 0.94, 11.6, chrome); Kt.box(0.8, 0.4, 0.06, au + 0.33, 1.15, 11.6, enamel);
+            for (k = 0; k < 4; k++) { Kt.cyl(0.08, 0.08, 0.01, au + (k % 2 ? 0.15 : -0.15), 0.965, 11.45 + Math.floor(k / 2) * 0.3, dark, 0, 0, 12); }
+            Kt.box(0.8, 0.95, 0.75, au, 0.475, 12.6, enamel); Kt.add(new THREE.CircleGeometry(0.22, 18), 0xb8c4c8, au - 0.38, 0.55, 12.6, 0, -Math.PI / 2, 0); Kt.ring(0.23, 0.02, au - 0.38, 0.55, 12.6, chrome, 0, Math.PI / 2);
+            Kt.box(0.03, 0.4, 0.5, au - 0.41, 1.55, 11.0, 0xf0ece0);
+            /* the repair bench at the back: a chassis with its tubes, tube boxes, the tester, a lamp */
+            Kt.box(4.4, 0.05, 0.8, -2.5, 0.92, D - 0.75, 0x5a4030);
+            for (k = 0; k < 2; k++) { Kt.box(0.08, 0.9, 0.7, -4.6 + k * 4.2, 0.45, D - 0.75, 0x3a2a1c); }
+            Kt.box(0.5, 0.06, 0.32, -3.2, 0.98, D - 0.8, 0x9a9ea4);
+            for (k = 0; k < 7; k++) { Kt.cyl(0.02, 0.02, 0.09 + (k % 3) * 0.02, -3.4 + (k % 4) * 0.12, 1.05, D - 0.88 + Math.floor(k / 4) * 0.14, 0xc8d0d8, 0, 0, 8); }
+            for (k = 0; k < 12; k++) { Kt.box(0.05, 0.12, 0.05, -2.3 + (k % 6) * 0.07, 1.0, D - 0.55 - Math.floor(k / 6) * 0.07, [0xd8b048, 0xc8342a, 0x2a4a8a][k % 3]); }
+            Kt.box(0.45, 0.32, 0.3, -1.3, 1.11, D - 0.8, 0x4a4a4e); Kt.add(new THREE.CircleGeometry(0.08, 14), 0xd8e8c8, -1.42, 1.15, D - 0.951, 0, Math.PI, 0);
+            Kt.rod([-1.1, 1.0, D - 0.95], [-1.4, 0.95, D - 1.1], 0.006, 0xc8342a); Kt.rod([-1.05, 1.0, D - 0.95], [-1.25, 0.95, D - 1.12], 0.006, dark);
+            Kt.rod([-4.2, 0.95, D - 0.5], [-4.2, 1.5, D - 0.6], 0.012, dark); Kt.rod([-4.2, 1.5, D - 0.6], [-3.8, 1.55, D - 0.85], 0.012, dark);
+            Kt.add(new THREE.ConeGeometry(0.12, 0.14, 12, 1, true), 0x2a4a3a, -3.8, 1.5, D - 0.85);
+            Kt.rod([-2.8, 0.96, D - 1.0], [-2.6, 0.99, D - 0.9], 0.008, 0xb89a4a);
+            /* parts drawers on the back wall, a pegboard of tools */
+            for (k = 0; k < 24; k++) { Kt.box(0.22, 0.12, 0.02, -4.4 + (k % 8) * 0.26, 1.45 + Math.floor(k / 8) * 0.16, D - 0.38, 0x6a6a5a); Kt.box(0.06, 0.02, 0.025, -4.4 + (k % 8) * 0.26, 1.45 + Math.floor(k / 8) * 0.16, D - 0.39, chrome); }
+            Kt.box(1.6, 0.9, 0.02, -0.5, 1.9, D - 0.37, 0xb89a6a);
+            for (k = 0; k < 9; k++) { Kt.rod([-1.1 + (k % 5) * 0.28, 2.15 - Math.floor(k / 5) * 0.45, D - 0.39], [-1.1 + (k % 5) * 0.28, 1.9 - Math.floor(k / 5) * 0.45, D - 0.39], 0.012, k % 2 ? 0xc8342a : 0x3a3a3e); }
+            /* the counter: a display radio, the register, a stack of brochures */
+            var tcv = cv;
+            Kt.soft(0.3, 0.2, 0.15, cu - 0.9, 1.07, tcv, 0x3a6a7a, 0.05); Kt.box(0.14, 0.09, 0.01, cu - 0.9, 1.08, tcv - 0.08, 0xe8e0c8);
+            Kt.box(0.42, 0.28, 0.4, cu + 1.3, 1.11, tcv + 0.05, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, cu + 1.3, 1.31, tcv + 0.12, 0x6a6a6e, -0.4, 0, 0);
+            for (k = 0; k < 4; k++) { Kt.box(0.22, 0.01, 0.3, cu + 0.3, 0.98 + k * 0.012, tcv, [0xe8c84a, 0xf0ece0][k % 2], 0, k * 0.1, 0); }
+            /* a big sign high on the back wall */
+            Kt.box(3.4, 0.5, 0.04, 2.6, 3.4, D - 0.34, 0x2a4a8a); Kt.box(3.0, 0.12, 0.045, 2.6, 3.45, D - 0.36, 0xe8c84a); Kt.box(2.2, 0.07, 0.045, 2.6, 3.27, D - 0.36, 0xf0ece0);
+        });
+        this._fig(F, cu, cv + 0.95, 0, 'stand', { coat: 0x3a4a5a, shirt: 0xe8e4da, tie: 0xe8c84a, trousers: 0x2a2a2e, noHat: true, skin: 0xd0a07c, hair: 0x6a4a2a }, 0);
+        this._fig(F, -2.5, D - 1.5, Math.PI, 'stand', { coat: 0x5a6a5a, shirt: 0xd8d0b8, trousers: 0x3a3a30, noHat: true, skin: 0x8a5a3a, hair: 0x1c1410 }, 0);
+        this._fig(F, -3.1, 3.2, 0.3, 'stand', { coat: 0xb84a4a, female: true, noHat: true, trousers: 0x2a2a3a, skin: 0xe0b08a, hair: 0x2a1c14 }, 0);
+        this._fig(F, -2.5, 3.3, -0.3, 'stand', { coat: 0x4a4a52, shirt: 0xe8e4da, tie: 0x2a2a5a, trousers: 0x3a3a40, hat: 0x3a3a3e, skin: 0xd0a07c }, 0);
+    };
+})();
+
 /* ===== 29a_wardrobe.js ===== */
 /* ==========================================================================
    SALT AND VELVET - clothes (v265)
