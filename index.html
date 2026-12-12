@@ -210,7 +210,7 @@ canvas{display:block;width:100%;height:100%}
 #objText{font-size:14px;letter-spacing:.16em;color:var(--bone);margin-top:6px;
   line-height:1.4}
 #objDist{font-size:10px;letter-spacing:.28em;color:var(--bone);opacity:.55;margin-top:5px}
-#waypoint{position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;
+#waypoint{display:none!important;position:absolute;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:0;
   transition:opacity .2s;pointer-events:none;
   background:linear-gradient(135deg,transparent 46%,var(--amber) 46%,var(--amber) 54%,transparent 54%),
              linear-gradient(45deg,transparent 46%,var(--amber) 46%,var(--amber) 54%,transparent 54%);
@@ -12611,7 +12611,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v293';
+SV.BUILDNO = 'v294';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -14913,6 +14913,25 @@ var World = {
                 q = L[k]; var dx = x - q.x, dz = z - q.z;
                 if (q.rotY) { var c = Math.cos(q.rotY), sn = Math.sin(q.rotY), lx = dx * c - dz * sn, lz = dx * sn + dz * c; dx = lx; dz = lz; }
                 if (Math.abs(dx) < q.w / 2 + pad && Math.abs(dz) < q.d / 2 + pad) { return true; }
+            }
+            return false;
+        };
+        /* v294: a shop is built of thin walls, so it never counted as a building - its whole lot is */
+        var IS = (typeof Interiors !== 'undefined' && Interiors.sites) ? Interiors.sites : [], bad0 = bad, BG = {}, ci;
+        for (ci = 0; ci < this.colliders.length; ci++) {
+            var cb = this.colliders[ci].box; if (!cb) { continue; }
+            var cw = cb.max.x - cb.min.x, cd = cb.max.z - cb.min.z;
+            if (cb.max.y - cb.min.y < 3 || cb.min.y > 1.2 || cw < 3 || cd < 3 || cw * cd > 6000) { continue; }
+            for (var ga = Math.floor(cb.min.x / 16); ga <= Math.floor(cb.max.x / 16); ga++) { for (var gb = Math.floor(cb.min.z / 16); gb <= Math.floor(cb.max.z / 16); gb++) { (BG[ga + ',' + gb] || (BG[ga + ',' + gb] = [])).push(cb); } }
+        }
+        bad = function (x, z, pad) {
+            if (bad0(x, z, pad)) { return true; }
+            var BL = BG[Math.floor(x / 16) + ',' + Math.floor(z / 16)];
+            if (BL) { for (var bi = 0; bi < BL.length; bi++) { var B = BL[bi]; if (x > B.min.x - 1.5 && x < B.max.x + 1.5 && z > B.min.z - 1.5 && z < B.max.z + 1.5) { return true; } } }
+            for (var q = 0; q < IS.length; q++) {
+                var Fr = IS[q].frame; if (!Fr) { continue; }
+                var dx = x - Fr.ox, dz = z - Fr.oz, u = dx * Fr.t[0] + dz * Fr.t[1], v = dx * Fr.n[0] + dz * Fr.n[1];
+                if (Math.abs(u) < Fr.W / 2 + pad + 0.8 && v > -pad - 0.3 && v < Fr.D + pad + 0.8) { return true; }
             }
             return false;
         };
@@ -32610,6 +32629,137 @@ SV.registerModule('interiors', Interiors);
     };
 })();
 
+/* ===== 29t_gym.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the fight gym on Harbor Boulevard (v294)
+   Benny Kid's Boxing Gym: a raised ring with red and blue corners and three
+   ropes, two kids sparring in it and the old man leaning on the apron; a
+   row of heavy bags on chains, a speed bag on its board, jump ropes on
+   hooks, a bench and a rack of iron, medicine balls, the round bell on the
+   wall, fight cards pasted up, a wall of lockers, a water cooler, and the
+   manager's desk by the door with the cash box. Ten minutes on the bag, $1.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.gym = { name: "BENNY KID'S GYM", paper: 0x8a8274, floor: 0x5a4a38, sign: 0x8a1a14, awn: [0x8a1a14, 0xe8e0cc] };
+    S.gym = { till: [0.28, 0.3], text: 'TEN MINUTES ON THE BAG', cost: 1, nerve: 20, heal: 10 };
+    Interiors.WANT.push({ kind: 'gym', road: 'HARBOR BOULEVARD', t: -140, side: 1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var steel = 0x5a5e62, iron = 0x2a2a2c, leather = 0x6a1a12, wood = 0x3a2614, canvas = 0xd8d0b8;
+    var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+
+    Interiors._gym = function (F, W, D) {
+        var ru = -1.6, rv = D * 0.62, RS = 5.2, RH = 0.7;
+        var du = 0.28 * W, dv = 0.3 * D + 0.6;
+        var bags = [D * 0.45, D * 0.6, D * 0.75];
+        var self = this;
+        this._box(F, du, dv, 1.6, 0.78, 0.75, 0, wood, { surface: 'wood' });
+        this._box(F, ru, rv, RS, RH, RS, 0, 0x2a2a30, { surface: 'wood' });
+        bags.forEach(function (bv) { self._solid(F, 0.5, 2.0, 0.5, W / 2 - 1.7, 0, bv); });
+        this._solid(F, 0.5, 2.0, 3.2, W / 2 - 0.5, 0, D - 2.4);
+        this._solid(F, 1.8, 0.6, 0.5, -W / 2 + 1.6, 0, 3.6);
+        room(F, function (Kt, W, D, H) {
+            var k, j;
+            /* the ring: canvas, apron, corner posts with pads, three ropes a side, steps */
+            Kt.box(RS - 0.1, 0.04, RS - 0.1, ru, RH + 0.02, rv, canvas);
+            Kt.box(RS - 1.0, 0.005, 0.06, ru, RH + 0.045, rv, 0x8a1a14);
+            var h = RS / 2 - 0.25, C = [[-1, -1, 0xb81a1a], [1, -1, 0xd8d0c0], [1, 1, 0x1a3a8a], [-1, 1, 0xd8d0c0]];
+            C.forEach(function (c) {
+                var x = ru + c[0] * h, z = rv + c[1] * h;
+                Kt.cyl(0.06, 0.06, 1.55, x, RH + 0.78, z, steel, 0, 0, 10);
+                Kt.box(0.24, 1.15, 0.24, x - c[0] * 0.04, RH + 0.85, z - c[1] * 0.04, c[2]);
+            });
+            for (k = 0; k < 4; k++) {
+                var a = C[k], b = C[(k + 1) % 4];
+                for (j = 0; j < 3; j++) {
+                    var y = RH + 0.45 + j * 0.42;
+                    Kt.rod([ru + a[0] * h, y, rv + a[1] * h], [ru + b[0] * h, y, rv + b[1] * h], 0.022, j === 1 ? 0xd8d0c0 : 0xb81a1a);
+                }
+            }
+            Kt.box(0.9, 0.24, 0.45, ru + h - 0.4, 0.12, rv - RS / 2 - 0.22, wood); Kt.box(0.9, 0.24, 0.3, ru + h - 0.4, 0.36, rv - RS / 2 - 0.15, wood);
+            /* a stool and a bucket in the red corner */
+            Kt.cyl(0.18, 0.18, 0.04, ru - h + 0.45, RH + 0.5, rv - h + 0.45, wood, 0, 0, 12);
+            for (k = 0; k < 3; k++) { var aa = k * 2.1; Kt.rod([ru - h + 0.45, RH + 0.48, rv - h + 0.45], [ru - h + 0.45 + Math.cos(aa) * 0.18, RH + 0.04, rv - h + 0.45 + Math.sin(aa) * 0.18], 0.015, wood); }
+            Kt.cyl(0.14, 0.12, 0.28, ru - h + 0.85, RH + 0.18, rv - h + 0.3, 0x8a8e92, 0, 0, 12);
+            /* heavy bags on chains from a beam */
+            Kt.box(0.2, 0.2, D * 0.4, W / 2 - 1.7, H - 0.4, D * 0.6, iron);
+            bags.forEach(function (bv, i) {
+                var bu = W / 2 - 1.7, top = 1.85;
+                Kt.rod([bu, H - 0.5, bv], [bu, top + 0.05, bv], 0.012, steel);
+                for (k = 0; k < 3; k++) { var ca = k * 2.1; Kt.rod([bu, top + 0.25, bv], [bu + Math.cos(ca) * 0.16, top, bv + Math.sin(ca) * 0.16], 0.008, steel); }
+                Kt.cyl(0.2, 0.2, 1.1, bu, top - 0.55, bv, i === 1 ? 0x2a2a2a : leather, 0, 0, 14);
+                Kt.cyl(0.205, 0.205, 0.06, bu, top - 0.05, bv, 0x1a1a1a, 0, 0, 14); Kt.cyl(0.205, 0.205, 0.06, bu, top - 1.05, bv, 0x1a1a1a, 0, 0, 14);
+                Kt.cyl(0.2, 0.0, 0.08, bu, top - 1.14, bv, i === 1 ? 0x2a2a2a : leather, 0, 0, 14);
+            });
+            /* the speed bag on its board on the left wall */
+            var su = -W / 2 + 0.35, sv = 2.2;
+            Kt.box(0.08, 0.08, 0.9, su + 0.3, 2.15, sv, wood); Kt.cyl(0.42, 0.42, 0.06, su + 0.5, 2.2, sv, wood, 0, 0, 16);
+            Kt.box(0.6, 0.06, 0.06, su + 0.25, 2.05, sv - 0.35, iron, 0, 0, 0.6); Kt.box(0.6, 0.06, 0.06, su + 0.25, 2.05, sv + 0.35, iron, 0, 0, 0.6);
+            Kt.add(new THREE.SphereGeometry(0.11, 10, 8).scale(1, 1.3, 1), 0x8a2a14, su + 0.55, 1.95, sv);
+            /* jump ropes and gloves on hooks */
+            for (k = 0; k < 4; k++) {
+                var hv = 4.6 + k * 0.5;
+                Kt.box(0.1, 0.04, 0.04, -W / 2 + 0.2, 1.8, hv, steel);
+                if (k < 2) { Kt.rod([-W / 2 + 0.25, 1.8, hv], [-W / 2 + 0.25, 0.9, hv - 0.1], 0.008, k ? 0x8a1a14 : 0xd8c8a0); Kt.rod([-W / 2 + 0.25, 1.8, hv], [-W / 2 + 0.25, 0.9, hv + 0.1], 0.008, k ? 0x8a1a14 : 0xd8c8a0); }
+                else { Kt.add(new THREE.SphereGeometry(0.1, 8, 6).scale(0.8, 1.2, 1), k % 2 ? 0x9a1a14 : 0x1a2a6a, -W / 2 + 0.3, 1.62, hv - 0.08); Kt.add(new THREE.SphereGeometry(0.1, 8, 6).scale(0.8, 1.2, 1), k % 2 ? 0x9a1a14 : 0x1a2a6a, -W / 2 + 0.3, 1.6, hv + 0.08); }
+            }
+            /* a bench and a rack of iron, medicine balls on the floor */
+            var wu = -W / 2 + 1.6, wv = 3.6;
+            Kt.box(1.6, 0.06, 0.32, wu, 0.45, wv, 0x5a1a12); for (k = 0; k < 2; k++) { Kt.box(0.06, 0.44, 0.3, wu + (k ? 0.65 : -0.65), 0.22, wv, steel); }
+            Kt.box(1.4, 0.05, 0.3, wu, 0.25, wv + 0.75, steel); Kt.box(1.4, 0.05, 0.3, wu, 0.6, wv + 0.75, steel);
+            for (k = 0; k < 5; k++) { var dx = wu - 0.55 + k * 0.27, r = 0.05 + k * 0.012; Kt.rod([dx - 0.1, 0.33 + (k % 2) * 0.35, wv + 0.75], [dx + 0.1, 0.33 + (k % 2) * 0.35, wv + 0.75], 0.015, steel); Kt.cyl(r, r, 0.04, dx - 0.09, 0.33 + (k % 2) * 0.35, wv + 0.75, iron, 0, Math.PI / 2, 10); Kt.cyl(r, r, 0.04, dx + 0.09, 0.33 + (k % 2) * 0.35, wv + 0.75, iron, 0, Math.PI / 2, 10); }
+            Kt.rod([wu - 0.9, 1.05, wv - 0.1], [wu + 0.9, 1.05, wv - 0.1], 0.016, steel);
+            Kt.cyl(0.24, 0.24, 0.05, wu - 0.85, 1.05, wv - 0.1, iron, 0, Math.PI / 2, 14); Kt.cyl(0.24, 0.24, 0.05, wu + 0.85, 1.05, wv - 0.1, iron, 0, Math.PI / 2, 14);
+            Kt.box(0.06, 1.05, 0.06, wu - 0.7, 0.52, wv - 0.1, steel); Kt.box(0.06, 1.05, 0.06, wu + 0.7, 0.52, wv - 0.1, steel);
+            [[0.2, 0x5a3a1a], [0.17, 0x3a2a1a], [0.15, 0x6a4a2a]].forEach(function (m, i) { Kt.add(new THREE.SphereGeometry(m[0], 12, 8), m[1], wu + 1.4 + i * 0.45, m[0], wv - 0.2 + (i % 2) * 0.3); });
+            /* lockers along the back of the right wall, a bench in front of them */
+            for (k = 0; k < 8; k++) {
+                var lv = D - 3.9 + k * 0.4;
+                Kt.box(0.45, 1.9, 0.38, W / 2 - 0.5, 0.95, lv, 0x4a5a4a);
+                Kt.box(0.01, 0.12, 0.25, W / 2 - 0.73, 1.7, lv, 0x2a3a2a);
+                Kt.box(0.02, 0.06, 0.02, W / 2 - 0.73, 1.0, lv + 0.12, steel);
+            }
+            Kt.box(0.35, 0.05, 2.8, W / 2 - 1.3, 0.42, D - 2.5, wood); Kt.box(0.3, 0.4, 0.06, W / 2 - 1.3, 0.2, D - 3.7, wood); Kt.box(0.3, 0.4, 0.06, W / 2 - 1.3, 0.2, D - 1.3, wood);
+            Kt.box(0.5, 0.03, 0.3, W / 2 - 1.3, 0.46, D - 2.0, 0xe8e4da);
+            /* the round bell and clock, fight cards pasted up on the back wall */
+            Kt.cyl(0.16, 0.16, 0.08, -W / 2 + 2.0, 2.9, D - 0.5, 0x9a7a32, Math.PI / 2, 0, 14);
+            Kt.box(0.5, 0.3, 0.06, -W / 2 + 2.9, 2.9, D - 0.48, 0x1a1a1a); Kt.box(0.4, 0.18, 0.01, -W / 2 + 2.9, 2.9, D - 0.52, 0xb83a2a);
+            for (k = 0; k < 7; k++) {
+                var pu = -W / 2 + 4.0 + k * 0.95, ph = 0.8 + hsh(k) * 0.2;
+                Kt.box(0.6, ph, 0.01, pu, 2.2 + hsh(k * 3) * 0.3, D - 0.47, [0xe8d8a8, 0xd8c890, 0xe8e0c8][k % 3], 0, 0, (hsh(k * 7) - 0.5) * 0.08);
+                Kt.box(0.5, 0.14, 0.005, pu, 2.2 + hsh(k * 3) * 0.3 + ph * 0.3, D - 0.478, k % 2 ? 0xa81a14 : 0x1a1a1a);
+                Kt.box(0.44, 0.2, 0.005, pu, 2.2 + hsh(k * 3) * 0.3 - 0.05, D - 0.478, 0x3a3a3a);
+            }
+            /* water cooler and a spit bucket by the ring */
+            var cu2 = ru - RS / 2 - 0.6, cv2 = rv - 1.2;
+            Kt.box(0.36, 0.95, 0.36, cu2, 0.475, cv2, 0xd8d8d0); Kt.cyl(0.15, 0.15, 0.42, cu2, 1.16, cv2, 0x8aa8c8, 0, 0, 12);
+            Kt.cyl(0.13, 0.11, 0.26, cu2, 0.13, cv2 + 0.7, 0x8a8e92, 0, 0, 12);
+            /* the desk: ledger, cash box, a phone, a trophy */
+            Kt.box(1.7, 0.04, 0.8, du, 0.8, dv, 0x2a1a0c);
+            Kt.box(0.4, 0.02, 0.3, du - 0.3, 0.83, dv, 0xe8e2d0, 0, 0.15, 0);
+            Kt.box(0.3, 0.14, 0.22, du + 0.45, 0.89, dv, 0x3a5a3a);
+            Kt.box(0.2, 0.08, 0.16, du + 0.05, 0.86, dv + 0.15, 0x1a1a1a);
+            Kt.cyl(0.05, 0.08, 0.06, du - 0.7, 0.85, dv + 0.2, 0x9a7a32, 0, 0, 10); Kt.cyl(0.03, 0.03, 0.2, du - 0.7, 0.98, dv + 0.2, 0x9a7a32, 0, 0, 8); Kt.add(new THREE.SphereGeometry(0.06, 8, 6), 0x9a7a32, du - 0.7, 1.12, dv + 0.2);
+        });
+        /* the people: two kids sparring, the old trainer on the apron, a man
+           on the heavy bag, the manager at his desk, a kid skipping rope */
+        var B = function (top, trunks, skin, hair) { return { shirtsleeves: true, coat: top, shirt: top, trousers: trunks, noHat: true, skin: skin, hair: hair }; };
+        this._fig(F, ru - 0.6, rv - 0.2, -Math.PI / 2, 'stand', B(0xe8e4da, 0x8a1a14, 0xc8966e, 0x1a1410), RH + 0.04);
+        this._fig(F, ru + 0.6, rv + 0.2, Math.PI / 2, 'stand', B(0x8a8e92, 0x1a2a6a, 0x6a4430, 0x141010), RH + 0.04);
+        this._fig(F, ru + RS / 2 + 0.4, rv - 0.8, Math.PI / 2, 'stand', { shirtsleeves: true, coat: 0x6a6a62, shirt: 0xd8d0b8, trousers: 0x3a3a36, hat: 0x4a4a44, kit: 'cap', skin: 0xd8a882, hair: 0x9a9a98 }, 0);
+        this._fig(F, W / 2 - 2.4, bags[0], -Math.PI / 2, 'stand', B(0x5a5a52, 0x2a2a30, 0xb98d67, 0x2a1a10), 0);
+        this._fig(F, du, dv + 0.75, 0, 'stand', { coat: 0x5a4a3a, shirt: 0xe8e4da, tie: 0x8a1a14, trousers: 0x3a3a36, hat: 0x3a3630, skin: 0xc09872, hair: 0x6a6a68 }, 0);
+        this._fig(F, -W / 2 + 1.5, 6.0, -Math.PI / 2, 'stand', B(0xe8e4da, 0x2a2a30, 0x9a6a40, 0x1a1410), 0);
+    };
+})();
+
 /* ===== 29a_wardrobe.js ===== */
 /* ==========================================================================
    SALT AND VELVET - clothes (v265)
@@ -38269,7 +38419,14 @@ var Landmarks = {
         for (k = 0; k < 5; k++) { this.box(0.35, 4, 0.35, X - 11.5 + k * 5.75, 0, Z - 5.5, 0xf0ebe0, { surface: 'wood' }); this.box(0.35, 4, 0.35, X - 11.5 + k * 5.75, 0, Z + 5.5, 0xf0ebe0, { surface: 'wood' }); }
         this.box(16, 3, 4, X, 0, Z + 9, 0xe8dcc0, { surface: 'wood' });
         this.sign(['BATHHOUSE · LOCKERS 5¢'], { x: X, y: 2.5, z: Z + 6.95, yaw: Math.PI, w: 6, h: 0.8, fg: '#2e5a4a', bg: '#f0ebe0', edge: '#2e5a4a', noBack: true });
-        this.box(4, 2.6, 3, X + 16, 0, Z - 3, 0xe8b45c, { surface: 'wood' });
+        this.box(4, 1.05, 3, X + 16, 0, Z - 3, 0xd8543a, { surface: 'wood' });
+        this.deco(4.2, 0.08, 0.55, X + 16, 1.05, Z - 4.4, 0xe8e2d4);
+        this.box(0.15, 1.45, 3, X + 14.08, 1.05, Z - 3, 0xf4ecd8, { surface: 'wood' }); this.box(0.15, 1.45, 3, X + 17.92, 1.05, Z - 3, 0xf4ecd8, { surface: 'wood' });
+        this.box(4, 1.45, 0.15, X + 16, 1.05, Z - 1.58, 0xf4ecd8, { surface: 'wood' });
+        this.deco(3.7, 1.3, 0.05, X + 16, 1.12, Z - 1.68, 0x4a3226);
+        this.deco(3.4, 0.5, 0.3, X + 16, 1.6, Z - 1.85, 0xc8c0b0);
+        this.box(4.4, 0.18, 3.4, X + 16, 2.5, Z - 3, 0xf4ecd8, { surface: 'wood' });
+        for (k = 0; k < 8; k++) { this.deco(0.55, 0.06, 1.1, X + 14.08 + k * 0.55 + 0.275, 2.42, Z - 5.2, k % 2 ? 0xf4ecd8 : 0xd8543a); }
         this.sign(['SNO-CONES · HOT DOGS'], { x: X + 16, y: 3.1, z: Z - 4.55, yaw: Math.PI, w: 4, h: 0.7, fg: '#d8543a', bg: '#fff2c8', edge: '#d8543a', noBack: true });
         for (k = 0; k < 3; k++) { City._umbrella(X - 17.4 + k * 2.4, Z - 6, 1.1, [0xd8543a, 0x3a6a8c, 0xe8b45c][k % 3], 0xf0ebe0, 0, 2.1, 0, 0); }
         this.sign(['HALCYON BEACH PAVILION'], { x: X, y: 5.1, z: Z - 7.05, yaw: Math.PI, w: 11, h: 1.2, fg: '#fff2c8', edge: '#e8b45c' });
@@ -38445,7 +38602,7 @@ var Landmarks = {
         this.sign(['PRESS ROOM'], { x: F.p(0, F.half - 0.92)[0], y: 2.6, z: F.p(0, F.half - 0.92)[1], yaw: F.yaw, w: F.wide - 6, h: 3, fg: '#fff4c8', bg: '#3a3428', open: [21, 6], day: 0.05, noBack: true });
         for (k = -1; k <= 1; k += 2) {
             var tp = F.p(k * 6, F.half + 3.5);
-            this.box(2.2, 2.4, 4.6, tp[0], 0, tp[1], 0x2a4a3a, { surface: 'metal' });
+            this._parkAt(tp[0], tp[1], 'ferro', 0x2a4a3a);
         }
         this.group(F.p(-2, F.half + 2)[0], F.p(-2, F.half + 2)[1], 4, 1.1, [22, 5], 'stand');
         this.group(F.p(8, F.half + 1.5)[0], F.p(8, F.half + 1.5)[1], 3, 0.8, [9, 18], 'talk');
@@ -38626,7 +38783,7 @@ var Landmarks = {
         this.deco(0.3, 5, 0.3, rx - 12, 10.9, rz, 0x3a3228); this.deco(0.3, 5, 0.3, rx + 12, 10.9, rz, 0x3a3228);
         this.sign(['MALDERA IMPORT CO.', 'COFFEE · FRUIT · OLIVE OIL'], { x: rx, y: 14.2, z: rz - 0.2, yaw: Math.PI, w: 26, h: 5.8, fg: '#f0ece0', fg2: '#e8b45c', bg: '#2a3a4a', day: 0.6 });
         var ld = F.p(0, F.half + 1.5);
-        for (k = -1; k <= 1; k += 2) { this.box(2.2, 2.4, 5, ld[0] + F.rx * k * 5 + F.nx * 2, 0, ld[1] + F.rz * k * 5 + F.nz * 2, 0x3a3a3e, { surface: 'metal' }); }
+        for (k = -1; k <= 1; k += 2) { this._parkAt(ld[0] + F.rx * k * 5 + F.nx * 2, ld[1] + F.rz * k * 5 + F.nz * 2, 'titan', 0x3a3a3e); }
         this.group(ld[0], ld[1], 4, 1.2, [7, 17], 'stand');
         /* after dark it is not coffee: men on the door, a car idling */
         this.spot(ld[0] + F.rx * 2, ld[1] + F.rz * 2, F.yaw, [20, 4], 'door'); this.spot(ld[0] - F.rx * 2, ld[1] - F.rz * 2, F.yaw, [20, 4], 'door');
@@ -38645,7 +38802,7 @@ var Landmarks = {
         this.sign(['GULF CROWN', 'THE BEER OF THE GULF COAST'], { x: brp[0], y: 18, z: brp[1], yaw: F.yaw, w: 18, h: 4.2, fg: '#ffd24a', fg2: '#ff5a3a', italic: true, day: 0.3,
             draw: function (g, W) { g.fillStyle = '#ffd24a'; g.beginPath(); g.moveTo(40, 80); g.lineTo(46, 40); g.lineTo(60, 62); g.lineTo(72, 34); g.lineTo(84, 62); g.lineTo(98, 40); g.lineTo(104, 80); g.closePath(); g.fill(); } });
         var bd = F.p(F.wide / 2 - 6, F.half + 2);
-        this.box(2.3, 2.6, 5.4, bd[0], 0, bd[1], 0xd8d0c0, { surface: 'metal' });
+        this._parkAt(bd[0], bd[1], 'titan', 0xd8d0c0);
         this.group(F.p(-4, F.half + 2)[0], F.p(-4, F.half + 2)[1], 4, 1.2, [6, 16], 'stand');
         this.poi(S[0], S[1], 'ind', 'GULF CROWN BREWERY');
 
@@ -38730,9 +38887,15 @@ var Landmarks = {
 
         /* BAYARD FERRY LANDING: a slip, a ticket hut, cars waiting in line */
         var FX = 190, FZ = -212;
-        this.box(3, 3, 3, FX - 8, 0, FZ + 8, 0xe8dcc0, { surface: 'wood' });
-        this.sign(['BAYARD FERRY', 'CARS 50¢ · FOOT 10¢'], { x: FX - 8, y: 3.8, z: FX ? FZ + 6.45 : 0, yaw: Math.PI, w: 4.4, h: 1.2, fg: '#ffe08a', fg2: '#8fe8ff' });
-        for (k = 0; k < 4; k++) { this.box(1.9, 1.5, 4.6, FX - 1 + (k % 2) * 3, 0, FZ + 12 + Math.floor(k / 2) * 6, [0x6a8a9a, 0xd8d0c0, 0x7a2a2a, 0x3a5a3a][k], { surface: 'metal' }); }
+        /* v294: the booth and the queue on the quay apron, off Wharf Road (they stood in it) */
+        var HZ = FZ - 8;
+        this.box(2.6, 0.9, 2.2, FX - 8, 0, HZ, 0x5a4a3a, { surface: 'wood' });
+        this.box(0.25, 1.5, 2.2, FX - 9.18, 0.9, HZ, 0xe8dcc0, { surface: 'wood' }); this.box(0.25, 1.5, 2.2, FX - 6.82, 0.9, HZ, 0xe8dcc0, { surface: 'wood' });
+        this.box(2.6, 1.5, 0.2, FX - 8, 0.9, HZ - 1.0, 0xe8dcc0, { surface: 'wood' });
+        this.deco(2.1, 1.0, 0.06, FX - 8, 1.1, HZ + 1.08, 0x3a5a6a);
+        this.box(3.2, 0.2, 2.9, FX - 8, 2.4, HZ, 0x7a2a22, { surface: 'wood' });
+        this.sign(['BAYARD FERRY', 'CARS 50¢ · FOOT 10¢'], { x: FX - 8, y: 3.25, z: HZ + 1.0, yaw: 0, w: 3.6, h: 1.0, fg: '#ffe08a', fg2: '#8fe8ff' });
+        for (k = 0; k < 4; k++) { this._carAt(FX - 1 + (k % 2) * 3.2, FZ - 12 - Math.floor(k / 2) * 6.5, Math.PI, ['bantam', 'brenner', 'marchetti', 'woody'][k], [0x6a8a9a, 0xd8d0c0, 0x7a2a2a, 0x3a5a3a][k]); }
         /* the slip at the quay edge, and across the bay the mainland slip */
         this.deco(8, 0.3, 8, FX, 0, -251, 0x8a6a4a);
         this.box(0.3, 1.1, 8, FX - 4, 0, -251, 0xe8e2d4, { surface: 'wood' }); this.box(0.3, 1.1, 8, FX + 4, 0, -251, 0xe8e2d4, { surface: 'wood' });
@@ -38742,7 +38905,7 @@ var Landmarks = {
         this.deck(MX - 4, MX + 4, MZ - 1, MZ + 14, 0x8a6a4a);
         this.box(3, 3, 3, MX - 8, 0, MZ - 6, 0xe8dcc0, { surface: 'wood' });
         this.sign(['BAYARD FERRY', 'TO PORT HALCYON'], { x: MX - 8, y: 3.8, z: MZ - 4.45, yaw: 0, w: 4.4, h: 1.2, fg: '#ffe08a', fg2: '#8fe8ff' });
-        for (k = 0; k < 3; k++) { this.box(1.9, 1.5, 4.6, MX + (k % 2) * 3 - 1.5, 0, MZ - 10 - Math.floor(k / 2) * 6, [0xd8c888, 0x5a6a7a, 0x8a3a2a][k], { surface: 'metal' }); }
+        for (k = 0; k < 3; k++) { this._carAt(MX + (k % 2) * 3 - 1.5, MZ - 10 - Math.floor(k / 2) * 6.5, 0, ['corwin', 'bantam', 'halstead'][k], [0xd8c888, 0x5a6a7a, 0x8a3a2a][k]); }
         this.FERRY_A = [FX, -263]; this.FERRY_B = [MX, MZ + 14];
         /* out from the quay, west down the channel clear of the pier heads, round
            the mouth of the bayou and north across West Bay */
@@ -39022,6 +39185,10 @@ var Landmarks = {
         this.anims.push({ kind: 'drivein', g: cars });
     },
 
+    /* v294: a work vehicle parked at the kerb nearest (x, z) - Vehicles builds it */
+    _carAt: function (x, z, yaw, spec, color) { (SV._parkSpots || (SV._parkSpots = [])).push({ x: x, z: z, yaw: yaw, exact: true, spec: spec, color: color }); if (typeof Vehicles !== 'undefined' && Vehicles._addParked) { Vehicles._addParked(); } },
+    _parkAt: function (x, z, spec, color) { (SV._parkSpots || (SV._parkSpots = [])).push({ x: x, z: z, spec: spec, color: color }); if (typeof Vehicles !== 'undefined' && Vehicles._addParked) { Vehicles._addParked(); } },
+
     /* ------------------------------------------------ AMBROSE MEMORIAL */
     /* the old medical college the island calls the Red Building, and the
        hospital wing Marco Ambrose paid for in 1951 - his name in bronze over
@@ -39042,7 +39209,8 @@ var Landmarks = {
         var cp = F.p(-7, F.half - 0.92);
         this.sign(['MEDICAL COLLEGE · 1891'], { x: cp[0], y: 16.6, z: cp[1], yaw: F.yaw, w: 10, h: 1.1, fg: '#3a2a1e', bg: '#d8c8a8', edge: '#8a7a5a', noBack: true, day: 0.9 });
         var amb = F.p(F.wide / 2 - 4, F.half + 4);
-        this.box(2.2, 2.2, 5.4, amb[0], 0, amb[1], 0xf0ece0, { surface: 'metal' });
+        SV._ambSpot = { x: amb[0], z: amb[1], yaw: 0 };   /* v294: a white Corwin parks here (Vehicles), not a box */
+        if (typeof Vehicles !== 'undefined' && Vehicles._addAmb) { Vehicles._addAmb(); }
         this.group(F.p(F.wide / 2 - 11, F.half + 2)[0], F.p(F.wide / 2 - 11, F.half + 2)[1], 3, 0.9, [0, 24], 'stand');
         this.group(F.p(-10, F.half + 2)[0], F.p(-10, F.half + 2)[1], 3, 1, [8, 18], 'talk');
         this.poi(S[0], S[1], 'gov', 'AMBROSE MEMORIAL HOSPITAL');
@@ -39794,6 +39962,7 @@ var Player = {
         if (Input.pressed('holster')) { wantDrawn = !this.drawn; }
         if (Input.pressed('slot1')) { wantDrawn = false; }
         if (Input.pressed('slot2')) { wantDrawn = true; }
+        if (wantDrawn && typeof Arsenal !== 'undefined' && Arsenal.inv && !Arsenal.inv[Arsenal.cur]) { wantDrawn = false; }   /* v294: no gun yet */
         if (wantDrawn !== this.drawn) {
             this.drawn = wantDrawn;
             this.aimLatched = false;
@@ -41306,6 +41475,15 @@ var KyndPeople = {
         var on = !!(rig._kynd && rig._kynd.on);
         rig._crowd = !on; rig.hips.visible = on;
     },
+    /* v294: is this palette's body baked? if not, put it at the front of the queue */
+    ready: function (pal) {
+        if (!this.enabled) { return true; }
+        var look = this.lookFor(pal, JSON.stringify(pal || {})), key = this.KA.bodyKey(look, 'adult');
+        if (this.KA.hasBody(key)) { return true; }
+        if (!this._pending[key]) { this._pending[key] = []; }
+        if (this._busy !== key) { this._post(key, look, true); }
+        return false;
+    },
     dress: function (rig, look) {
         if (!this.enabled || !rig || rig._kynd) { return; }
         var key = this.KA.bodyKey(look, 'adult');
@@ -41589,7 +41767,8 @@ var KyndPeople = {
         }
     },
     _lod: function () {
-        var cam = (typeof Game !== 'undefined' && Game.camera) ? Game.camera.position : null;
+        /* v294: the camera that is drawing - the opening has its own, and measured from the game's the cast was 400m away */
+        var cam = (typeof Intro !== 'undefined' && Intro.playing && Intro._pos) ? Intro._pos : ((typeof Game !== 'undefined' && Game.camera) ? Game.camera.position : null);
         if (!cam) { return; }
         var near = [], i, r, d2, n2 = this.NEAR * this.NEAR, f2 = this.FAR * this.FAR, pr = (typeof Player !== 'undefined') ? Player.rig : null;
         /* in a scene, bodies change only in its opening moment, never in the middle of a shot */
@@ -41612,7 +41791,7 @@ var KyndPeople = {
             if (d2 < n2 && r.root.visible) { near.push(r); }
             else if (r._kynd && r._kynd.on && (d2 > f2 || !r.root.visible)) { this._show(r, false); }
             /* v247: nobody in the old figure, near or far - past the bodies' reach a person is not drawn (the cast keeps it till theirs comes) */
-            if (!(d2 < n2 && r.root.visible) && r.ownerId !== 'cast' && !(r._kynd && r._kynd.on) && !r._crowd) { r._crowd = true; r.hips.visible = false; }
+            if (!(d2 < n2 && r.root.visible) && !(r._kynd && r._kynd.on) && !r._crowd) { r._crowd = true; r.hips.visible = false; }   /* v294: the cast too - never the old figure */
         }
         /* v146: the story's people first - a street full of extras nearer the camera kept Lena out of the sixteen for eight seconds */
         var rank = function (r) { return r.ownerId === 'cast' ? -1e9 : (r.ownerId === 'tableau-live' ? -5e8 : 0); };   /* v180: then the tableau - unbodied they are not drawn at all */
@@ -41627,7 +41806,7 @@ var KyndPeople = {
             /* v288: shadows only close up */
             if (r._kynd && r._kynd.av) { var wc = r._kyndD2 < 1600; if (r._kynd.castOn !== wc) { r._kynd.castOn = wc; r._kynd.av.root.traverse(function (o) { if (o.isMesh && o.name !== 'eye' && o.name !== 'metal') { o.castShadow = wc; } }); } }
             /* v181b: an extra whose body is still baking waits unseen; the cast keeps the light figure till theirs comes */
-            var wait = r.ownerId !== 'cast' && !(r._kynd && r._kynd.on);
+            var wait = !(r._kynd && r._kynd.on);   /* v294: the cast waits unseen like everyone (it was shown in the old figure, then swapped mid-scene) */
             if (wait && !r._crowd) { r._crowd = true; r.hips.visible = false; }
             else if (!wait && r._crowd) { r._crowd = false; r.hips.visible = true; }
         }
@@ -44627,6 +44806,48 @@ var Vehicles = {
         var PK = ['marchetti', 'brenner', 'corwin', 'bantam', 'halstead', 'woody', 'corwin_ragtop', 'marchetti', 'brenner', 'corwin'], pk;
         for (pk = 0; pk < PK.length; pk++) { if (this.SPECS[PK[pk]]) { this._spawnDefs.push({ spec: PK[pk], x: 9300 + pk * 14, z: 9300, yaw: 0, park: true }); } }
         this.spawnAll();
+        /* v294: the hospital's car, white, at the emergency door */
+        this._addAmb = function () {
+        var amb = SV._ambSpot;
+        if (!amb || this._ambDone || !this.SPECS.corwin || !this.scene) { return; }
+        this._ambDone = true;
+        {
+            var AS = {}, ak; for (ak in this.SPECS.corwin) { if (this.SPECS.corwin.hasOwnProperty(ak)) { AS[ak] = this.SPECS.corwin[ak]; } }
+            AS.color = 0xeeeae0; AS.name = 'CORWIN AMBULANCE';
+            this.SPECS.ambulance = AS;
+            this._spawnDefs.push({ spec: 'ambulance', x: amb.x, z: amb.z, yaw: amb.yaw });
+            var av = new Vehicle(this.list.length, AS, new THREE.Vector3(amb.x, 0, amb.z), amb.yaw, this.scene, this.quality);
+            this.list.push(av); Combat.registerActor(av.id, av); Combat._dirty = true;
+        }
+        };
+        this._addAmb();
+        this._addParked = function () {
+            var P = SV._parkSpots || [], q, sp, x, z, yaw, R, cl, hw, sg, sd, tries, ok, j;
+            if (!this.scene) { return; }
+            for (q = 0; q < P.length; q++) {
+                sp = P[q]; if (sp.done || !this.SPECS[sp.spec] || typeof Roads === 'undefined') { continue; }
+                sp.done = true; x = sp.x; z = sp.z; yaw = 0;
+                if (sp.exact) { yaw = sp.yaw || 0; R = null; } else { R = Roads.nearest(x, z); if (!R || !R.seg) { continue; } }
+                if (R) {
+                cl = Roads.cls(R.seg); hw = cl.w / 2; sg = R.seg;
+                if (R.dist > hw + cl.walk + 10) { continue; }   /* nowhere to park it: leave it out */
+                if (Roads.isVertical(sg)) { sd = x >= sg[0] ? 1 : -1; x = sg[0] + sd * (hw - 1.4); yaw = sd > 0 ? Math.PI : 0; }
+                else { sd = z >= sg[1] ? 1 : -1; z = sg[1] + sd * (hw - 1.4); yaw = sd > 0 ? Math.PI / 2 : -Math.PI / 2; }
+                }
+                for (tries = 0; tries < (sp.exact ? 0 : 4); tries++) {
+                    ok = true;
+                    for (j = 0; j < this.list.length; j++) { var o = this.list[j]; if (Math.abs(o.pos.x - x) < 3 && Math.abs(o.pos.z - z) < 7.5) { ok = false; break; } }
+                    if (ok) { break; }
+                    if (Roads.isVertical(sg)) { z += 8; } else { x += 8; }
+                }
+                var S2 = {}, k2; for (k2 in this.SPECS[sp.spec]) { if (this.SPECS[sp.spec].hasOwnProperty(k2)) { S2[k2] = this.SPECS[sp.spec][k2]; } }
+                S2.color = sp.color;
+                this._spawnDefs.push({ spec: sp.spec, x: x, z: z, yaw: yaw });
+                var pv2 = new Vehicle(this.list.length, S2, new THREE.Vector3(x, 0, z), yaw, this.scene, this.quality);
+                this.list.push(pv2); Combat.registerActor(pv2.id, pv2); Combat._dirty = true;
+            }
+        };
+        this._addParked();
         for (pk = 0; pk < this.list.length; pk++) {
             if (this._spawnDefs[pk].park) { var pv = this.list[pk]; pv.parkPool = true; pv.dormant = true; pv.root.visible = false; }
         }
@@ -50429,7 +50650,7 @@ var Arsenal = {
     /* the HUD card and the gun in his hand */
     _look: function (id) {
         var k = this._kind(id === 'fists' ? this.cur : id);
-        if (typeof UI !== 'undefined' && UI.el && UI.el.saWeapIcon) { UI.el.saWeapIcon.innerHTML = this.ICON[k]; }
+        if (typeof UI !== 'undefined' && UI.el && UI.el.saWeapIcon) { UI.el.saWeapIcon.innerHTML = this.ICON[k]; UI.el.saWeapIcon.dataset.k = k; }
         if (Player.rig && k !== 'fists') { Actor.setGun(Player.rig, id === 'fists' ? this.cur : id); }
     },
     give: function (id, rounds) {
@@ -51364,9 +51585,11 @@ var UI = {
             this.el.saMoney.textContent = '$' +
                 ((typeof Missions !== 'undefined') ? Missions.money : 0);
             if (p.weapon) {
-                this.el.saWeapName.textContent = p.weapon.name;
-                this.el.saAmmo.textContent = p.ammo + ' / ' + p.reserve;
-                if (this.el.saWeapIcon) { this.el.saWeapIcon.classList.toggle('holstered', !p.drawn); }
+                /* v294: gun away, the card says so */
+                var fist = !p.drawn, wk = fist ? 'fists' : ((typeof Arsenal !== 'undefined') ? Arsenal._kind(Arsenal.cur) : 'pistol');
+                this.el.saWeapName.textContent = fist ? 'FISTS' : p.weapon.name;
+                this.el.saAmmo.textContent = fist ? '' : p.ammo + ' / ' + p.reserve;
+                if (this.el.saWeapIcon && typeof Arsenal !== 'undefined' && this.el.saWeapIcon.dataset.k !== wk) { this.el.saWeapIcon.dataset.k = wk; this.el.saWeapIcon.innerHTML = Arsenal.ICON[wk]; this.el.saWeapIcon.classList.remove('holstered'); }
             }
         }
 
@@ -51375,6 +51598,18 @@ var UI = {
         if (this._mmT <= 0 && !UI.paused) {
             this._mmT = 0.1;
             this._drawMinimap();
+        }
+        /* v294: the map turns with the camera, so up is always where you are looking */
+        var mmCam = (typeof Game !== 'undefined' && Game.camera) ? Game.camera : Player.camera;
+        if (this.el.mmG && mmCam && !UI.paused) {
+            var cd = this._mmDir || (this._mmDir = new THREE.Vector3());
+            mmCam.getWorldDirection(cd);
+            if (cd.x * cd.x + cd.z * cd.z > 1e-4) {
+                var th = -90 - Math.atan2(cd.z, cd.x) * 180 / Math.PI;
+                this.el.mmG.setAttribute('transform', 'rotate(' + th.toFixed(1) + ' 180 180)');
+                var nEl = this.el.mmN || (this.el.mmN = document.getElementById('mmN'));
+                if (nEl) { var tr = th * Math.PI / 180; nEl.style.left = (50 + Math.sin(tr) * 50).toFixed(2) + '%'; nEl.style.top = (50 - Math.cos(tr) * 50).toFixed(2) + '%'; nEl.style.transform = 'translate(-50%,-50%)'; }
+            }
         }
 
         /* the tuner readout fades after it has told you what is on */
@@ -51899,7 +52134,7 @@ var UI = {
         var M = (typeof Missions !== 'undefined') ? Missions : null;
         var step = M && M.currentStep ? M.currentStep() : null;
         var text = this._objSub || '';
-        if (step && step.needCar && !Player.driving) { text = 'Get into [a car].'; }
+        if (step && step.needCar && !Player.driving && !(step.type === 'drive' && !step.needSpec && /^(DRIVE TO|GET TO|GO HOME|BACK TO)/.test(step.text || ''))) { text = 'Get into [a car].'; }
         if (text !== this._subShown) {
             this._subShown = text;
             this._subT = text ? 8 : 0;
@@ -53414,7 +53649,19 @@ var Missions = {
                             { from: [-11.0, 1.7, 26.85], to: [-10.4, 1.7, 27.45],
                               look: [-7.6, 1.55, 28.85], hold: 3.6,
                               who: 'DON SALVATORE',
-                              line: 'That is all. Today.' }
+                              line: 'That is all. Today.' },
+                            { from: [-6.2, 1.45, 27.4], to: [-6.6, 1.4, 27.7],
+                              look: [-8.4, 0.95, 28.6], hold: 5.6,
+                              who: 'DON SALVATORE',
+                              line: 'Your father\u2019s .45. I kept it oiled sixteen years for the day his son came home.' },
+                            { from: [-5.0, 1.9, 26.65], to: [-5.4, 1.88, 27.0],
+                              look: [-9.4, 1.5, 28.85], hold: 3.8,
+                              who: 'VINCENT MORETTI',
+                              line: 'I came home to stop carrying one.' },
+                            { from: [-11.0, 1.7, 26.85], to: [-10.6, 1.7, 27.25],
+                              look: [-7.6, 1.55, 28.85], hold: 4.2,
+                              who: 'DON SALVATORE',
+                              line: 'Nobody on this island stops. Take it.' }
                         ]
                     }
                 },
@@ -57529,6 +57776,8 @@ var Missions = {
         } else if (s.type === 'drive') {
             /* satisfied by being at the wheel of anything, near the mark */
             if (Player.driving && dist < s.radius && rightCar) { this._reached(s); }
+            /* v294: getting somewhere on foot gets you there too (not when the step is the car itself) */
+            else if (!Player.driving && !s.needSpec && dist < Math.min(s.radius, 16) && /^(DRIVE TO|GET TO|GO HOME|BACK TO)/.test(s.text || '')) { this._reached(s); }
             else if (Player.driving && s.needSpec && !rightCar && dist < s.radius) { /* wrong car */ }
 
         } else if (s.type === 'deliver') {
@@ -57609,6 +57858,13 @@ var Missions = {
     }
 };
 
+/* v294: the .45 is handed over in the back booth; any later job makes sure he has it */
+(function () {
+    var hand = function () { if (typeof Arsenal !== 'undefined' && Arsenal.inv && !Arsenal.inv.colt45) { Arsenal.give('colt45', 21); Arsenal.cur = 'colt45'; Player.weapon = Combat.WEAPONS.colt45; Player.ammo = Arsenal.inv.colt45.ammo; Player.reserve = Arsenal.inv.colt45.reserve; } };
+    var adv0 = Missions._advance, st0 = Missions.start;
+    Missions._advance = function () { var r = adv0.apply(this, arguments); if (this.active && this.active.id === 'm01_small_favour' && this.step >= 4) { hand(); } return r; };
+    Missions.start = function (id) { if (id !== 'm01_small_favour') { hand(); } return st0.apply(this, arguments); };
+})();
 SV.registerModule('missions', Missions);
 
 /* ------------------------------------------------------------------ odd jobs ---
@@ -61938,6 +62194,7 @@ var Cinema = {
         for (i = 0; i < (scene.cast || []).length; i++) {
             c = scene.cast[i];
             rig = Actor.build(c.pal || {}, 'cast', 'high');
+            if (typeof KyndPeople !== 'undefined' && KyndPeople.now) { KyndPeople.now(rig); }
             rig.gun.visible = !!c.gun;
             var yaw = c.yaw !== undefined ? c.yaw : (c.face ? Math.atan2(c.face[0] - c.at[0], c.face[1] - c.at[1]) : 0);
             rig.root.position.set(c.at[0], 0, c.at[1]);
@@ -62140,39 +62397,65 @@ var Intro = {
         S.push({ grade: null, time: 0.265, weather: 'clear', hold: 10.5, bigTitle: true,
                  title: 'SALT AND VELVET', sub: 'GULF COAST · 1959',
                  from: [560, 70, 720], to: [380, 46, 560], look: [120, 8, 330] });
-        /* each credit stands its man on open ground (_clear), camera just off
-           his eyeline, easing in */
         var CL = function (x, z, r) { return (typeof Missions !== 'undefined' && Missions._clear) ? Missions._clear(x, z, r) : [x, z]; };
-        var credit = function (tm, lines, P, cast) {
-            var i;
-            for (i = 0; i < cast.length; i++) {
-                cast[i].at = [P[0] + cast[i].off[0], P[1] + cast[i].off[1]];
-                cast[i].face = [P[0] + 5, P[1] - 5];
-            }
-            return { time: tm, hold: 6.2, credit: lines, cast: cast,
-                     from: [P[0] + 3.4, 1.72, P[1] - 3.2], to: [P[0] + 2.5, 1.6, P[1] - 2.35], look: [P[0], 1.35, P[1]] };
-        };
-        S.push({ time: 0.32, hold: 6.2, credit: ['LITTLE TRAPANI', 'DON SALVATORE BEVILACQUA'],
-                 /* in his own seat at his own table (the world's figure of him steps out for it) */
-                 from: [289.6, 1.55, -54.3], to: [289.2, 1.48, -55.0], look: [287.9, 1.05, -58.5],
-                 cast: [{ name: 'DON SALVATORE', pal: cp('salvatore'), at: [288.0, -58.5], face: [288.6, -52], pose: 'seated' },
-                        { name: '', pal: cp('heavy'), at: [286.3, -59.6], face: [290.4, -53], pose: 'arms' }] });
-        S.push(credit(0.34, ['THE STRAND', 'JACK MALDERA'], ST,
-                      [{ name: 'JACK MALDERA', pal: cp('maldera'), off: [0, 0] },
-                       { name: '', pal: cp('heavy'), off: [-1.5, -0.3], pose: 'arms' }]));
-        S.push(credit(0.36, ['PORT HALCYON POLICE DEPARTMENT', 'DETECTIVE THOMAS RILEY'], [236, 116],
-                      [{ name: 'DETECTIVE RILEY', pal: cp('riley'), off: [0, 0], pose: 'arms' }]));
-        S.push(credit(0.38, ['THE RATLINE', 'BENNY CORTESE'], CL(418, 67, 2.5),
-                      [{ name: 'BENNY CORTESE', pal: cp('benny'), off: [0, 0] }]));
-        S.push(credit(0.4, ['THE SEAWALL', 'ROSALIE BEVILACQUA'], CL(0, 386, 2.5),
-                      [{ name: 'ROSALIE BEVILACQUA', pal: cp('rosalie'), off: [0, 0] }]));
         /* ---------------- 1959 ---------------- */
         /* low on the causeway under the truss, the truck coming at the lens */
         S.push({ time: 0.42, hold: 10, title: '1959', sub: 'SIXTEEN YEARS LATER',
                  from: [-628, 1.3, -40.5], to: [-632, 1.1, -41], look: [-720, 2.2, -36], lookTo: [-660, 2.0, -37.5],
                  car: { path: [[-772, -36], [-642, -36]], dur: 10.5, spec: 'titan' },
                  narrate: 'I came home from Korea with a medal I did not want, and a name everybody on this island seemed to know.' });
+        /* ---------------- the island's people ----------------
+           not names over strangers: each of them where they live, doing what
+           they do, and Vinny telling you who they are to him. The order is
+           the story's - the man who owns the docks, the friend, the rival,
+           the law, the girl. */
+        var person = function (tm, lines, P, cast, say, cam) {
+            var i;
+            for (i = 0; i < cast.length; i++) {
+                cast[i].at = [P[0] + cast[i].off[0], P[1] + cast[i].off[1]];
+                cast[i].face = cast[i].face || [P[0] + 5, P[1] - 5];
+            }
+            cam = cam || [3.4, -3.2, 2.5, -2.35];
+            return { time: tm, hold: 8.0, credit: lines, cast: cast, narrate: say,
+                     from: [P[0] + cam[0], 1.72, P[1] + cam[1]], to: [P[0] + cam[2], 1.6, P[1] + cam[3]], look: [P[0], 1.35, P[1]] };
+        };
+        S.push({ time: 0.32, hold: 8.0, credit: ['LITTLE TRAPANI', 'DON SALVATORE BEVILACQUA'],
+                 /* in his own seat at his own table, a man at his shoulder */
+                 from: [289.6, 1.55, -54.3], to: [289.2, 1.48, -55.0], look: [287.9, 1.05, -58.5],
+                 cast: [{ name: 'DON SALVATORE', pal: cp('salvatore'), at: [288.0, -58.5], face: [288.6, -52], pose: 'seated' },
+                        { name: '', pal: cp('heavy'), at: [286.3, -59.6], face: [290.4, -53], pose: 'arms' }],
+                 narrate: 'Don Salvatore Bevilacqua. Every dock in Little Trapani was his. My father unloaded his ships for twenty years.' });
+        S.push(person(0.34, ['THE RATLINE', 'BENNY CORTESE'], CL(418, 67, 2.5),
+                      [{ name: 'BENNY CORTESE', pal: cp('benny'), off: [0, 0] }],
+                      'Benny Cortese. We grew up three doors apart. He wrote to me every month I was over there.'));
+        var ST = (typeof Missions !== 'undefined' && Missions._clear) ? Missions._clear(-192, 56, 3.2) : [-192, 56];
+        S.push(person(0.36, ['THE STRAND', 'JACK MALDERA'], ST,
+                      [{ name: 'JACK MALDERA', pal: cp('maldera'), off: [0, 0] },
+                       { name: '', pal: cp('heavy'), off: [-1.5, -0.3], pose: 'arms' }],
+                      'Jack Maldera owned the Strand. He and the Don cut this island in half before I was born, and neither one ever stopped measuring.'));
+        S.push(person(0.38, ['PORT HALCYON POLICE', 'DETECTIVE THOMAS RILEY'], [236, 116],
+                      [{ name: 'DETECTIVE RILEY', pal: cp('riley'), off: [0, 0], pose: 'arms' }],
+                      'Thomas Riley. The one cop on the island nobody had bought. People said it like it was a joke.'));
+        S.push(person(0.4, ['THE SEAWALL', 'ROSALIE BEVILACQUA'], CL(0, 386, 2.5),
+                      [{ name: 'ROSALIE BEVILACQUA', pal: cp('rosalie'), off: [0, 0] }],
+                      'And Rosalie. The Don\u2019s daughter. The last time I saw her she was fifteen, and she told me I would never leave this island.'));
         return S;
+    },
+
+    /* every palette the film puts in front of the camera, baked? (gives up after 10 s) */
+    _bodiesReady: function () {
+        if (typeof KyndPeople === 'undefined' || !KyndPeople.ready || (this._waited || 0) > 10) { return true; }
+        if (!this._pals) {
+            var P = [this.PAL.gun], i, j, S = this._shots;
+            for (i = 0; i < S.length; i++) {
+                for (j = 0; j < (S[i].cast || []).length; j++) { P.push(S[i].cast[j].pal || {}); }
+                for (j = 0; j < (S[i].walkers || []).length; j++) { P.push(S[i].walkers[j].pal); }
+            }
+            this._pals = P;
+        }
+        var ok = true, k;
+        for (k = 0; k < this._pals.length; k++) { if (!KyndPeople.ready(this._pals[k])) { ok = false; } }
+        return ok;
     },
 
     init: function (ctx) {
@@ -62188,6 +62471,7 @@ var Intro = {
         this.playing = true;
         this.t = 0;
         this.shot = 0;
+        this._pals = null; this._waited = 0;
         this._done = done || null;
         try { this._shots = this._shotList().concat(this._landing()); } catch (eShots) { this._shots = null; }
         /* if the film cannot be built, never strand the player on a dead
@@ -62406,6 +62690,7 @@ var Intro = {
         if (!s) { this.stop(); return; }
 
         this.t += dt;
+        if (this.shot === 0 && this.t > s.hold - 0.3 && !this._bodiesReady()) { this.t = s.hold - 0.3; this._waited = (this._waited || 0) + dt; }
         var k = SV.util.clamp(this.t / s.hold, 0, 1);
         var e = k * k * (3 - 2 * k);
         var to = s.to || s.from, lt = s.lookTo || s.look;
@@ -62762,6 +63047,8 @@ var Game = {
                    back control */
                 if (Missions.state === 'idle' &&
                         Missions.completed.indexOf('m01_small_favour') < 0) {
+                    /* v294: home from the war with nothing on him - the Don gives him the gun */
+                    if (typeof Arsenal !== 'undefined' && Arsenal.inv && Object.keys(Arsenal.inv).join() === 'colt45') { Arsenal.inv = {}; Arsenal.equip('fists'); }
                     Missions.start('m01_small_favour');
                 }
             });
