@@ -29558,7 +29558,7 @@ var Interiors = {
         this._box(F, du + dw / 2 - 0.05, 0.75, 0.08, 1.2, 0.7, 1.0, glass, NS);
 
         /* inside: floor, wallpaper, wainscot, skirting, ceiling, lamps */
-        this._box(F, 0, D / 2, W - 2 * T, 0.06, D - T, 0.02, K.floor, { solid: false, cast: false, surface: 'wood' });
+        this._box(F, 0, D / 2, W - 2 * T, 0.066, D - T, 0.02, K.floor, { solid: false, cast: false, surface: 'wood' });
         var inW = W - 2 * T - 0.02, inD = D - T - 0.04;
         this._box(F, -W / 2 + T + 0.02, D / 2 + T / 2, 0.04, H - 0.2, inD, 0.08, K.paper, NS);
         this._box(F, W / 2 - T - 0.02, D / 2 + T / 2, 0.04, H - 0.2, inD, 0.08, K.paper, NS);
@@ -31718,6 +31718,107 @@ SV.registerModule('interiors', Interiors);
         this._fig(F, -2.7, D - 4.05, Math.PI, 'seated', { coat: 0xe8a0b0, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xe0b08a, hair: 0xe0c070 }, 0.53);
         this._fig(F, -4.6 - 0.75, 6.0, Math.PI / 2, 'seated', { coat: 0x2a4a6a, shirt: 0xe8e4da, trousers: 0x2a2a30, noHat: true, skin: 0xc8966e, hair: 0x1c1410 }, 0.18);
         this._fig(F, -4.6 + 0.75, 6.0, -Math.PI / 2, 'seated', { coat: 0xe8c84a, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xc8966e, hair: 0x1c1410 }, 0.18);
+    };
+})();
+
+/* ===== 29n_texmex.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the Tex-Mex cafe on Strand Street (v287)
+   La Paloma Cafe: papel picado strung across the room in bright rows, a
+   tiled counter with the comal and the pots, a stack of tortillas, oilcloth
+   on the tables, rush-seat chairs, a jukebox, a calendar and a guitar on the
+   wall, chilies hung in ristras, a mural strip of a sunset over the bay,
+   families eating enchiladas at the tables.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.texmex = { name: 'LA PALOMA CAFE', paper: 0xd8a870, floor: 0x9a5a3a, sign: 0x2a6a4a, awn: [0x2a6a4a, 0xe8c84a] };
+    S.texmex = { till: [0.3, 0.5], text: 'THE ENCHILADA PLATE', cost: 1, heal: 35 };
+    Interiors.WANT.push({ kind: 'texmex', road: 'STRAND STREET', t: 104, side: -1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var wood = 0x3a1e0e, tile = 0x2a6aa8, terra = 0x8a3a1e, iron = 0x2a2a2e;
+    var PAPEL = [0x9a1a2a, 0xb89a2a, 0x1e6a3a, 0x1e4a7a, 0xa84a1a, 0x8a2a6a, 0xc8c4b8];
+    var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+
+    Interiors._texmex = function (F, W, D) {
+        var cu = 0.3 * W, cv = D * 0.5 + 0.6;
+        this._box(F, cu, cv, 1.6, 0.95, 0.7, 0, wood, { surface: 'wood' });
+        this._box(F, cu, cv, 1.7, 0.04, 0.75, 0.95, 0x2a140a);
+        this._solid(F, 6.0, 1.0, 0.8, -2.0, 0, D - 2.4);
+        room(F, function (Kt, W, D, H) {
+            var k, j, sd;
+            /* papel picado: rows of little flags on strings across the room */
+            for (j = 0; j < 5; j++) {
+                var pv = 2.0 + j * 2.6;
+                Kt.rod([-W / 2 + 0.4, H - 0.45, pv], [W / 2 - 0.4, H - 0.45, pv + 0.4], 0.004, 0xe8e4da);
+                for (k = 0; k < 40; k++) { var f = (k + 0.5) / 40, pu = -W / 2 + 0.4 + f * (W - 0.8), sag = Math.sin(f * Math.PI) * 0.25; Kt.box(0.17, 0.21, 0.005, pu, H - 0.57 - sag, pv + f * 0.4, PAPEL[(k + j * 3) % PAPEL.length]); }
+            }
+            /* a mural strip along the left wall: the bay at sunset */
+            var mu = -W / 2 + 0.37;
+            Kt.box(0.01, 1.2, 9.0, mu, 2.2, 7.0, 0xe8a03a); Kt.box(0.012, 0.5, 9.0, mu, 2.55, 7.0, 0xd86a2a);
+            Kt.box(0.014, 0.35, 9.0, mu, 1.78, 7.0, 0x2a5a8a); Kt.cyl(0.35, 0.35, 0.016, mu, 2.1, 7.6, 0xf0c84a, 0, 0, 18, 0, Math.PI);
+            Kt.add(new THREE.CircleGeometry(0.35, 18, 0, Math.PI), 0xf0d84a, mu + 0.012, 1.96, 7.6, 0, Math.PI / 2, 0);
+            for (k = 0; k < 4; k++) { Kt.box(0.016, 0.04, 0.3, mu, 2.75 + k * 0.03, 4.0 + k * 1.6, 0x3a2a3a); }
+            for (k = 0; k < 3; k++) { Kt.box(0.018, 0.7, 0.06, mu, 2.05, 10.0 + k * 0.6, 0x3a2a1a, 0.2 * (k - 1), 0, 0); Kt.add(new THREE.SphereGeometry(0.25, 8, 6), 0x2a5a2a, mu + 0.02, 2.45, 10.0 + k * 0.6 + 0.07 * (k - 1)); }
+            /* the tiled counter across the back: comal, pots, tortillas, salsa */
+            var tv = D - 2.4, tu = -2.0;
+            Kt.box(6.0, 1.0, 0.8, tu, 0.5, tv, 0xe8e0d0);
+            for (k = 0; k < 24; k++) { Kt.box(0.24, 0.24, 0.01, tu - 2.88 + k * 0.25, 0.55, tv - 0.405, k % 2 ? tile : 0xe8e0d0); Kt.box(0.24, 0.24, 0.01, tu - 2.88 + k * 0.25, 0.8, tv - 0.405, k % 2 ? 0xe8e0d0 : 0xe8c84a); }
+            Kt.box(6.1, 0.05, 0.85, tu, 1.02, tv, terra);
+            for (k = 0; k < 7; k++) { Kt.cyl(0.2, 0.2, 0.6, tu - 2.7 + k * 0.9, 0.3, tv - 0.9, wood, 0, 0, 12); Kt.cyl(0.2, 0.2, 0.05, tu - 2.7 + k * 0.9, 0.63, tv - 0.9, 0xc8243a, 0, 0, 12); }
+            var bv = D - 0.8;
+            Kt.box(6.0, 0.9, 0.8, tu, 0.45, bv, 0x6a6a6e); Kt.box(6.0, 0.04, 0.85, tu, 0.92, bv, 0x3a3a3e);
+            Kt.cyl(0.4, 0.4, 0.03, tu - 1.5, 0.96, bv, iron, 0, 0, 18);
+            for (k = 0; k < 4; k++) { Kt.cyl(0.08, 0.08, 0.005, tu - 1.65 + (k % 2) * 0.3, 0.98, bv - 0.1 + Math.floor(k / 2) * 0.2, 0xe8d8a8, 0, 0, 14); }
+            for (k = 0; k < 3; k++) { Kt.cyl(0.18, 0.14, 0.3, tu + 0.2 + k * 0.6, 1.08, bv, k === 1 ? terra : 0x3a3a3e, 0, 0, 14); Kt.cyl(0.17, 0.17, 0.02, tu + 0.2 + k * 0.6, 1.23, bv, [0x8a3a1a, 0xa86a2a, 0x6a2a1a][k], 0, 0, 14); }
+            for (k = 0; k < 10; k++) { Kt.cyl(0.1, 0.1, 0.005, tu + 2.2, 0.95 + k * 0.006, bv, 0xe8d8a8, 0, 0, 14); }
+            for (k = 0; k < 5; k++) { Kt.cyl(0.06, 0.05, 0.08, tu - 2.5 + k * 1.1, 1.08, tv - 0.1, [0xc8243a, 0x2a8a4a, 0xc8243a, 0xd86a2a, 0x2a8a4a][k], 0, 0, 10); }
+            /* the back wall: shelves of bottles and pots, ristras of red chilies, a guitar, a calendar */
+            Kt.box(5.0, 0.04, 0.3, tu, 1.9, D - 0.5, wood); Kt.box(5.0, 0.04, 0.3, tu, 2.4, D - 0.5, wood);
+            for (k = 0; k < 18; k++) { var sx = tu - 2.3 + (k % 9) * 0.55, sy = k < 9 ? 1.92 : 2.42; if (k % 3 === 0) { Kt.cyl(0.1, 0.07, 0.2, sx, sy + 0.1, D - 0.5, terra, 0, 0, 10); } else { Kt.cyl(0.035, 0.035, 0.24, sx, sy + 0.12, D - 0.5, [0x5a3a1a, 0x2a5a2a, 0xc8a050][k % 3], 0, 0, 8); } }
+            for (k = 0; k < 3; k++) { var rx = tu + 3.0 + k * 0.4; Kt.rod([rx, 3.2, D - 0.45], [rx, 2.2, D - 0.45], 0.006, 0xb89a5a); for (j = 0; j < 14; j++) { Kt.cyl(0.03, 0.005, 0.12, rx + (j % 2 ? 0.04 : -0.04), 3.1 - j * 0.065, D - 0.47, 0xb81a1a, 0, 0, 6, 0, Math.PI * 2); } }
+            Kt.cyl(0.22, 0.22, 0.08, W / 2 - 0.45, 1.5, 3.4, 0x8a5a2a, 0, 0, 14, 0, Math.PI * 2); Kt.cyl(0.18, 0.18, 0.082, W / 2 - 0.45, 1.85, 3.4, 0x8a5a2a, 0, 0, 14);
+            Kt.cyl(0.06, 0.06, 0.09, W / 2 - 0.45, 1.5, 3.4, 0x1c1c20, 0, 0, 10); Kt.box(0.03, 0.55, 0.06, W / 2 - 0.45, 2.25, 3.4, 0x3a1e0e);
+            Kt.box(0.02, 0.6, 0.45, W / 2 - 0.37, 2.1, 5.0, 0xf0ece0); Kt.box(0.025, 0.3, 0.4, W / 2 - 0.38, 2.25, 5.0, 0x2a6aa8);
+            /* tables with oilcloth and rush-seat chairs */
+            var T = [[-4.2, 3.2], [-4.2, 6.6], [-1.2, 4.9], [2.4, 3.0], [2.4, 6.4], [4.8, 8.6]];
+            for (k = 0; k < T.length; k++) {
+                var x = T[k][0], z = T[k][1];
+                Kt.box(1.1, 0.04, 0.8, x, 0.76, z, wood); for (j = 0; j < 4; j++) { Kt.box(0.05, 0.74, 0.05, x + (j % 2 ? 0.48 : -0.48), 0.37, z + (j < 2 ? 0.33 : -0.33), wood); }
+                Kt.box(1.2, 0.006, 0.9, x, 0.783, z, [0xe8e4da, 0xe8c84a, 0xc8d8e8][k % 3]);
+                for (j = 0; j < 6; j++) { Kt.box(1.2, 0.007, 0.06, x, 0.784, z - 0.4 + j * 0.16, [0xc8243a, 0x2a8a4a, 0x2a6aa8][k % 3]); }
+                for (sd = -1; sd <= 1; sd += 2) {
+                    var cz = z + sd * 0.65;
+                    Kt.box(0.42, 0.04, 0.4, x - 0.25, 0.45, cz, 0xb89a5a); Kt.box(0.42, 0.04, 0.4, x + 0.3, 0.45, cz, 0xb89a5a);
+                    for (j = 0; j < 2; j++) { var chx = j ? x + 0.3 : x - 0.25; Kt.box(0.04, 0.85, 0.04, chx - 0.19, 0.43, cz + sd * 0.19, wood); Kt.box(0.04, 0.85, 0.04, chx + 0.19, 0.43, cz + sd * 0.19, wood); Kt.box(0.42, 0.05, 0.03, chx, 0.8, cz + sd * 0.19, wood); Kt.box(0.42, 0.05, 0.03, chx, 0.65, cz + sd * 0.19, wood); Kt.box(0.04, 0.45, 0.04, chx - 0.19, 0.22, cz - sd * 0.17, wood); Kt.box(0.04, 0.45, 0.04, chx + 0.19, 0.22, cz - sd * 0.17, wood); }
+                    for (j = 0; j < 2; j++) { var px = j ? x + 0.3 : x - 0.25; Kt.cyl(0.13, 0.11, 0.02, px, 0.795, z + sd * 0.22, 0xe8e0d0, 0, 0, 14); Kt.box(0.16, 0.03, 0.08, px, 0.815, z + sd * 0.22, 0xa83a1a); Kt.add(new THREE.SphereGeometry(0.035, 6, 4), 0x6a8a3a, px + 0.07, 0.815, z + sd * 0.22 + 0.04); }
+                }
+                Kt.cyl(0.03, 0.03, 0.1, x, 0.83, z, 0xc8243a, 0, 0, 8); Kt.cyl(0.04, 0.05, 0.1, x + 0.12, 0.83, z, terra, 0, 0, 8);
+            }
+            /* the jukebox and a potted palm by the door */
+            Kt.box(0.9, 1.4, 0.6, W / 2 - 0.8, 0.7, D - 4.0, 0x6a2a1a); Kt.cyl(0.45, 0.45, 0.6, W / 2 - 0.8, 1.4, D - 4.0, 0xe8a03a, Math.PI / 2, Math.PI / 2, 16, 0, Math.PI);
+            for (k = 0; k < 5; k++) { Kt.box(0.9, 0.04, 0.02, W / 2 - 0.8, 0.3 + k * 0.08, D - 4.31, PAPEL[k]); }
+            Kt.cyl(0.3, 0.24, 0.45, W / 2 - 1.2, 0.225, 1.4, terra, 0, 0, 12);
+            for (k = 0; k < 8; k++) { var pa = k / 8 * Math.PI * 2; Kt.box(0.12, 0.02, 0.9, W / 2 - 1.2 + Math.cos(pa) * 0.4, 1.3, 1.4 + Math.sin(pa) * 0.4, 0x2e6a2a, -0.5, -pa + Math.PI / 2, 0); }
+            Kt.cyl(0.04, 0.06, 0.9, W / 2 - 1.2, 0.9, 1.4, 0x6a5a3a, 0, 0, 8);
+            /* on the till counter: the register and a jar of pralines */
+            Kt.box(0.42, 0.28, 0.4, cu + 0.2, 1.11, cv + 0.1, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, cu + 0.2, 1.31, cv + 0.17, 0x6a6a6e, -0.4, 0, 0);
+            Kt.cyl(0.1, 0.1, 0.22, cu - 0.5, 1.07, cv, 0xd8e8f0, 0, 0, 12); for (k = 0; k < 6; k++) { Kt.cyl(0.04, 0.04, 0.015, cu - 0.5 + (hsh(k) - 0.5) * 0.08, 1.0 + k * 0.03, cv, 0xa8702a, 0, 0, 8); }
+        });
+        this._fig(F, cu, cv + 0.9, 0, 'stand', { coat: 0xe8e4da, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xb07a50, hair: 0x1c1410 }, 0);
+        this._fig(F, -2.0, D - 1.6, Math.PI, 'stand', { coat: 0xf0ece0, shirt: 0xf0ece0, trousers: 0x3a3a3a, noHat: true, skin: 0xa86a42, hair: 0x1c1410 }, 0);
+        this._fig(F, -4.45, 3.2 - 0.65, Math.PI, 'seated', { coat: 0x6a8ac8, shirt: 0xe8e4da, trousers: 0x3a4a6a, hat: 0xd8c8a0, skin: 0xa86a42 }, 0.18);
+        this._fig(F, -3.9, 3.2 - 0.65, Math.PI, 'seated', { coat: 0xc8243a, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xb07a50, hair: 0x1c1410 }, 0.18);
+        this._fig(F, -4.45, 3.2 + 0.65, 0, 'seated', { coat: 0xe8c84a, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xb07a50, hair: 0x2a1c14 }, 0.18);
+        this._fig(F, 2.15, 6.4 - 0.65, Math.PI, 'seated', { coat: 0x3a4a3a, shirt: 0xd8d0b8, trousers: 0x2a2a30, hat: 0x3a3a3e, skin: 0xd0a07c }, 0.18);
+        this._fig(F, -3.0, D - 3.3, Math.PI, 'seated', { coat: 0x8a6a4a, shirt: 0xe8e4da, trousers: 0x3a3a30, hat: 0xd8c8a0, skin: 0x9a6a40 }, 0.38);
     };
 })();
 
