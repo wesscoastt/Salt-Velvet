@@ -14406,7 +14406,7 @@ var Tex = {
             for (i = 0; i < this.SCALE.length; i++) { sc.push(1 / this.SCALE[i]); }
             var rb = [], rl = [];
             for (i = 0; i < 12; i++) { rb.push(new THREE.Vector4(0, 0, 0, 0)); rl.push(0); }
-            var sb = [], IB = (typeof Interiors !== 'undefined' && Interiors.boxes) || []; for (i = 0; i < 16; i++) { sb.push(IB[i] ? new THREE.Vector4(IB[i][0], IB[i][1], IB[i][2], IB[i][3]) : new THREE.Vector4(0, 0, 0, 0)); }
+            var sb = [], IB = (typeof Interiors !== 'undefined' && Interiors.boxes) || []; for (i = 0; i < 32; i++) { sb.push(IB[i] ? new THREE.Vector4(IB[i][0], IB[i][1], IB[i][2], IB[i][3]) : new THREE.Vector4(0, 0, 0, 0)); }
             this._u = { txArr: { value: this.array }, txScale: { value: sc }, txGain: { value: this.gain }, txRooms: { value: rb }, txRoomL: { value: rl }, txShops: { value: sb } };
         }
         return this._u;
@@ -14445,7 +14445,7 @@ var Tex = {
             sh.fragmentShader = sh.fragmentShader
                 .replace('#include <common>', 'precision highp sampler2DArray;\n#include <common>\n' +
                     'uniform sampler2DArray txArr; uniform float txScale[18]; uniform float txGain[18]; uniform float txNight;\n' +
-                    'uniform vec4 txRooms[12]; uniform float txRoomL[12]; uniform vec4 txShops[16];\n' +
+                    'uniform vec4 txRooms[12]; uniform float txRoomL[12]; uniform vec4 txShops[32];\n' +
                     'varying vec3 vTxW; varying vec3 vTxN; varying float vTxL;\n' +
                     /* v227: noise range - layer 13 * gain spans 0.78..0.95 (median 0.867); txN maps it to 0..1 */
                     'float txN(float r) { return clamp((r - 0.78) / 0.17, 0.0, 1.0); }\n')
@@ -14454,7 +14454,7 @@ var Tex = {
                     ' if (vTxW.y < 3.45 && vTxW.y > -0.5) { for (int ri = 0; ri < 12; ri++) { vec4 rb = txRooms[ri];\n' +
                     '  if (vTxW.x > rb.x && vTxW.x < rb.z && vTxW.z > rb.y && vTxW.z < rb.w) { rg = max(rg, txRoomL[ri]); } } }\n' +
                     ' reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.4, 0.35, 0.27) * rg;\n' +
-                    ' if (vTxW.y < 4.3 && vTxW.y > -0.5) { bool inS = false; for (int si = 0; si < 16; si++) { vec4 sq = txShops[si];\n' +
+                    ' if (vTxW.y < 4.3 && vTxW.y > -0.5) { bool inS = false; for (int si = 0; si < 32; si++) { vec4 sq = txShops[si];\n' +
                     '  if (vTxW.x > sq.x && vTxW.x < sq.z && vTxW.z > sq.y && vTxW.z < sq.w) { inS = true; } }\n' +
                     '  if (inS) { vec3 irr = reflectedLight.indirectDiffuse / max(diffuseColor.rgb, vec3(0.03));\n' +
                     '   reflectedLight.indirectDiffuse = diffuseColor.rgb * dot(irr, vec3(0.3, 0.59, 0.11)) * vec3(1.16, 1.02, 0.84); } } }\n')
@@ -30122,7 +30122,7 @@ var Interiors = {
             if (k >= 40) { continue; }
             var hw0 = (v ? this.D : this.W) / 2 - 0.15, hd0 = (v ? this.W : this.D) / 2 - 0.15, bx0 = [cx - hw0, cz - hd0, cx + hw0, cz + hd0];
             (this.boxes = this.boxes || []).push(bx0);
-            if (typeof Tex !== 'undefined' && Tex._u && Tex._u.txShops && this.boxes.length <= 16) { Tex._u.txShops.value[this.boxes.length - 1].set(bx0[0], bx0[1], bx0[2], bx0[3]); }
+            if (typeof Tex !== 'undefined' && Tex._u && Tex._u.txShops && this.boxes.length <= 32) { Tex._u.txShops.value[this.boxes.length - 1].set(bx0[0], bx0[1], bx0[2], bx0[3]); }
             face = v ? (o.side > 0 ? '-x' : '+x') : (o.side > 0 ? '-z' : '+z');
             var d = City._districtNear(cx, cz);
             var upper = 3.4 * (1 + (i % 2));
@@ -31502,6 +31502,112 @@ SV.registerModule('interiors', Interiors);
         this._fig(F, -2.6, 8.6, -Math.PI / 2, 'seated', { coat: 0x2a2a2e, shirt: 0xe8e4da, trousers: 0x2a2a2e, noHat: true, skin: 0xd8a882, hair: 0x1c1410 }, 0.36);
         this._fig(F, 2.4, 1.6, Math.PI, 'seated', { coat: 0x1a2a4a, shirt: 0xe8e4da, trousers: 0x1a2a4a, hat: 0xf0f0ec, skin: 0x8a5a3a }, 0.18);
         this._fig(F, 3.6, 1.6, Math.PI, 'seated', { coat: 0xe8e8e4, shirt: 0xe8e8e4, trousers: 0x1a2a4a, hat: 0xf0f0ec, skin: 0xd8a882 }, 0.18);
+    };
+})();
+
+/* ===== 29l_jeweler.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the jeweller on Courthouse Street (v285)
+   Lazarus Fine Jewelers: walnut showcases with velvet trays of rings, watches
+   and pearls laid open on top, a crystal chandelier, the great round vault
+   door standing ajar at the back with its spoked wheel, a grandfather clock
+   and a wall of clocks, the watchmaker at his bench with his loupe and the
+   tiny drawers, a velvet bench and a mirror where a lady tries on pearls.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.jeweler = { name: 'LAZARUS FINE JEWELERS', paper: 0x5a4a5a, floor: 0x3a2a2a, sign: 0x1a1a2a, awn: [0x1a1a2a, 0xc8b070] };
+    S.jeweler = { till: [0.0, 0.5], text: 'A GOLD WRISTWATCH', cost: 10, nerve: 40 };
+    Interiors.WANT.push({ kind: 'jeweler', road: 'SEAWALL BOULEVARD', t: 140, side: -1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var walnut = 0x1e0e08, gold = 0xb8942a, velvet = 0x1a0a2a, steel = 0x3a3e44, pearl = 0xe8e4dc, chrome = 0x9a9ea2;
+    var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+
+    /* a velvet tray: rings in slots, or watches on pads, or a pearl rope */
+    var tray = function (Kt, u, y, v, kind, seed, ry) {
+        var k;
+        Kt.box(0.5, 0.04, 0.32, u, y + 0.02, v, velvet, 0, ry || 0, 0);
+        if (kind === 0) { for (k = 0; k < 12; k++) { var ru = u - 0.2 + (k % 6) * 0.08, rv = v - 0.07 + Math.floor(k / 6) * 0.14; Kt.ring(0.022, 0.006, ru, y + 0.06, rv, hsh(seed + k) > 0.3 ? gold : 0xc8ccd0, 0, 0); if (hsh(seed * 3 + k) > 0.4) { Kt.add(new THREE.OctahedronGeometry(0.012), [0xf0f4ff, 0xc81a3a, 0x1a6a3a, 0x2a3aa8][k % 4], ru, y + 0.088, rv); } } }
+        else if (kind === 1) { for (k = 0; k < 6; k++) { var wu = u - 0.17 + (k % 3) * 0.17, wv = v - 0.07 + Math.floor(k / 3) * 0.14; Kt.cyl(0.03, 0.03, 0.012, wu, y + 0.05, wv, k % 2 ? gold : chrome, 0, 0, 14); Kt.cyl(0.025, 0.025, 0.002, wu, y + 0.057, wv, 0xf0ece0, 0, 0, 14); Kt.box(0.024, 0.006, 0.1, wu, y + 0.044, wv, k % 3 ? 0x3a1a0a : gold); } }
+        else { for (k = 0; k < 24; k++) { var a = k / 24 * Math.PI * 2; Kt.add(new THREE.SphereGeometry(0.011, 6, 4), pearl, u + Math.cos(a) * 0.16, y + 0.055, v + Math.sin(a) * 0.09); } Kt.box(0.08, 0.1, 0.05, u, y + 0.09, v, velvet); }
+    };
+
+    Interiors._jeweler = function (F, W, D) {
+        var cu = 0.0, cv = D * 0.5 + 0.6;
+        this._box(F, cu, cv, 3.0, 0.95, 0.7, 0, walnut, { surface: 'wood' });
+        this._box(F, cu, cv, 3.1, 0.04, 0.75, 0.95, 0x2a1a10);
+        this._solid(F, 0.8, 1.0, 5.0, -5.6, 0, 5.0);
+        this._solid(F, 0.8, 1.0, 5.0, 5.6, 0, 5.0);
+        room(F, function (Kt, W, D, H) {
+            var k, j, sd;
+            /* a dark wainscot, gold picture rail, carpet runner */
+            for (sd = -1; sd <= 1; sd += 2) { Kt.box(0.02, 0.04, D - 1.0, sd * (W / 2 - 0.36), 2.9, D / 2, gold); }
+            Kt.box(3.2, 0.012, D - 4.0, 0, 0.086, D / 2 - 1.0, 0x0e0304);
+            Kt.box(3.0, 0.014, D - 4.2, 0, 0.088, D / 2 - 1.0, 0x160406);
+            /* the long showcases down each side, trays open on top */
+            for (sd = -1; sd <= 1; sd += 2) {
+                var su = sd * 5.6;
+                Kt.box(0.8, 0.95, 5.0, su, 0.475, 5.0, walnut);
+                Kt.box(0.84, 0.03, 5.04, su, 0.96, 5.0, gold);
+                Kt.box(0.82, 0.08, 5.02, su, 0.06, 5.0, 0x0e0604);
+                for (k = 0; k < 9; k++) { tray(Kt, su, 0.97, 2.8 + k * 0.55, (k + (sd > 0 ? 1 : 0)) % 3, k * 7 + sd, Math.PI / 2); }
+                for (k = 0; k < 4; k++) { Kt.box(0.02, 0.5, 1.0, su - sd * 0.41, 0.5, 3.1 + k * 1.25, 0x2a1810); }
+            }
+            /* on the counter: a ring display tree, a pad, the register */
+            Kt.cyl(0.08, 0.1, 0.02, cu - 0.8, 0.97, cv, velvet, 0, 0, 12); Kt.cyl(0.015, 0.015, 0.3, cu - 0.8, 1.12, cv, gold, 0, 0, 6);
+            for (k = 0; k < 4; k++) { Kt.cyl(0.03, 0.02, 0.06, cu - 0.8, 1.0 + k * 0.07, cv, velvet, 0, 0, 8); Kt.ring(0.024, 0.005, cu - 0.8, 1.03 + k * 0.07, cv, gold, 0, 0); }
+            Kt.box(0.4, 0.02, 0.3, cu + 0.1, 0.97, cv - 0.05, velvet);
+            Kt.box(0.42, 0.28, 0.4, cu + 1.1, 1.11, cv + 0.15, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, cu + 1.1, 1.31, cv + 0.22, 0x6a6a6e, -0.4, 0, 0);
+            /* the vault door at the back: a great steel disc ajar, bolts, the spoked wheel */
+            var vu = -2.8, vv = D - 0.45;
+            Kt.box(2.8, 2.8, 0.1, vu, 1.5, vv, 0x2a2a30);
+            Kt.ring(1.1, 0.08, vu, 1.5, vv - 0.06, steel, 0, 0);
+            Kt.cyl(1.0, 1.0, 0.05, vu, 1.5, vv - 0.02, 0x0e0e10, Math.PI / 2, 0, 28);
+            var dx = vu + 1.05, dz = vv - 0.75;
+            Kt.cyl(1.0, 1.0, 0.36, dx, 1.5, dz, steel, Math.PI / 2, 1.2, 28);
+            Kt.cyl(0.85, 0.85, 0.02, dx - Math.sin(1.2) * 0.19, 1.5, dz - Math.cos(1.2) * 0.19, 0xa8acb2, Math.PI / 2, 1.2, 28);
+            for (k = 0; k < 8; k++) { var a = k / 8 * Math.PI * 2; Kt.cyl(0.04, 0.04, 0.3, dx + Math.cos(1.2) * Math.cos(a) * 1.0, 1.5 + Math.sin(a) * 1.0, dz - Math.sin(1.2) * Math.cos(a) * 1.0, chrome, 0, 1.2 + Math.PI / 2, Math.PI / 2); }
+            var hx = dx - Math.sin(1.2) * 0.25, hz = dz - Math.cos(1.2) * 0.25;
+            Kt.ring(0.32, 0.025, hx, 1.5, hz, chrome, 0, 1.2);
+            for (k = 0; k < 3; k++) { var b = k / 3 * Math.PI; Kt.rod([hx + Math.cos(1.2) * Math.cos(b) * 0.32, 1.5 + Math.sin(b) * 0.32, hz - Math.sin(1.2) * Math.cos(b) * 0.32], [hx - Math.cos(1.2) * Math.cos(b) * 0.32, 1.5 - Math.sin(b) * 0.32, hz + Math.sin(1.2) * Math.cos(b) * 0.32], 0.02, chrome); }
+            Kt.cyl(0.07, 0.07, 0.06, hx, 1.5, hz, gold, Math.PI / 2, 1.2, 12);
+            /* inside the vault mouth: shelves of boxes catching a little light */
+            for (k = 0; k < 3; k++) { Kt.box(0.9, 0.02, 0.3, vu - 0.1, 1.0 + k * 0.45, vv + 0.2, steel); for (j = 0; j < 4; j++) { Kt.box(0.16, 0.12, 0.2, vu - 0.45 + j * 0.22, 1.08 + k * 0.45, vv + 0.2, [velvet, 0x2a1a10, 0x3a3a40][(j + k) % 3]); } }
+            /* the grandfather clock and a wall of clocks */
+            var gu = 2.6, gv = D - 0.6;
+            Kt.box(0.55, 2.2, 0.35, gu, 1.1, gv, walnut); Kt.box(0.6, 0.12, 0.4, gu, 2.25, gv, 0x2a1810);
+            Kt.cyl(0.2, 0.2, 0.02, gu, 1.85, gv - 0.18, 0xe8e0c8, Math.PI / 2, 0, 18); Kt.ring(0.2, 0.012, gu, 1.85, gv - 0.19, gold, 0, 0);
+            Kt.rod([gu, 1.6, gv - 0.18], [gu, 0.9, gv - 0.18], 0.006, gold); Kt.cyl(0.08, 0.08, 0.02, gu, 0.9, gv - 0.18, gold, Math.PI / 2, 0, 14);
+            for (k = 0; k < 7; k++) { var ku = 3.6 + (k % 4) * 0.55, ky = 1.6 + Math.floor(k / 4) * 0.6 + (k % 2) * 0.1, r = 0.14 + hsh(k) * 0.08; Kt.cyl(r, r, 0.04, ku, ky, D - 0.4, [walnut, gold, 0x2a1810][k % 3], Math.PI / 2, 0, 16); Kt.cyl(r * 0.8, r * 0.8, 0.01, ku, ky, D - 0.43, 0xe8e0c8, Math.PI / 2, 0, 16); Kt.box(0.006, r * 0.6, 0.004, ku, ky + r * 0.2, D - 0.44, 0x1c1c20); }
+            /* the watchmaker's bench: high, tiny drawers, a lamp, the loupe and movements */
+            var wu = W / 2 - 1.6, wv = D - 2.6;
+            Kt.box(1.6, 0.05, 0.6, wu, 1.05, wv, 0x3a2414); Kt.box(1.6, 1.0, 0.04, wu, 0.55, wv + 0.28, walnut);
+            for (k = 0; k < 2; k++) { Kt.box(0.05, 1.05, 0.55, wu + (k ? 0.78 : -0.78), 0.525, wv, walnut); }
+            for (k = 0; k < 24; k++) { Kt.box(0.18, 0.1, 0.02, wu - 0.6 + (k % 6) * 0.24, 1.2 + Math.floor(k / 6) * 0.12, wv + 0.29, 0x5a3418); Kt.cyl(0.008, 0.008, 0.02, wu - 0.6 + (k % 6) * 0.24, 1.2 + Math.floor(k / 6) * 0.12, wv + 0.27, gold, Math.PI / 2, 0, 6); }
+            Kt.rod([wu + 0.6, 1.08, wv + 0.1], [wu + 0.6, 1.55, wv + 0.1], 0.01, chrome); Kt.rod([wu + 0.6, 1.55, wv + 0.1], [wu + 0.3, 1.5, wv - 0.05], 0.01, chrome); Kt.cyl(0.04, 0.09, 0.1, wu + 0.28, 1.45, wv - 0.07, 0x2a4a3a, 0, 0, 12);
+            for (k = 0; k < 4; k++) { Kt.cyl(0.025, 0.025, 0.008, wu - 0.3 + k * 0.12, 1.08, wv - 0.05, k % 2 ? gold : chrome, 0, 0, 12); }
+            Kt.box(0.3, 0.02, 0.3, wu + 0.05, 1.08, wv - 0.05, 0xe8e4da);
+            Kt.cyl(0.18, 0.18, 0.04, wu, 0.65, wv - 0.6, 0x2a1a10, 0, 0, 12); Kt.cyl(0.025, 0.025, 0.63, wu, 0.32, wv - 0.6, chrome, 0, 0, 8);
+            /* the chandelier: a gold ring of crystal drops */
+            Kt.rod([0, H - 0.05, 6.0], [0, H - 0.7, 6.0], 0.012, gold);
+            for (j = 0; j < 2; j++) { Kt.ring(0.55 - j * 0.25, 0.015, 0, H - 0.75 - j * 0.15, 6.0, gold, Math.PI / 2, 0); for (k = 0; k < 16 - j * 6; k++) { var ca = k / (16 - j * 6) * Math.PI * 2; Kt.add(new THREE.OctahedronGeometry(0.035), 0xf0f0f8, Math.cos(ca) * (0.55 - j * 0.25), H - 0.85 - j * 0.15, 6.0 + Math.sin(ca) * (0.55 - j * 0.25)); } }
+            /* the mirror and velvet bench by the window */
+            Kt.box(0.04, 1.6, 0.9, -W / 2 + 0.4, 1.6, 2.2, gold); Kt.box(0.02, 1.5, 0.8, -W / 2 + 0.43, 1.6, 2.2, 0x8a9aa8);
+            Kt.box(1.2, 0.08, 0.45, -4.6, 0.48, 2.2, 0x4a1a3a); for (k = 0; k < 4; k++) { Kt.cyl(0.025, 0.02, 0.45, -5.1 + (k % 2) * 1.0, 0.22, 2.0 + Math.floor(k / 2) * 0.4, gold, 0, 0, 8); }
+            /* a pedestal in the window with a single ring under a little dome-less spot */
+            for (k = 0; k < 3; k++) { Kt.cyl(0.18, 0.18, 0.8 + k * 0.2, 2.2 + k * 1.2, 0.4 + k * 0.1, 0.9, k % 2 ? walnut : 0x2a1810, 0, 0, 14); Kt.cyl(0.14, 0.14, 0.02, 2.2 + k * 1.2, 0.81 + k * 0.2, 0.9, velvet, 0, 0, 14); Kt.ring(0.04, 0.008, 2.2 + k * 1.2, 0.86 + k * 0.2, 0.9, gold, 0, 0); Kt.add(new THREE.OctahedronGeometry(0.02), 0xf0f4ff, 2.2 + k * 1.2, 0.9 + k * 0.2, 0.9); }
+        });
+        this._fig(F, cu, cv + 0.9, 0, 'stand', { coat: 0x1c1c20, shirt: 0xe8e4da, tie: 0x6a1a2a, trousers: 0x1c1c20, noHat: true, skin: 0xd8a882, hair: 0x8a8a8a }, 0);
+        this._fig(F, W / 2 - 1.6, D - 3.2, 0, 'seated', { coat: 0x3a3a3e, shirt: 0xe8e4da, tie: 0x2a2a4a, trousers: 0x2a2a2e, noHat: true, skin: 0xd0a07c, hair: 0xd8d0c0 }, 0.38);
+        this._fig(F, -4.9, 2.4, Math.PI / 2, 'stand', { coat: 0x2a4a6a, female: true, noHat: true, trousers: 0x2a2a2a, skin: 0xe0b08a, hair: 0x1c1410 }, 0);
+        this._fig(F, -4.5, 3.6, Math.PI / 2 + 0.6, 'stand', { coat: 0x2a2a30, shirt: 0xe8e4da, tie: 0x8a2a22, trousers: 0x2a2a30, hat: 0x2f3438, skin: 0xd8a882 }, 0);
     };
 })();
 
