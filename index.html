@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v350';
+SV.BUILDNO = 'v351';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -38640,7 +38640,7 @@ var Landmarks = {
         F.d(6.14, 0.14, 7.14, 0, 2.72, -4, RED); F.d(6.15, 0.08, 7.15, 0, 3.3, -4, CHR); F.d(6.13, 0.12, 7.13, 0, 0, -4, RED);
         for (var mu = -1.5; mu <= 1.5; mu += 1.5) { F.d(0.07, 1.5, 0.08, mu, 1.15, -0.47, CHR); }
         var kp = F.p(0, -0.43);
-        this.sign([' '], { x: kp[0], y: 1.9, z: kp[1], yaw: F.yaw, w: 6.0, h: 1.48, fg: '#ffe8b0', bg: '#6a6458', day: 0.3, noBack: true, draw: function (g, W2, H) {
+        this.sign([' '], { x: kp[0], y: 1.9, z: kp[1], yaw: F.yaw, w: 6.0, h: 1.48, crisp: true, fg: '#ffe8b0', bg: '#6a6458', day: 0.3, noBack: true, draw: function (g, W2, H) {
             var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#8a846c'); gr.addColorStop(0.6, '#6a6252'); gr.addColorStop(1, '#4a4238'); g.fillStyle = gr; g.fillRect(0, 0, W2, H);
             var cw = W2 / 9; for (var c = 0; c < 8; c++) { g.fillStyle = c % 2 ? '#d8cca8' : '#c8bc98'; g.fillRect(cw * 0.55 + c * cw, H * 0.08, cw * 0.82, H * 0.16); g.fillStyle = '#a83028'; g.fillRect(cw * 0.55 + c * cw, H * 0.08, cw * 0.82, H * 0.035); }
             g.fillStyle = '#7a7e80'; g.fillRect(W2 * 0.05, H * 0.4, W2 * 0.36, H * 0.22); g.fillStyle = '#2a2a2a'; g.fillRect(W2 * 0.06, H * 0.56, W2 * 0.34, H * 0.04);
@@ -38654,7 +38654,7 @@ var Landmarks = {
             g.fillStyle = '#f4ecd8'; for (var b = 0; b < 4; b++) { g.fillRect(W2 * (0.12 + b * 0.05), H * 0.66, W2 * 0.035, H * 0.06); }
             g.fillStyle = '#1c1c1e'; for (var v = 1; v < 4; v++) { g.fillRect(W2 * v / 4 - 3, 0, 6, H * 0.72); }
         } });
-        this.sign([' '], { x: kp[0], y: 3.0, z: kp[1] + F.nz * 0.04, yaw: F.yaw, w: 3.6, h: 0.9, fg: '#f4ecd8', bg: '#1c1c1e', day: 0.2, noBack: true, draw: function (g, W2, H) {
+        this.sign([' '], { x: kp[0], y: 3.0, z: kp[1] + F.nz * 0.04, yaw: F.yaw, w: 3.6, h: 0.9, crisp: true, fg: '#f4ecd8', bg: '#1c1c1e', day: 0.2, noBack: true, draw: function (g, W2, H) {
             g.fillStyle = '#a89c80'; g.fillRect(0, 0, W2, H); g.fillStyle = '#a02a22'; g.fillRect(0, 0, W2, H * 0.3); g.fillStyle = '#3ab4b0'; g.fillRect(0, H * 0.3, W2, H * 0.04); g.fillRect(0, H - 6, W2, 6);
             g.fillStyle = '#fff2c8'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic bold ' + Math.round(H * 0.22) + 'px Georgia, serif'; g.fillText('Order Here', W2 / 2, H * 0.155);
             var items = [['HAMBURGER', '25\u00a2'], ['CHEESEBURGER', '30\u00a2'], ['HOT DOG', '20\u00a2'], ['FRENCH FRIES', '15\u00a2'], ['MALTS & SHAKES', '15\u00a2'], ['ROOT BEER', '10\u00a2']];
@@ -39460,7 +39460,7 @@ var Landmarks = {
                 L.sign([' '], { x: wp[0], y: 1.75, z: wp[1], yaw: F.yaw, w: a - b, h: 2.1, fg: '#ffe8b0', bg: '#5a3e28', day: 0.45, noBack: true, draw: dining }); }
             F.b(1.9, 2.8, 0.1, 0, 0, fr + 0.13, 0x2a1a10, P); F.b(1.4, 2.4, 0.08, 0, 0.05, fr + 0.18, 0x7a1e1a, P); F.b(0.9, 1.0, 0.04, 0, 1.2, fr + 0.23, 0x26303a, { solid: false, surface: 'glass' }); F.b(0.06, 0.06, 0.06, 0.5, 1.05, fr + 0.25, BR, P);
             var vp = F.p(0, F.half + 1.22);
-            L.sign([' '], { x: vp[0], y: 3.0, z: vp[1], yaw: F.yaw, w: F.wide - 4, h: 0.45, fg: '#f0ece0', bg: '#2e5a3a', noBack: true, draw: function (g, W2, H) {
+            L.sign([' '], { x: vp[0], y: 3.0, z: vp[1], yaw: F.yaw, w: F.wide - 4, h: 0.45, crisp: true, cw: Math.min(2048, Math.round(96 * (F.wide - 4) / 0.45)), ch: 96, fg: '#f0ece0', bg: '#2e5a3a', noBack: true, draw: function (g, W2, H) {
                 g.clearRect(0, 0, W2, H); g.fillStyle = '#2e5a3a'; g.fillRect(0, 0, W2, H * 0.62); var sc = Math.round(W2 / 40); for (var k = 0; k < sc; k++) { g.beginPath(); g.arc((k + 0.5) * W2 / sc, H * 0.6, W2 / sc / 2, 0, Math.PI); g.fill(); }
                 g.fillStyle = '#f0ece0'; g.font = 'italic bold ' + Math.round(Math.min(H * 0.4, W2 / 34)) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText("Rosalie's  \u00b7  Cucina Siciliana  \u00b7  Jazz Nightly", W2 / 2, H * 0.34); } });
             for (q = 0; q < 2; q++) { var tp = F.p(-W / 2 + 2.2 + q * 2.2, F.half + 1.7);
@@ -39468,7 +39468,7 @@ var Landmarks = {
                 L.cyl(0.035, 0.22, tp[0] + 0.08, 0.76, tp[1], 0x1e4a22, 6, 'paint', false);
                 for (var c = -1; c <= 1; c += 2) { var cp = F.p(-W / 2 + 2.2 + q * 2.2 + c * 0.6, F.half + 1.7); L.deco(0.38, 0.05, 0.38, cp[0], 0.45, cp[1], 0x2a2a2c); L.deco(0.04, 0.45, 0.04, cp[0], 0, cp[1], 0x2a2a2c); } }
             var cb = F.p(W / 2 - 2.0, F.half + 1.5);
-            L.sign([' '], { x: cb[0], y: 0.85, z: cb[1], yaw: F.yaw, w: 0.7, h: 0.95, fg: '#f0ece0', bg: '#1e2420', draw: function (g, W2, H) {
+            L.sign([' '], { x: cb[0], y: 0.85, z: cb[1], yaw: F.yaw, w: 0.7, h: 0.95, crisp: true, cw: 224, ch: 304, fg: '#f0ece0', bg: '#1e2420', draw: function (g, W2, H) {
                 g.fillStyle = '#6a4a2a'; g.fillRect(0, 0, W2, H); g.fillStyle = '#1e2420'; g.fillRect(8, 8, W2 - 16, H - 16); g.fillStyle = '#f0ece0'; g.textAlign = 'center'; g.font = 'bold ' + Math.round(W2 * 0.14) + 'px Georgia, serif';
                 g.fillText('JAZZ', W2 / 2, H * 0.28); g.fillText('TONIGHT', W2 / 2, H * 0.44); g.font = Math.round(W2 * 0.09) + 'px Georgia, serif'; g.fillText('The Sal Monte', W2 / 2, H * 0.62); g.fillText('Trio', W2 / 2, H * 0.73); g.fillStyle = '#ffd24a'; g.fillText('9 PM', W2 / 2, H * 0.87); } });
             for (q = -1; q <= 1; q += 2) { var lg = F.p(W / 2 - 2.0 + q * 0.3, F.half + 1.45); L.deco(0.05, 0.4, 0.05, lg[0], 0, lg[1], 0x6a4a2a); }
@@ -39614,7 +39614,7 @@ var Landmarks = {
             for (q = 0; q < 2; q++) { F.b(2.0, 0.18, 0.4 + q * 0.4, ou, q * 0.18, fr + 0.2 + (1 - q) * 0.2, 0x8a8478, P); }
             L.sign(['OFFICE'], { x: op[0], y: 3.0, z: op[1], yaw: F.yaw, w: 1.6, h: 0.42, fg: '#f0ece0', bg: '#2a3a4a', noBack: true, day: 0.7 });
             var gp = F.p(-2, fr + 0.03);
-            L.sign([' '], { x: gp[0], y: 8.2, z: gp[1], yaw: F.yaw, w: 22, h: 3.2, fg: '#f0ece0', bg: '#4a3a2e', noBack: true, day: 0.35, paint: true, draw: function (g2, W2, H) {
+            L.sign([' '], { x: gp[0], y: 8.2, z: gp[1], yaw: F.yaw, w: 22, h: 3.2, crisp: true, cw: 880, ch: 128, fg: '#f0ece0', bg: '#4a3a2e', noBack: true, day: 0.35, paint: true, draw: function (g2, W2, H) {
                 g2.clearRect(0, 0, W2, H); g2.fillStyle = 'rgba(52,44,36,0.8)'; g2.fillRect(0, 0, W2, H); g2.fillStyle = 'rgba(232,224,200,0.78)'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
                 g2.font = 'bold ' + Math.round(Math.min(H * 0.42, W2 / 14)) + 'px Georgia, serif'; g2.fillText('MALDERA IMPORT CO.', W2 / 2, H * 0.36); g2.fillStyle = 'rgba(216,170,90,0.75)'; g2.font = 'bold ' + Math.round(Math.min(H * 0.17, W2 / 34)) + 'px Georgia, serif'; g2.fillText('COFFEE  \u00b7  BANANAS  \u00b7  OLIVE OIL  \u00b7  EST. 1922', W2 / 2, H * 0.78);
                 g2.fillStyle = 'rgba(138,122,100,0.35)'; for (var k = 0; k < 40; k++) { g2.fillRect((k * 97) % W2, (k * 53) % H, 18 + (k % 5) * 9, 4); } } });
@@ -39646,7 +39646,7 @@ var Landmarks = {
                 F.b(1.9, 0.14, 0.24, wu, wy - 0.14, fr + 0.1, ST, P); } }
             /* the brewhouse window */
             var ku = -BW / 4, kp = F.p(ku, fr + 0.06);
-            L.sign([' '], { x: kp[0], y: 2.5, z: kp[1], yaw: F.yaw, w: 8, h: 3.8, fg: '#ffe0a0', bg: '#2a2018', day: 0.5, noBack: true, draw: function (g, W, H) {
+            L.sign([' '], { x: kp[0], y: 2.5, z: kp[1], yaw: F.yaw, w: 8, h: 3.8, cw: 512, ch: 243, fg: '#ffe0a0', bg: '#2a2018', day: 0.5, noBack: true, draw: function (g, W, H) {
                 var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#f0d090'); gr.addColorStop(1, '#a07040'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
                 for (var c = 0; c < 3; c++) { var cx = W * (c + 0.5) / 3, cg = g.createLinearGradient(cx - 50, 0, cx + 50, 0); cg.addColorStop(0, '#6a3418'); cg.addColorStop(0.45, '#e8964a'); cg.addColorStop(1, '#7a3a1a'); g.fillStyle = cg;
                     g.beginPath(); g.moveTo(cx - 48, H); g.lineTo(cx - 48, H * 0.5); g.quadraticCurveTo(cx, H * 0.08, cx + 48, H * 0.5); g.lineTo(cx + 48, H); g.fill(); g.fillStyle = '#5a2a14'; g.fillRect(cx - 4, 0, 8, H * 0.2); }
@@ -39789,7 +39789,7 @@ var Landmarks = {
             SV.util.mergeGroup(g, new THREE.MeshLambertMaterial({ vertexColors: true })); World.scene.add(g);
             var tp = F.p(gu + 1.0, gv + 0.06);
             L.sign(['U.S. PROPERTY', 'NO TRESPASSING'], { x: tp[0], y: 2.25, z: tp[1], yaw: F.yaw, w: 0.95, h: 0.55, fg: '#1a1a1a', fg2: '#8a1e1a', bg: '#c8c0a8', edge: '#5a2a1e', noBack: true, day: 0.6, paint: true });
-            L.sign([' '], { x: mk[0], y: 1.62, z: mk[1], yaw: F.yaw, w: 1.0, h: 0.85, fg: '#d8dcd0', bg: '#2a3430', day: 0.7, paint: true, draw: function (g2, W2, H) {
+            L.sign([' '], { x: mk[0], y: 1.62, z: mk[1], yaw: F.yaw, w: 1.0, h: 0.85, crisp: true, cw: 400, ch: 340, fg: '#d8dcd0', bg: '#2a3430', day: 0.7, paint: true, draw: function (g2, W2, H) {
                 g2.fillStyle = '#2e3a34'; g2.fillRect(0, 0, W2, H); g2.strokeStyle = '#b8bcb0'; g2.lineWidth = 6; g2.strokeRect(8, 8, W2 - 16, H - 16);
                 g2.fillStyle = '#d8dcd0'; g2.textAlign = 'center'; g2.font = 'bold ' + Math.round(H * 0.13) + 'px Georgia, serif'; g2.fillText('FORT HALCYON', W2 / 2, H * 0.22);
                 g2.font = 'bold ' + Math.round(H * 0.078) + 'px Georgia, serif';
@@ -40027,7 +40027,7 @@ var Landmarks = {
                 [-6.6, -2.2, 2.2, 6.6].forEach(function (o) { W(false, gate + o, 3.25, 1.5, 0.55, 6.5, 0.22, 0xf0ece0); W(false, gate + o, 6.6, 1.52, 0.8, 0.25, 0.28, 0x7a1e22); W(false, gate + o, 0.15, 1.52, 0.75, 0.3, 0.28, 0x8a3a2a); });
                 W(false, gate, 4.95, 1.48, 13.6, 0.2, 0.18, 0x7a1e22);
                 [-9.2, 9.2].forEach(function (o) {
-                    self.sign([' '], { x: x0 - 0.3, y: 1.9, z: gate + o, yaw: -Math.PI / 2, w: 1.55, h: 1.05, fg: '#ffffff', bg: '#3a3e42', day: 0.3, noBack: true, draw: function (g2, W2, H) { g2.fillStyle = '#4a4a44'; g2.fillRect(0, 0, W2, H); g2.fillStyle = '#c89a78'; g2.beginPath(); g2.arc(W2 * 0.5, H * 0.45, H * 0.16, 0, 6.283); g2.fill(); g2.fillStyle = '#2a2a2a'; g2.fillRect(W2 * 0.36, H * 0.24, W2 * 0.28, H * 0.08); g2.fillStyle = '#e8e0c8'; g2.fillRect(W2 * 0.3, H * 0.62, W2 * 0.4, H * 0.38); g2.fillStyle = '#d8ccb0'; g2.fillRect(0, H * 0.82, W2, H * 0.18); g2.fillStyle = '#b8322a'; g2.fillRect(W2 * 0.1, H * 0.84, W2 * 0.12, H * 0.08); } });
+                    self.sign([' '], { x: x0 - 0.3, y: 1.9, z: gate + o, yaw: -Math.PI / 2, w: 1.55, h: 1.05, crisp: true, cw: 372, ch: 252, fg: '#ffffff', bg: '#3a3e42', day: 0.3, noBack: true, draw: function (g2, W2, H) { g2.fillStyle = '#4a4a44'; g2.fillRect(0, 0, W2, H); g2.fillStyle = '#c89a78'; g2.beginPath(); g2.arc(W2 * 0.5, H * 0.45, H * 0.16, 0, 6.283); g2.fill(); g2.fillStyle = '#2a2a2a'; g2.fillRect(W2 * 0.36, H * 0.24, W2 * 0.28, H * 0.08); g2.fillStyle = '#e8e0c8'; g2.fillRect(W2 * 0.3, H * 0.62, W2 * 0.4, H * 0.38); g2.fillStyle = '#d8ccb0'; g2.fillRect(0, H * 0.82, W2, H * 0.18); g2.fillStyle = '#b8322a'; g2.fillRect(W2 * 0.1, H * 0.84, W2 * 0.12, H * 0.08); } });
                     for (var b = 0; b < 7; b++) { K.rod([x0 - 0.36, 1.38, gate + o - 0.72 + b * 0.24], [x0 - 0.36, 2.42, gate + o - 0.72 + b * 0.24], 0.012, 0x3a3a38); }
                     K.box(0.7, 0.12, 2.0, x0 - 0.55, 2.62, gate + o, 0x7a1e22, 0, 0, 0.25);
                 });
@@ -40174,7 +40174,7 @@ var Landmarks = {
             var W = F.wide - 4, fr = F.half - 2, P = { solid: false, surface: 'paint' }, GL = { solid: false, surface: 'glass' }, q, lu = -W / 2 + 5.2;
             F.b(W + 0.1, 0.55, 0.12, 0, 5.9, fr + 0.06, 0x2a4a8a, P); F.b(W + 0.4, 0.3, 0.5, 0, 6.85, fr + 0.15, 0xc8ccc8, P);
             var lp = F.p(lu, fr + 0.05);
-            L.sign([' '], { x: lp[0], y: 1.83, z: lp[1], yaw: F.yaw, w: 9.4, h: 3.15, fg: '#ffffff', bg: '#c8d0d0', day: 0.35, noBack: true, draw: function (g, W2, H) {
+            L.sign([' '], { x: lp[0], y: 1.83, z: lp[1], yaw: F.yaw, w: 9.4, h: 3.15, crisp: true, cw: 382, ch: 128, fg: '#ffffff', bg: '#c8d0d0', day: 0.35, noBack: true, draw: function (g, W2, H) {
                 var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#8a846c'); gr.addColorStop(0.62, '#5e5a4a'); gr.addColorStop(0.63, '#3a3026'); gr.addColorStop(1, '#241e18'); g.fillStyle = gr; g.fillRect(0, 0, W2, H);
                 g.fillStyle = 'rgba(255,250,220,0.8)'; for (var cl = 0; cl < 5; cl++) { g.fillRect(30 + cl * (W2 - 60) / 4 - 20, 8, 40, 4); }
                 g.fillStyle = '#2a4a8a'; g.beginPath(); g.arc(W2 * 0.3, H * 0.33, H * 0.2, 0, 6.283); g.fill(); g.fillStyle = '#f0ece0'; g.font = 'bold ' + Math.round(H * 0.3) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('6', W2 * 0.3, H * 0.35);
@@ -40188,7 +40188,7 @@ var Landmarks = {
             F.b(10.4, 0.25, 3.2, lu, 3.4, fr + 1.6, 0xf0f0ec, P); F.b(10.5, 0.3, 0.08, lu, 3.35, fr + 3.2, 0x2a4a8a, P);
             for (q = -1; q <= 1; q += 2) { var pc = F.p(lu + q * 4.4, fr + 2.9); L.cyl(0.08, 3.4, pc[0], 0, pc[1], 0xd8dce0, 8, 'paint', false); }
             var pu = W / 2 - 2.5; F.b(1.0, 11.5, 3.2, pu, 0, fr + 1.0, 0xf0f0ec, { surface: 'paint' });
-            for (q = -1; q <= 1; q += 2) { var sp = F.p(pu + q * 0.52, fr + 1.0); L.sign([' '], { x: sp[0], y: 7.4, z: sp[1], yaw: F.yaw - q * Math.PI / 2, w: 3.0, h: 3.0, fg: '#ffffff', bg: '#2a4a8a', noBack: true, draw: function (g, W2, H) { g.clearRect(0, 0, W2, H); g.fillStyle = '#f0f0ec'; g.fillRect(0, 0, W2, H); g.fillStyle = '#2a4a8a'; g.beginPath(); g.arc(W2 / 2, H / 2, H * 0.46, 0, 6.283); g.fill(); g.fillStyle = '#ffffff'; g.font = 'bold ' + Math.round(H * 0.7) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('6', W2 / 2, H / 2 + 4); } }); }
+            for (q = -1; q <= 1; q += 2) { var sp = F.p(pu + q * 0.52, fr + 1.0); L.sign([' '], { x: sp[0], y: 7.4, z: sp[1], yaw: F.yaw - q * Math.PI / 2, w: 3.0, h: 3.0, crisp: true, cw: 320, ch: 320, fg: '#ffffff', bg: '#2a4a8a', noBack: true, draw: function (g, W2, H) { g.clearRect(0, 0, W2, H); g.fillStyle = '#f0f0ec'; g.fillRect(0, 0, W2, H); g.fillStyle = '#2a4a8a'; g.beginPath(); g.arc(W2 / 2, H / 2, H * 0.46, 0, 6.283); g.fill(); g.fillStyle = '#ffffff'; g.font = 'bold ' + Math.round(H * 0.7) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('6', W2 / 2, H / 2 + 4); } }); }
             var du = W / 2 - 6.5; F.b(2.4, 3.0, 0.1, du, 0, fr + 0.05, 0x3a3e44, P); F.b(2.8, 0.25, 0.2, du, 3.0, fr + 0.1, 0xc8ccc8, P);
             var dp = F.p(du, fr + 0.12); L.sign(['STUDIO A'], { x: dp[0], y: 3.5, z: dp[1], yaw: F.yaw, w: 2.2, h: 0.5, fg: '#f0f0ec', bg: '#2a4a8a', noBack: true });
             var rl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.12), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); var rp = F.p(du, fr + 0.2); rl.position.set(rp[0], 4.15, rp[1]); rl.rotation.y = F.yaw; World.scene.add(rl);
@@ -40233,7 +40233,7 @@ var Landmarks = {
                 var dp = F.p(q * 0.68, fr + 0.39); City._staticMesh(new THREE.CircleGeometry(0.22, 14), glow, dp[0], 1.85, dp[1], 1, 1, 1, 0, F.yaw, 0, 'glass', false);
                 City._staticMesh(new THREE.TorusGeometry(0.24, 0.035, 5, 16), L._m(0xd8dce0), dp[0], 1.85, dp[1], 1, 1, 1, 0, F.yaw, 0, 'paint', false);
                 var gp = F.p(q * 3.4, fr + 0.06);
-                L.sign([' '], { x: gp[0], y: 1.7, z: gp[1], yaw: F.yaw, w: 1.8, h: 2.8, fg: '#ffffff', bg: '#c8e0dc', day: 0.5, noBack: true, draw: function (g, W2, H) {
+                L.sign([' '], { x: gp[0], y: 1.7, z: gp[1], yaw: F.yaw, w: 1.8, h: 2.8, cw: 230, ch: 358, fg: '#ffffff', bg: '#c8e0dc', day: 0.5, noBack: true, draw: function (g, W2, H) {
                     g.fillStyle = '#8ab8b0'; g.fillRect(0, 0, W2, H); for (var gx = 0; gx < 5; gx++) { for (var gy = 0; gy < 8; gy++) { var gg = g.createRadialGradient(W2 * (gx + 0.5) / 5, H * (gy + 0.5) / 8, 2, W2 * (gx + 0.5) / 5, H * (gy + 0.5) / 8, 20); gg.addColorStop(0, '#e0f4f0'); gg.addColorStop(1, '#7aa8a0'); g.fillStyle = gg; g.fillRect(W2 * gx / 5 + 3, H * gy / 8 + 3, W2 / 5 - 6, H / 8 - 6); } } } });
                 F.b(2.1, 0.18, 0.3, q * 3.4, 3.1, fr + 0.15, 0xd8dce0, P);
                 for (i = 0; i < 4; i++) { var u = q * (6.4 + i * (BW / 2 - 7.6) / 3), wp = F.p(u, fr + 0.04);
@@ -40853,7 +40853,7 @@ var Landmarks = {
         if (this._mlGlow) { this._mlGlow.emissiveIntensity = 0.05 + n * 0.9; }   /* v345 */
         if (this._chGlow) { this._chGlow.emissiveIntensity = 0.04 + n * 0.85; }   /* v348 */
         if (this._opLamp) { this._opLamp.emissiveIntensity = 0.03 + n * 0.8; }   /* v349 */
-        if (this._moGlow) { this._moGlow.emissiveIntensity = 0.02 + n * 0.55; }   /* v350 */
+        if (this._moGlow) { this._moGlow.emissiveIntensity = 0.02 + n * 0.36; }   /* v350 */
         if (this._magGlow) { this._magGlow[0].emissiveIntensity = 0.1 + n * 0.9; this._magGlow[1].emissiveIntensity = 0.15 + n * 0.85; }   /* v329 */
         this._animate(dt, h, n);
         this._crowd(dt, h, wd);
