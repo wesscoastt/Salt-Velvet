@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v326';
+SV.BUILDNO = 'v327';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -14713,6 +14713,10 @@ var Tex = {
         if (surf === 'plaster') { return [L.roof, L.stucco]; }
         if (surf === 'paint') { return [L.none, L.none]; }
         if (surf === 'poured') { return [L.concrete, L.concrete]; }   /* v326: slip-formed concrete, never a wall mix */
+        if (surf === 'stone') { return [L.stone, L.stone]; }           /* v327 */
+        if (surf === 'stucco') { return [L.roof, L.stucco]; }
+        if (surf === 'roof') { return [L.roof, L.roof]; }
+        if (sy > 1.8 && sy < 7 && Math.min(sx, sz) < 0.5 && Math.max(sx, sz) < 5 && l < 0.25) { return [L.planks, L.planks]; }   /* a door */
         var brickish = h < 0.1 && s > 0.28 && l < 0.52 && l > 0.18;
         if (surf === 'wood') {
             if (flat) { return [L.planks, L.planks]; }
@@ -39212,7 +39216,7 @@ var Landmarks = {
         var spx = alongX ? hx : hx - 4.5, spz = alongX ? hz - 6 : hz, sp = new THREE.CylinderGeometry(0.35, 0.35, 1, 10); sp.translate(0, 0.5, 0);
         City._staticMesh(sp, this._m(0x5a4a3a), spx, 20, spz, 1, 18, 1, alongX ? -0.6 : 0, 0, alongX ? 0 : 0.6, 'metal', true);
         for (var gl = 0; gl < 4; gl++) { this.deco(0.3, 4, 0.3, hx + (alongX ? -4 - gl * 0.01 : (gl < 2 ? -4.2 : 4.2)), 40, hz + (alongX ? (gl < 2 ? -5.2 : 5.2) : -4 - gl * 0.01), 0x5a4a3a); }
-        this.deco(alongX ? S[2] - 6 : 3, 2.4, alongX ? 3 : S[3] - 6, S[0] - (alongX ? 3 : 0), 34.6, S[1] - (alongX ? 0 : 3), 0xa89c88);
+        World.addBox(alongX ? S[2] - 6 : 3, 2.4, alongX ? 3 : S[3] - 6, S[0] - (alongX ? 3 : 0), 34.6, S[1] - (alongX ? 0 : 3), this._m(0xa89c88), { solid: false, surface: 'poured' });
         this.sign(['WHARF 9 GRAIN'], { x: hx, y: 42, z: hz - 5.1, yaw: Math.PI, w: 7.6, h: 1.8, fg: '#f0ece0', bg: '#6a5a4a', edge: '#f0ece0', day: 0.6, noBack: true });
         this.spot(hx - 5, hz - 7, Math.PI, [6, 18], 'stand'); this.group(hx - 9, hz - 8, 3, 1, [6, 7], 'talk'); this.group(hx - 9, hz - 8, 3, 1, [14, 15], 'talk');
         this.poi(S[0], S[1], 'ind', 'WHARF 9 GRAIN ELEVATOR');
@@ -39267,7 +39271,7 @@ var Landmarks = {
 
         /* FORT HALCYON: an old battery, gun pits, half fallen in */
         S = this.SITES.fort;
-        this.box(S[2], 3, S[3], S[0], 0, S[1], 0x8a8a7e, { surface: 'concrete' });
+        this.box(S[2], 3, S[3], S[0], 0, S[1], 0x8a8a7e, { surface: 'poured' });
         /* The battery as the Army left it: the earth cover gone to grass on
            top, three gun pits facing the channel - one still holding its gun
            on the pivot, rust-red, one empty, one fallen in - the fire-control
