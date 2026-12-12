@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v345';
+SV.BUILDNO = 'v346';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -39875,6 +39875,42 @@ var Landmarks = {
             self.sign(['TICKETS'], { x: x0 - 0.34, y: 3.0, z: gate + 9.2, yaw: -Math.PI / 2, w: 2.0, h: 0.55, fg: '#f0ece0', bg: '#7a1e22' });
             self.sign(['TONIGHT 7:30', 'BUCCANEERS vs CORPUS CRABS'], { x: x0 - 0.3, y: 1.6, z: gate + 15, yaw: -Math.PI / 2, w: 3.4, h: 1.5, fg: '#2a2a2a', fg2: '#b8322a', bg: '#e8e0c8' });
             self.sign(['LADIES NIGHT', 'FRIDAY \u00b7 25\u00a2'], { x: x0 - 0.3, y: 1.6, z: gate - 15, yaw: -Math.PI / 2, w: 3.4, h: 1.5, fg: '#7a1e22', fg2: '#2a2a2a', bg: '#e8e0c8' });
+            (function () {   /* v346 */
+                var concourse = function (g2, W2, H) {
+                    var sk = g2.createLinearGradient(0, 0, 0, H * 0.4); sk.addColorStop(0, '#6a8aa8'); sk.addColorStop(1, '#8aa0b0'); g2.fillStyle = sk; g2.fillRect(0, 0, W2, H * 0.4);
+                    g2.fillStyle = '#4a5a3a'; g2.fillRect(0, H * 0.22, W2, H * 0.1); for (var r = 0; r < 5; r++) { g2.fillStyle = r % 2 ? '#2e5a3a' : '#3a6a4a'; g2.fillRect(0, H * (0.2 + r * 0.02), W2, H * 0.012); }
+                    g2.fillStyle = '#4a7a3a'; g2.fillRect(0, H * 0.32, W2, H * 0.1); g2.fillStyle = '#a8844a'; g2.beginPath(); g2.moveTo(W2 * 0.3, H * 0.42); g2.lineTo(W2 * 0.5, H * 0.34); g2.lineTo(W2 * 0.7, H * 0.42); g2.fill();
+                    var gr = g2.createLinearGradient(0, H * 0.42, 0, H); gr.addColorStop(0, '#5a5650'); gr.addColorStop(1, '#3a3834'); g2.fillStyle = gr; g2.fillRect(0, H * 0.42, W2, H * 0.58);
+                    g2.fillStyle = '#2a2826'; g2.fillRect(0, H * 0.4, W2, H * 0.03); g2.fillRect(W2 * 0.06, H * 0.38, W2 * 0.05, H * 0.3); g2.fillRect(W2 * 0.89, H * 0.38, W2 * 0.05, H * 0.3);
+                    var pen = ['#b8322a', '#f0ece0', '#2e5a3a', '#e8c832']; for (var p = 0; p < 9; p++) { g2.fillStyle = pen[p % 4]; g2.beginPath(); g2.moveTo(W2 * p / 9, H * 0.44); g2.lineTo(W2 * (p + 1) / 9, H * 0.44); g2.lineTo(W2 * (p + 0.5) / 9, H * 0.5); g2.fill(); }
+                    g2.fillStyle = '#e8e0c8'; g2.fillRect(W2 * 0.62, H * 0.58, W2 * 0.3, H * 0.14); g2.fillStyle = '#b8322a'; g2.fillRect(W2 * 0.62, H * 0.54, W2 * 0.3, H * 0.05); g2.fillStyle = '#b8322a'; g2.font = 'bold ' + Math.round(W2 * 0.07) + 'px Arial'; g2.textAlign = 'center'; g2.fillText('HOT DOGS', W2 * 0.77, H * 0.67);
+                    var fan = function (x, y, c, hat) { g2.fillStyle = '#c89a78'; g2.beginPath(); g2.arc(x, y, W2 * 0.035, 0, 6.283); g2.fill(); g2.fillStyle = hat; g2.fillRect(x - W2 * 0.045, y - W2 * 0.05, W2 * 0.09, W2 * 0.025); g2.fillStyle = c; g2.fillRect(x - W2 * 0.05, y + W2 * 0.03, W2 * 0.1, H * 0.16); };
+                    fan(W2 * 0.25, H * 0.6, '#3a4a6a', '#5a4a3a'); fan(W2 * 0.42, H * 0.63, '#b8322a', '#2a2a2a'); fan(W2 * 0.55, H * 0.58, '#d8ccb0', '#3a3a3a');
+                    g2.fillStyle = 'rgba(20,18,16,0.28)'; g2.fillRect(0, 0, W2, H); g2.fillStyle = '#6a6e72'; for (var t = 0; t < 2; t++) { var tx = W2 * (0.28 + t * 0.36); g2.fillRect(tx - W2 * 0.07, H * 0.8, W2 * 0.14, H * 0.12); g2.fillStyle = '#8a8e92'; g2.fillRect(tx - W2 * 0.12, H * 0.78, W2 * 0.24, H * 0.02); g2.fillStyle = '#6a6e72'; }
+                };
+                [-4.4, 0, 4.4].forEach(function (o) {
+                    self.sign([' '], { x: x0 - 1.455, y: 1.7, z: gate + o, yaw: -Math.PI / 2, w: 2.55, h: 3.35, fg: '#ffffff', bg: '#5a5650', day: 0.16, noBack: true, draw: concourse });
+                    K.add(new THREE.CircleGeometry(0.62, 20), 0x2e5a3a, x0 - 1.462, 5.55, gate + o, 0, -Math.PI / 2, 0); K.add(new THREE.TorusGeometry(0.56, 0.05, 4, 20), 0x7a1e22, x0 - 1.47, 5.55, gate + o, 0, -Math.PI / 2, 0); K.add(new THREE.CircleGeometry(0.46, 20), 0xfaf6ec, x0 - 1.472, 5.55, gate + o, 0, -Math.PI / 2, 0);
+                    for (var q = -1; q <= 1; q += 2) { for (var t = -0.75; t <= 0.76; t += 0.25) { K.box(0.03, 0.06, 0.04, x0 - 1.482, 5.55 + 0.42 * Math.sin(t), gate + o + q * (0.66 - 0.42 * Math.cos(t)), 0xc8342a, t * q, 0, 0); } }
+                });
+                [-6.6, -2.2, 2.2, 6.6].forEach(function (o) { W(false, gate + o, 3.25, 1.5, 0.55, 6.5, 0.22, 0xf0ece0); W(false, gate + o, 6.6, 1.52, 0.8, 0.25, 0.28, 0x7a1e22); W(false, gate + o, 0.15, 1.52, 0.75, 0.3, 0.28, 0x8a3a2a); });
+                W(false, gate, 4.95, 1.48, 13.6, 0.2, 0.18, 0x7a1e22);
+                [-9.2, 9.2].forEach(function (o) {
+                    self.sign([' '], { x: x0 - 0.3, y: 1.9, z: gate + o, yaw: -Math.PI / 2, w: 1.55, h: 1.05, fg: '#ffffff', bg: '#3a3e42', day: 0.3, noBack: true, draw: function (g2, W2, H) { g2.fillStyle = '#4a4a44'; g2.fillRect(0, 0, W2, H); g2.fillStyle = '#c89a78'; g2.beginPath(); g2.arc(W2 * 0.5, H * 0.45, H * 0.16, 0, 6.283); g2.fill(); g2.fillStyle = '#2a2a2a'; g2.fillRect(W2 * 0.36, H * 0.24, W2 * 0.28, H * 0.08); g2.fillStyle = '#e8e0c8'; g2.fillRect(W2 * 0.3, H * 0.62, W2 * 0.4, H * 0.38); g2.fillStyle = '#d8ccb0'; g2.fillRect(0, H * 0.82, W2, H * 0.18); g2.fillStyle = '#b8322a'; g2.fillRect(W2 * 0.1, H * 0.84, W2 * 0.12, H * 0.08); } });
+                    for (var b = 0; b < 7; b++) { K.rod([x0 - 0.36, 1.38, gate + o - 0.72 + b * 0.24], [x0 - 0.36, 2.42, gate + o - 0.72 + b * 0.24], 0.012, 0x3a3a38); }
+                    K.box(0.7, 0.12, 2.0, x0 - 0.55, 2.62, gate + o, 0x7a1e22, 0, 0, 0.25);
+                });
+                var pen = [0xb8322a, 0xf0ece0, 0x2e5a3a, 0xe8c832], c = 0;
+                for (var z = z0 + 1.5; z < z1 - 1; z += 0.72) { if (Math.abs(z - gate) < 7.6) { continue; } K.add(new THREE.ConeGeometry(0.22, 0.5, 3), pen[c++ % 4], x0 - 0.42, 6.95, z, Math.PI, 0, 0); }
+                for (var x = x0 + 1.5; x < x1 - 1; x += 0.72) { K.add(new THREE.ConeGeometry(0.22, 0.5, 3), pen[c++ % 4], x, 6.95, z0 - 0.42, Math.PI, 0, 0); }
+                K.rod([x0 - 0.42, 7.22, z0 + 1], [x0 - 0.42, 7.22, gate - 7.6], 0.015, 0x3a3a38); K.rod([x0 - 0.42, 7.22, gate + 7.6], [x0 - 0.42, 7.22, z1 - 1], 0.015, 0x3a3a38); K.rod([x0 + 1, 7.22, z0 - 0.42], [x1 - 1, 7.22, z0 - 0.42], 0.015, 0x3a3a38);
+                var cx = x0 - 6.5, cz = gate - 12;
+                K.box(1.6, 0.8, 0.9, cx, 0.75, cz, 0xb8322a); K.box(1.7, 0.08, 1.0, cx, 1.19, cz, 0xe8e0c8); K.box(1.0, 0.5, 0.7, cx, 1.48, cz, 0xd8e0e4); K.box(1.02, 0.08, 0.72, cx, 1.76, cz, 0xb8bcc0);
+                for (var wq = -1; wq <= 1; wq += 2) { K.add(new THREE.CylinderGeometry(0.32, 0.32, 0.06, 12), 0x2a2a2a, cx + wq * 0.55, 0.32, cz + 0.48, Math.PI / 2, 0, 0); }
+                K.rod([cx + 0.8, 0.9, cz], [cx + 1.4, 0.75, cz], 0.025, 0x3a3a38); K.rod([cx - 0.75, 0.35, cz], [cx - 0.75, 0, cz], 0.03, 0x3a3a38);
+                City._umbrella(cx, cz, 1.2, 0xb8322a, 0xf0ece0, 0, 2.4, 0, 0);
+                self.sign(['PEANUTS', 'POPCORN 10\u00a2'], { x: cx - 0.47, y: 0.78, z: cz, yaw: -Math.PI / 2, w: 0.95, h: 0.55, fg: '#f0ece0', fg2: '#e8c832', bg: '#b8322a', noBack: true, day: 0.5, paint: true });
+            })();
             World.colliders.push({ box: new THREE.Box3(new THREE.Vector3(x0 - 1.4, 0, gate - 7), new THREE.Vector3(x0, 10.5, gate + 7)), tall: true });
             self.group(x0 - 6, gate, 8, 2.8, [17, 21], 'talk', [4, 5, 6]);
             SV.util.mergeGroup(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
