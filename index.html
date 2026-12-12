@@ -12611,7 +12611,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v303';
+SV.BUILDNO = 'v304';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -63154,6 +63154,94 @@ var ChapterCard = {
     }
 };
 SV.registerModule('chaptercard', ChapterCard);
+/* ===== v304: the VINNY page is a dossier ===== */
+/* It was a stat sheet - name, nerve, radio station. Now, under the numbers,
+   the file on Vincent Moretti and on the people in his life: each one goes
+   in the first time Vinny meets them, and the note changes when the story
+   does. Nothing is written in before it has happened. Also: with nothing
+   in his hands the page said ".45 AUTOMATIC 7 + 63". */
+(function () {
+    var done = function (id) { return typeof Missions !== 'undefined' && Missions.completed && Missions.completed.indexOf(id) >= 0; };
+    var STORY = [
+        ['', 'Born on the island. His father, Tommaso, unloaded ships on Wharf 9 for twenty years and was killed there on the night of April 12, 1943. Nobody was ever charged. Vinny went into the Army, came home from Korea with a medal he did not want, and stayed away. In May 1959 he came back to Port Halcyon.'],
+        ['m01_small_favour', 'Don Salvatore met him in the back booth at the Cinnamon and gave him back his father’s .45. Vinny said he had come home to stop carrying one.'],
+        ['m04_sunday', 'He did four jobs for the Don and told himself every one was the last.'],
+        ['m08_lena', 'Detective Riley reopened the file on April 1943. Vinny asked his mother the question he had carried since he was a boy.'],
+        ['m16_graving_dock', 'He found out what Maldera Import was bringing in under the salt, and how much of the island Marco Ambrose owned.'],
+        ['m20_the_hall', 'At the Sons of Trapani Hall, in a white shirt, he kissed the Don’s ring.'],
+        ['m24_the_gate', 'Vito Ferrara said the name out loud on the courthouse steps.'],
+        ['m28_ma', 'The Chronicle printed the story of April 1943. They burned Fontaine’s gym, and came for his mother.'],
+        ['m32_rosalie_knew', 'Jack Maldera’s own book had the night his father died in it.'],
+        ['m36_kitchen', 'He learned who pulled the trigger in ’43, and who sent him.'],
+        ['m40_the_don', 'The Don sent for him and for Sal. Only one of them was meant to walk out of that garden.'],
+        ['m44_dawn', 'By sunrise on Wharf 9 it was over, the way these things are ever over.'],
+        ['m46_the_wheel', 'Rosalie, the Pleasure Pier, sunset.']
+    ];
+    /* [name, role, first mission (seen once done or active), note, [[mission, later note], ...]] */
+    var PEOPLE = [
+        ['LENA MORETTI', 'his mother', '', 'Widowed in 1943. Still in the house he grew up in. Still sets his place at the table.', [['m08_lena', 'She knew more about April 1943 than she ever said. She told him some of it.'], ['m28_ma', 'Two cars outside her house, engines running. Vinny got there first.']]],
+        ['DON SALVATORE BEVILACQUA', 'the Bevilacqua family, Little Trapani', 'm01_small_favour', 'His father’s friend. Kept Tommaso’s .45 oiled for sixteen years. Never asks; never has to.', [['m20_the_hall', 'Vinny kissed his ring at the Hall.'], ['m36_kitchen', 'Sat at Lena Moretti’s kitchen table, and told the truth about 1943.'], ['m45_last_envelope', 'Died on the Pleasure Pier, October 1959. Buried from St. Vincent’s.']]],
+        ['SAL BEVILACQUA JR', 'the Don’s son', 'm02_tailors_debt', 'Loud, owes money everywhere, wants his father’s chair and his father’s respect, in that order.', [['m19_the_palms', 'Twelve thousand in the hole at the Palms. Vinny brought him home before his father found out.'], ['m30_sal', 'Runs the family now, and has put a price on Vinny.']]],
+        ['ROSALIE BEVILACQUA', 'the Don’s daughter', 'm12_rosalie', 'The last time Vinny saw her she was fifteen. She told him he would never leave this island.', [['m32_rosalie_knew', 'Read Jack Maldera’s book with him on the Gulf Queen. She knew some of it already.']]],
+        ['FONTAINE', 'Fontaine’s Gym, Harbor Boulevard', 'm06_honest_work', 'Taught Vinny to box when he had a jaw like a glass ashtray. Pays honest money for honest work, and means it.', [['m13_the_yards', 'His nephew Tito came home from the Ambrose refinery because Vinny went to get him.'], ['m25_the_gym', 'They burned his gym. He walked out of it carrying a heavy bag.']]],
+        ['BENNY CORTESE', 'an old friend', 'm11_bennys_way', 'Wrote to Vinny every month he was away. Turns a collection into a funeral if you let him.', [['m35_benny', 'Tried to leave for Tampico on a shrimp boat from Wharf 9, in the rain.']]],
+        ['JACK MALDERA', 'Maldera Import, Pier 21', 'm05_the_strand', 'Splits the island with the Don. Keeps his book in the Calypso Room safe and holds court on the Flagship terrace.', [['m33_jack', 'One spin of the wheel. He wanted to tell Vinny about April.'], ['m44_dawn', 'Nobody owns the water.']]],
+        ['DETECTIVE THOMAS RILEY', 'Port Halcyon Police', 'm07_riley', 'The one cop on the island nobody has bought. Wants to talk about April 1943.', [['m37_warrant', 'Served a federal warrant on Marco Ambrose, with Vinny beside him.']]],
+        ['MARCO AMBROSE', 'Ambrose Sugar, the Yards', 'm15_ambrose', 'Owns the refinery, the Yards and half the Council. Lunches at the Grand Mariner and tips everybody.', [['m38_scholes', 'Did not make his plane to Havana. In federal custody.']]],
+        ['VITO FERRARA', 'Wharf 9 union', 'm21_the_strike', 'Ran the union on Wharf 9 and knew what was in the crates.', [['m24_the_gate', 'Gave his deposition on the courthouse steps. Said the name.']]],
+        ['FATHER O’MALLEY', 'St. Vincent’s', 'm17_sunday_best', 'Cannot tell you what is said in the box. Can tell you where to look.', []],
+        ['COUNCILMAN HOLLIS', 'City Council', 'm10_majestic', 'Bought his seat, and Hollis Homes wants every widow on Avenue L to sell.', []]
+    ];
+    var esc = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+    var st = document.createElement('style');
+    st.textContent =
+        '#pause #paneStats{overflow:hidden}#pause #statGrid{max-height:100%;overflow-y:auto;align-content:start;padding-right:10px;scrollbar-width:thin;scrollbar-color:rgba(200,180,140,.35) transparent}' +
+        '#vinnyFile{grid-column:1/-1;margin-top:22px;display:grid;grid-template-columns:1fr 1.25fr;gap:28px;font-family:Georgia,"Times New Roman",serif}' +
+        '#vinnyFile h4{font:600 10px/1 var(--sans),sans-serif;letter-spacing:.42em;color:#9a2a2a;margin:0 0 12px;opacity:.95}' +
+        '#vinnyFile .vfStory p{font-size:13px;line-height:1.6;color:#d8cfbb;margin:0 0 9px}' +
+        '#vinnyFile .vfStory p:first-of-type{color:#efe6d0}' +
+        '#vinnyFile .vfP{border-top:1px solid rgba(200,190,170,.1);padding:9px 0}' +
+        '#vinnyFile .vfP b{display:block;font:600 11px/1.2 var(--sans),sans-serif;letter-spacing:.16em;color:var(--amber)}' +
+        '#vinnyFile .vfP i{display:block;font-size:11px;color:#8a826f;margin:3px 0 5px}' +
+        '#vinnyFile .vfP span{display:block;font-size:12.5px;line-height:1.5;color:#d0c7b2}' +
+        '#vinnyFile .vfP span.late{color:#c9a982;margin-top:4px}' +
+        '#vinnyFile .vfNone{font-size:12px;color:#7a7262;font-style:italic}';
+    document.head.appendChild(st);
+    var od = UI.drawStats;
+    UI.drawStats = function () {
+        od.apply(this, arguments);
+        if (!this.el.statGrid) { return; }
+        var armed = typeof Arsenal === 'undefined' || !Arsenal.inv || !!Arsenal.inv[Arsenal.cur];
+        if (!armed || (Player && Player.drawn === false && Arsenal.cur === 'fists')) {
+            var rows = this.el.statGrid.querySelectorAll('.srow'), i, k;
+            for (i = 0; i < rows.length; i++) {
+                k = rows[i].querySelector('b'); if (!k) { continue; }
+                if (k.textContent === 'WEAPON') { rows[i].querySelector('span').textContent = 'FISTS'; }
+                if (k.textContent === 'AMMO') { rows[i].querySelector('span').textContent = '—'; }
+            }
+        }
+        var s = [], p = [], j, q, P, active = typeof Missions !== 'undefined' && Missions.active ? Missions.active.id : '';
+        for (j = 0; j < STORY.length; j++) { if (!STORY[j][0] || done(STORY[j][0])) { s.push('<p>' + esc(STORY[j][1]) + '</p>'); } }
+        for (j = 0; j < PEOPLE.length; j++) {
+            P = PEOPLE[j];
+            if (P[2] && !done(P[2]) && active !== P[2]) { continue; }
+            var late = '';
+            for (q = 0; q < P[4].length; q++) { if (done(P[4][q][0])) { late = P[4][q][1]; } }
+            p.push('<div class="vfP"><b>' + esc(P[0]) + '</b><i>' + esc(P[1]) + '</i><span>' + esc(P[3]) + '</span>' + (late ? '<span class="late">' + esc(late) + '</span>' : '') + '</div>');
+        }
+        var html = '<div id="vinnyFile"><div class="vfStory"><h4>THE FILE · VINCENT MORETTI</h4>' + s.join('') + '</div>' +
+                   '<div class="vfPeople"><h4>THE PEOPLE</h4>' + (p.length ? p.join('') : '<div class="vfNone">Nobody yet.</div>') + '</div></div>';
+        this.el.statGrid.insertAdjacentHTML('beforeend', html);
+    };
+    var ow = UI.drawCard;
+    if (ow) {
+        UI.drawCard = function () {
+            ow.apply(this, arguments);
+            if (this.el.pcWeapon && typeof Arsenal !== 'undefined' && Arsenal.inv && !Arsenal.inv[Arsenal.cur]) { this.el.pcWeapon.textContent = 'FISTS'; }
+        };
+    }
+}());
+
 
 
 
