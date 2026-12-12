@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v328';
+SV.BUILDNO = 'v329';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -21111,12 +21111,14 @@ var City = {
                     var h = this._rand(7.5, 9.5), r = this._rand(3.6, 4.6);
                     /* crown held up high enough to walk and drive under */
                     /* v224: street palms - a palm in ~45% of the pits; the oak's draws still happen (no meshes) */
-                    var palmHere = this._hh(tx, tz, 77) < 0.45, smK = this._staticMesh, tcK = this._trunkCollider;
-                    if (palmHere) { this._staticMesh = function () { return null; }; this._trunkCollider = function () {}; }
+                    var palmHere = this._hh(tx, tz, 77) < 0.45, smK = this._staticMesh, tcK = this._trunkCollider, heroHide = this._heroAt(tx, tz);   /* v329 */
+                    if (palmHere || heroHide) { this._staticMesh = function () { return null; }; this._trunkCollider = function () {}; }
                     this._oak(tx, tz, r * 0.72, Math.max(h, 8.6),
                               [this.SHARED.green, this.TREE_GREENS[Math.floor(this._rand(0, 3)) % 3], this.TREE_GREENS[0]]);
+                    if (heroHide && !palmHere) { this._staticMesh = smK; this._trunkCollider = tcK; }
                     if (palmHere) {
                         this._staticMesh = smK; this._trunkCollider = tcK;
+                        if (heroHide) { n++; continue; }
                         var rsK = this._rngState; this._seed(Math.floor(this._hh(tx, tz, 78) * 4294967295));
                         this._palm(tx, tz, true);
                         this._rngState = rsK;
@@ -39115,6 +39117,32 @@ var Landmarks = {
         this.bldg(S[2] - 4, 9, S[3] - 4, S[0], S[1], 0xe8e0d0, 0x1a1a1e, 0, 'stucco');
         F.d(3, 0.25, 6, 0, 3, F.half + 1, 0x1a1a1e);
         for (k = -1; k <= 1; k += 2) { F.b(0.14, 3, 0.14, k * 1.4, 0, F.half + 3.9, 0xc8a032); }
+        (function (L) {   /* v329 */
+            var fr = F.half - 2, P = { solid: false, surface: 'paint' }, GLS = { solid: false, surface: 'glass' }, q;
+            F.b(22.2, 3.3, 0.14, 0, 0, fr + 0.07, 0x141418, P);
+            F.b(22.4, 0.16, 0.24, 0, 3.3, fr + 0.12, 0xc8a032, P); F.b(22.4, 0.1, 0.2, 0, 0.35, fr + 0.15, 0xc8a032, P);
+            for (q = -1; q <= 1; q += 2) {
+                F.b(2.8, 2.3, 0.1, q * 3.2, 0.6, fr + 0.16, 0xdce8ea, GLS);
+                for (var gb = 0; gb <= 4; gb++) { F.b(0.04, 2.3, 0.12, q * 3.2 - 1.4 + gb * 0.7, 0.6, fr + 0.17, 0xb8c4c8, P); F.b(2.8, 0.04, 0.12, q * 3.2, 0.6 + gb * 0.575, fr + 0.17, 0xb8c4c8, P); }
+                F.b(0.9, 9, 0.5, q * 10.75, 0, fr + 0.25, 0xf0e8dc, { surface: 'paint' });
+                for (var fl = -1; fl <= 1; fl++) { F.b(0.08, 5.6, 0.06, q * 10.75 + fl * 0.25, 3.4, fr + 0.52, 0xd8d0c4, P); }
+                var pt = F.p(q * 2.1, fr + 0.9); L.cyl(0.42, 0.75, pt[0], 0, pt[1], 0x2a2a2e, 12, 'paint', false); L.cyl(0.46, 0.08, pt[0], 0.72, pt[1], 0xc8a032, 12, 'paint', false);
+                City._staticMesh(new THREE.SphereGeometry(0.6, 12, 9), L._m(0x2e5a2a), pt[0], 1.45, pt[1], 1, 1.15, 1, 0, 0, 0, 'leaf', true);
+                var ph = F.p(q * 0.6, fr + 0.26); City._staticMesh(new THREE.CircleGeometry(0.2, 14), L._m(0xc8a032), ph[0], 1.75, ph[1], 1, 1, 1, 0, F.yaw, 0, 'paint', false);
+                City._staticMesh(new THREE.CircleGeometry(0.15, 14), L._m(0x2a2418), ph[0] + F.nx * 0.01, 1.75, ph[1] + F.nz * 0.01, 1, 1, 1, 0, F.yaw, 0, 'paint', false);
+            }
+            F.b(2.5, 2.7, 0.12, 0, 0, fr + 0.2, 0x7a1a22, P); F.b(0.05, 2.7, 0.14, 0, 0, fr + 0.21, 0xc8a032, P); F.b(2.7, 0.12, 0.2, 0, 2.7, fr + 0.2, 0xc8a032, P);
+            F.b(1.8, 0.02, 6.6, 0, 0.03, F.half + 1.2, 0x8a1a22, P);
+            F.b(3.3, 0.4, 0.08, 0, 2.95, F.half + 4.06, 0xc8a032, P);
+            for (q = -1; q <= 1; q += 2) { F.b(0.08, 0.4, 6.1, q * 1.56, 2.95, F.half + 1, 0xc8a032, P); }
+            var cf = F.p(0, F.half + 4.12); L.sign(['THE MAGNOLIA ROOM'], { x: cf[0], y: 2.98, z: cf[1], yaw: F.yaw, w: 3.1, h: 0.34, fg: '#1a1a1e', bg: '#c8a032', noBack: true });
+            /* the night: the neon line and the bulbs under the canopy */
+            var nm = new THREE.MeshLambertMaterial({ color: 0xff8cc0, emissive: 0xff5aa8, emissiveIntensity: 0 }), bm = new THREE.MeshLambertMaterial({ color: 0xfff0c8, emissive: 0xffe0a0, emissiveIntensity: 0 });
+            L._magGlow = [nm, bm];
+            var nb = function (lw, h, ld, u, y, v, mat) { var p = F.p(u, v), m = new THREE.Mesh(new THREE.BoxGeometry(Math.abs(F.nz) > 0.5 ? lw : ld, h, Math.abs(F.nz) > 0.5 ? ld : lw), mat); m.position.set(p[0], y + h / 2, p[1]); World.scene.add(m); };
+            nb(21.2, 0.1, 0.1, 0, 8.4, fr + 0.12, nm); nb(0.1, 5, 0.1, -10.2, 3.4, fr + 0.12, nm); nb(0.1, 5, 0.1, 10.2, 3.4, fr + 0.12, nm);
+            for (q = 0; q < 6; q++) { nb(0.16, 0.08, 0.16, -0.7, 2.86, F.half - 0.8 + q * 0.95, bm); nb(0.16, 0.08, 0.16, 0.7, 2.86, F.half - 0.8 + q * 0.95, bm); }
+        })(this);
         var mg = F.p(0, F.half - 1.95);
         this.sign(['The Magnolia Room', 'COCKTAILS · JAZZ · SUPPER'], { x: mg[0], y: 5.4, z: mg[1], yaw: F.yaw, w: 10, h: 2.3, fg: '#ffffff', fg2: '#ffb0d0', italic: true, edge: '#ffb0d0' });
         this.spot(F.p(-1.8, F.half + 4.3)[0], F.p(-1.8, F.half + 4.3)[1], F.yaw, [20, 3], 'door');
@@ -40179,6 +40207,7 @@ var Landmarks = {
         if (this._dinerGlow) { this._dinerGlow.emissiveIntensity = n * 0.42; }   /* v321 */
         if (this._operaGlow) { this._operaGlow.emissiveIntensity = this.inHours(h, 18.5, 0.5) ? 0.15 + n * 0.45 : 0; }   /* v323 */
         if (this._roseGlow) { this._roseGlow.emissiveIntensity = 0.05 + n * 0.55; }   /* v326 */
+        if (this._magGlow) { this._magGlow[0].emissiveIntensity = 0.1 + n * 0.9; this._magGlow[1].emissiveIntensity = 0.15 + n * 0.85; }   /* v329 */
         this._animate(dt, h, n);
         this._crowd(dt, h, wd);
         this._calypso(h);
