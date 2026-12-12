@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v330';
+SV.BUILDNO = 'v331';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -39951,7 +39951,20 @@ var Landmarks = {
         F.b(F.wide - 8, 11, F.half * 2 - 8, -1, 0, -1, stone, { surface: 'stone', win: true });
         var tw = F.p(F.wide / 2 - 5, F.half - 5);
         this.cyl(3.2, 15, tw[0], 0, tw[1], stone, 14, 'stone');
-        this.cone(3.8, 7, tw[0], 15, tw[1], slate, 14);
+        this.cyl(3.32, 2.2, tw[0], 0, tw[1], 0x8a7660, 14, 'stone', false);
+        for (k = 0; k < 3; k++) { this.cyl(3.34, 0.32, tw[0], 3.8 + k * 3.7, tw[1], 0xd0c0a4, 14, 'paint', false); }
+        for (k = 0; k < 14; k++) { var ca = k / 14 * Math.PI * 2; this.deco(0.4, 0.5, 0.4, tw[0] + Math.sin(ca) * 3.25, 14.1, tw[1] + Math.cos(ca) * 3.25, 0xd0c0a4); }
+        var cyaw = Math.atan2(F.nx, F.nz);
+        for (k = 0; k < 3; k++) { for (var cw = -1; cw <= 1; cw++) {
+            var cwa = cyaw + cw * 0.7, cwx = tw[0] + Math.sin(cwa) * 3.18, cwz = tw[1] + Math.cos(cwa) * 3.18, cwy = 4.4 + k * 3.7;
+            City._staticMesh(new THREE.BoxGeometry(0.9, 1.7, 0.12), this._m(0x26303a), cwx, cwy + 0.85, cwz, 1, 1, 1, 0, cwa, 0, 'glass', false);
+            City._staticMesh(new THREE.CircleGeometry(0.45, 10, 0, Math.PI), this._m(0x26303a), cwx + Math.sin(cwa) * 0.07, cwy + 1.7, cwz + Math.cos(cwa) * 0.07, 1, 1, 1, 0, cwa, 0, 'glass', false);
+            City._staticMesh(new THREE.TorusGeometry(0.55, 0.09, 4, 10, Math.PI), this._m(0xd0c0a4), cwx + Math.sin(cwa) * 0.08, cwy + 1.7, cwz + Math.cos(cwa) * 0.08, 1, 1, 1, 0, cwa, 0, 'paint', false);
+            City._staticMesh(new THREE.BoxGeometry(1.2, 0.14, 0.3), this._m(0xd0c0a4), cwx, cwy - 0.05, cwz, 1, 1, 1, 0, cwa, 0, 'paint', false); } }
+        this.cyl(3.55, 0.45, tw[0], 14.6, tw[1], 0xd0c0a4, 14, 'paint', false);
+        City._staticMesh(new THREE.CylinderGeometry(3.4, 4.1, 0.9, 14), this._m(slate), tw[0], 15.45, tw[1], 1, 1, 1, 0, 0, 0, 'roof', false);
+        this.cone(3.5, 7, tw[0], 15.85, tw[1], slate, 14);
+        this.deco(0.12, 1.8, 0.12, tw[0], 22.7, tw[1], 0x2a2a2a); this.cyl(0.22, 0.25, tw[0], 23.4, tw[1], 0x2a2a2a, 8, 'paint', false);
         var g1 = F.p(-3, -1);
         City._gable(g1[0], 11, g1[1], Math.abs(F.nz) > 0.5 ? F.wide - 7 : F.half * 2 - 7, Math.abs(F.nz) > 0.5 ? F.half * 2 - 7 : F.wide - 7, 6.5, slate);
         for (k = -1; k <= 1; k += 2) { var ch = F.p(k * 5, -4); this.deco(1.1, 5, 1.1, ch[0], 13, ch[1], 0x8a6a5a); }
@@ -40044,6 +40057,8 @@ var Landmarks = {
             F.b(sw - 0.3, 12 + (k % 2) * 2, F.half * 2 - 2, u, 0, 0, shops[k][1], { surface: 'metal', win: true });
             for (var c2 = 0; c2 < 4; c2++) { F.d(0.3, 12 + (k % 2) * 2, 0.4, u - sw / 2 + 0.6 + c2 * (sw - 1.2) / 3, 0, F.half - 0.9, 0xd8d0c0); }
             F.d(sw - 0.2, 0.8, 0.6, u, 12 + (k % 2) * 2, F.half - 0.9, 0xd8d0c0);
+            F.b(sw - 0.32, 0.12, F.half * 2 - 2.04, u, 12 + (k % 2) * 2 + 0.01, 0, 0x34322f, { solid: false, surface: 'paint' });   /* v331 */
+            for (var gw = 0; gw < 3; gw++) { F.b((sw - 1.2) / 3 - 0.35, 2.5, 0.08, u - sw / 2 + 0.6 + (gw + 0.5) * (sw - 1.2) / 3, 0.45, F.half - 0.97, 0x26343c, { solid: false, surface: 'glass' }); }
             var sp = F.p(u, F.half - 0.6);
             this.sign([shops[k][0]], { x: sp[0], y: 3.4, z: sp[1], yaw: F.yaw, w: sw - 1.4, h: 0.8, fg: '#f0e8d4', bg: '#1a1a1e', edge: '#c8a032', day: 0.5 });
             this.group(F.p(u, F.half + 2)[0], F.p(u, F.half + 2)[1], 2, 0.6, [8, 18], 'talk', [0, 1, 2, 3, 4, 5]);
