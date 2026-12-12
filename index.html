@@ -12611,7 +12611,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v295';
+SV.BUILDNO = 'v296';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -62848,6 +62848,144 @@ var Intro = {
 };
 
 SV.registerModule('intro', Intro);
+
+/* ===== v296: chapter cards ===== */
+/* Between chapters the story used to go on without a word (story:chapter had no
+   listener). Now, the way the crime pictures do it: the front page of the
+   Halcyon Chronicle on what the last chapter did to the island, spinning up
+   out of the dark, then black, the chapter's number and title, and Vinny
+   saying where his life has got to. Click / Enter / Space moves it on. */
+var ChapterCard = {
+    PAGES: {
+        2:  { date: 'MAY 14, 1959', head: 'RATLINE COLLECTOR STILL MISSING', sub: 'Three weeks gone. Police call it “a family matter.”',
+              say: 'Four jobs for the Don, and I told myself every one of them was the last. Ma had started setting my place at the table again.' },
+        3:  { date: 'MAY 29, 1959', head: 'UNION GUNMEN FIRE ON WHARF 9', sub: 'Detective reopens a sixteen-year-old file.',
+              say: 'Ma told me what she knew about April 1943. It was not much. It was enough to stop me sleeping.' },
+        4:  { date: 'JUNE 11, 1959', head: 'HOLLIS SAFE AFTER PREMIERE SCARE', sub: 'Motor court quiet after “misunderstanding” on Pelican Island.',
+              say: 'Benny had a way of turning a collection into a funeral. Rosalie had a way of making me forget both.' },
+        5:  { date: 'JUNE 26, 1959', head: 'GUNFIRE AT THE GRAVING DOCK', sub: 'Maldera Import reports nothing missing — including the salt.',
+              say: 'There was something in the salt, Ambrose money in the sugar, and Tito alive because we got there first. Somebody was going to pay for that.' },
+        6:  { date: 'JULY 9, 1959', head: 'SONS OF TRAPANI HONOR DON BEVILACQUA', sub: 'A Mass, a dinner, and a new man at his right hand.',
+              say: 'In a white shirt at the Hall I kissed the Don’s ring. My father stood in the same place once. I wondered if he felt as sick.' },
+        7:  { date: 'JULY 24, 1959', head: 'DOCKERS WALK OUT — AND A WITNESS TALKS', sub: 'Ferrara deposition ends early, and loudly.',
+              say: 'Vito Ferrara said the name out loud on the courthouse steps. After that nobody on this island pretended any more.' },
+        8:  { date: 'AUGUST 7, 1959', head: 'WHO KILLED TOMMASO MORETTI?', sub: 'The Chronicle reopens the night of April 12, 1943.',
+              say: 'They burned Fontaine’s gym and parked two cars outside my mother’s house. I started this. I was going to have to finish it.' },
+        9:  { date: 'AUGUST 21, 1959', head: 'SHOTS ON THE PLEASURE PIER', sub: 'Calypso Room safe found standing open.',
+              say: 'Jack Maldera kept books. In one of them, in his own hand, was the night my father died.' },
+        10: { date: 'SEPTEMBER 4, 1959', head: 'CUSTOMS HOUSE RECORDS ROOM BURNS', sub: 'Shrimp boat overdue on the Tampico run.',
+              say: 'Benny pulled the trigger in ’43. The man who sent him was sitting at my mother’s kitchen table.' },
+        11: { date: 'SEPTEMBER 19, 1959', head: 'FBI GROUNDS HAVANA FLIGHT AT SCHOLES FIELD', sub: 'Sugar man Marco Ambrose in federal custody.',
+              say: 'The Don sent for me, and for Sal. Only one of us was meant to walk out of that garden.' },
+        12: { date: 'OCTOBER 2, 1959', head: 'CALYPSO ROOM BURNS TO THE WATERLINE', sub: 'Don Salvatore Bevilacqua, 71, dead on the Pleasure Pier.',
+              say: 'By sunrise on Wharf 9 it was over, the way these things are ever over. Somebody always inherits the envelope.' }
+    },
+    pending: null,
+    el: null,
+    init: function () {
+        var self = this;
+        SV.bus.on('story:chapter', function (d) { if (d && self.PAGES[d.chapter]) { self.pending = d; } });
+        setInterval(function () { self._poll(); }, 400);
+        window.addEventListener('keydown', function (e) {
+            if (!self.el || !self._on) { return; }
+            e.stopImmediatePropagation(); e.preventDefault();
+            if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') { self._next(); }
+        }, true);
+    },
+    _free: function () {
+        if (typeof Game === 'undefined' || !Game.started || Game.paused) { return false; }
+        if (typeof Cinema !== 'undefined' && Cinema.playing) { return false; }
+        if (typeof Intro !== 'undefined' && Intro.playing) { return false; }
+        if (typeof Missions !== 'undefined' && (Missions.talking || (Missions.state === 'running' && (Missions._t || 0) > 1.5))) { return false; }
+        if (typeof Phones !== 'undefined' && Phones.call) { return false; }
+        return true;
+    },
+    _poll: function () {
+        if (this._on || !this.pending || !this._free()) { return; }
+        var d = this.pending; this.pending = null;
+        this.show(d.chapter, d.title);
+    },
+    _build: function () {
+        var st = document.createElement('style');
+        st.textContent =
+            '#chapCard{position:fixed;inset:0;z-index:60;background:#050505;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .6s;cursor:pointer}' +
+            '#chapCard.on{opacity:1}' +
+            '#chapPaper{width:min(620px,78vw);max-height:88vh;background:#ece3c9;color:#1b1712;padding:22px 30px 26px;box-shadow:0 30px 90px rgba(0,0,0,.8);' +
+            'transform:scale(.12) rotate(-540deg);transition:transform 1.1s cubic-bezier(.2,.8,.25,1),opacity .5s;font-family:Georgia,\"Times New Roman\",serif;' +
+            'background-image:radial-gradient(ellipse at 30% 20%,rgba(255,255,255,.35),transparent 60%),radial-gradient(ellipse at 80% 90%,rgba(120,90,40,.18),transparent 55%)}' +
+            '#chapCard.paper #chapPaper{transform:scale(1) rotate(-2deg)}' +
+            '#chapCard.title #chapPaper{opacity:0}' +
+            '.cpMast{font:900 clamp(26px,4.4vw,46px)/1 \"Old English Text MT\",\"UnifrakturCook\",Georgia,serif;text-align:center;letter-spacing:.02em}' +
+            '.cpRule{display:flex;justify-content:space-between;border-top:3px double #1b1712;border-bottom:1px solid #1b1712;margin:8px 0 12px;padding:4px 2px;font:700 10px/1.2 Georgia,serif;letter-spacing:.18em}' +
+            '.cpHead{font:900 clamp(24px,4.6vw,50px)/1.02 var(--display),Impact,\"Arial Narrow\",sans-serif;text-transform:uppercase;text-align:center;letter-spacing:.01em;margin:4px 0 8px}' +
+            '.cpSub{font:italic 400 clamp(13px,1.6vw,17px)/1.3 Georgia,serif;text-align:center;margin-bottom:14px}' +
+            '.cpBody{display:grid;grid-template-columns:1.25fr 1fr 1fr;gap:14px}' +
+            '.cpPhoto{height:150px;background:#2a2622;background-image:radial-gradient(circle,rgba(0,0,0,.55) 1px,transparent 1.3px),linear-gradient(160deg,#77705f,#2d2a25 60%,#4a4438);background-size:4px 4px,100% 100%;filter:contrast(1.1)}' +
+            '.cpCap{font:italic 10px/1.3 Georgia,serif;margin-top:4px}' +
+            '.cpCol{height:170px;background:repeating-linear-gradient(180deg,rgba(27,23,18,.62) 0 2px,transparent 2px 7px);opacity:.75}' +
+            '#chapTitle{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;opacity:0;transition:opacity .9s;pointer-events:none;text-align:center;padding:0 8vw}' +
+            '#chapCard.title #chapTitle{opacity:1}' +
+            '.ctNum{font:600 13px/1 var(--sans),sans-serif;letter-spacing:.6em;color:#c9a050;margin-bottom:18px}' +
+            '.ctName{font:italic 400 clamp(40px,7vw,92px)/1 var(--display),Georgia,serif;color:#efe8d8;letter-spacing:.04em}' +
+            '.ctRule{width:120px;height:1px;background:#7a1e22;margin:26px 0}' +
+            '.ctSay{font:italic 400 clamp(15px,1.7vw,21px)/1.5 Georgia,serif;color:#cfc6b2;max-width:760px}' +
+            '.ctWho{font:600 10px/1 var(--sans),sans-serif;letter-spacing:.5em;color:#8a826f;margin-top:16px}' +
+            '.ctHint{position:absolute;bottom:4vh;right:4vw;font:600 10px/1 var(--sans),sans-serif;letter-spacing:.4em;color:#6a6458}';
+        document.head.appendChild(st);
+        var el = this.el = document.createElement('div');
+        el.id = 'chapCard';
+        el.innerHTML = '<div id="chapPaper"></div><div id="chapTitle"></div><div class="ctHint">CLICK · ENTER</div>';
+        var self = this;
+        el.addEventListener('click', function (e) { e.stopPropagation(); self._next(); });
+        document.body.appendChild(el);
+    },
+    ROMAN: ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE'],
+    show: function (n, title) {
+        var P = this.PAGES[n];
+        if (!P) { return; }
+        if (!this.el) { this._build(); }
+        var esc = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+        document.getElementById('chapPaper').innerHTML =
+            '<div class="cpMast">The Halcyon Chronicle</div>' +
+            '<div class="cpRule"><span>PORT HALCYON, TEXAS</span><span>' + esc(P.date) + '</span><span>FIVE CENTS</span></div>' +
+            '<div class="cpHead">' + esc(P.head) + '</div>' +
+            '<div class="cpSub">' + esc(P.sub) + '</div>' +
+            '<div class="cpBody"><div><div class="cpPhoto"></div><div class="cpCap">Chronicle photograph.</div></div><div class="cpCol"></div><div class="cpCol"></div></div>';
+        document.getElementById('chapTitle').innerHTML =
+            '<div class="ctNum">CHAPTER ' + this.ROMAN[n] + '</div>' +
+            '<div class="ctName">' + esc(title || '') + '</div><div class="ctRule"></div>' +
+            '<div class="ctSay">“' + esc(P.say) + '”</div><div class="ctWho">VINCENT MORETTI</div>';
+        this._on = true; this._phase = 0;
+        this._wasLock = Player.controlLock;
+        Game.paused = true;
+        if (typeof Input !== 'undefined' && Input.releaseLock) { Input.releaseLock(); }
+        var el = this.el, self = this;
+        el.style.display = 'flex'; el.className = '';
+        void el.offsetWidth;
+        el.className = 'on';
+        setTimeout(function () { if (self._phase === 0) { el.className = 'on paper'; self._phase = 1; self._timer(7.5); } }, 120);
+        SV.bus.emit('chapter:card', { chapter: n });
+    },
+    _timer: function (s) {
+        var self = this, ph = this._phase;
+        clearTimeout(this._t);
+        this._t = setTimeout(function () { if (self._phase === ph) { self._next(); } }, s * 1000);
+    },
+    _next: function () {
+        if (!this._on) { return; }
+        if (this._phase <= 1) { this._phase = 2; this.el.className = 'on paper title'; this._timer(8); return; }
+        this.hide();
+    },
+    hide: function () {
+        var el = this.el, self = this;
+        this._phase = 3; clearTimeout(this._t);
+        el.className = 'on title';
+        el.style.opacity = '0';
+        setTimeout(function () { el.style.display = 'none'; el.style.opacity = ''; el.className = ''; self._on = false; Game.paused = false; if (typeof Input !== 'undefined' && Input.requestLock) { Input.requestLock(); } }, 650);
+    }
+};
+SV.registerModule('chaptercard', ChapterCard);
+
 
 
 /* ===== 70_main.js ===== */
