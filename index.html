@@ -31081,6 +31081,114 @@ SV.registerModule('interiors', Interiors);
     };
 })();
 
+/* ===== 29h_florist.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the florist on Church Street (v281)
+   Magnolia Florist: galvanized buckets of roses, carnations, gladioli and
+   lilies on stepped stands in the window and down the floor, the open cooler
+   along the back, ferns and hanging baskets, a funeral wreath on its easel
+   for the church up the street, and the wrapping table with its roll of
+   paper and spools of ribbon.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.florist = { name: 'MAGNOLIA FLORIST', paper: 0xd8e0c8, floor: 0xb8a888, sign: 0x3a6a4a, awn: [0x3a6a4a, 0xf0ece0] };
+    S.florist = { till: [0.2, 0.5], text: 'A DOZEN RED ROSES', cost: 4, nerve: 20 };
+    Interiors.WANT.push({ kind: 'florist', road: 'CHURCH STREET', t: -166, side: -1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var galv = 0x6a7074, stem = 0x2a5a22, leaf = 0x2e6a2a, white = 0xf0ece0, wood = 0x4a3020, chrome = 0xc4c8cc;
+    var BLOOM = [0xb81a2a, 0xe8e4e0, 0xe8a0b0, 0xe8c83a, 0xd8602a, 0x8a3a9a, 0xf4f0e8, 0xc8243a];
+    var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+
+    /* a bucket of flowers: the pail, stems fanned out, a head on each, a few leaves */
+    var bucket = function (Kt, u, y, v, seed, tall) {
+        var col = BLOOM[Math.floor(hsh(seed) * BLOOM.length)], n = 9, k, h = tall ? 0.9 : 0.55;
+        Kt.cyl(0.14, 0.11, 0.28, u, y + 0.14, v, galv, 0, 0, 10);
+        for (k = 0; k < n; k++) {
+            var a = k / n * Math.PI * 2 + seed, r = 0.04 + hsh(seed + k) * 0.08, tu = u + Math.cos(a) * r * 2.2, tv = v + Math.sin(a) * r * 2.2, th = y + 0.28 + h * (0.75 + hsh(k + seed * 3) * 0.3);
+            Kt.rod([u + Math.cos(a) * 0.04, y + 0.26, v + Math.sin(a) * 0.04], [tu, th, tv], 0.006, stem);
+            if (tall) { for (var g = 0; g < 4; g++) { Kt.add(new THREE.SphereGeometry(0.035, 6, 4), col, tu, th - g * 0.09, tv); } }
+            else { Kt.add(new THREE.SphereGeometry(0.05, 7, 5), col, tu, th, tv); }
+            if (k % 3 === 0) { Kt.box(0.1, 0.01, 0.04, tu * 0.5 + u * 0.5, (th + y) / 2, tv * 0.5 + v * 0.5, leaf, 0, a, 0.5); }
+        }
+    };
+
+    Interiors._florist = function (F, W, D) {
+        var cu = 0.2 * W, cv = D * 0.5 + 0.6;
+        this._box(F, cu, cv, 3.6, 0.95, 0.75, 0, 0x5a4a38, { surface: 'wood' });
+        this._box(F, cu, cv, 3.7, 0.04, 0.8, 0.95, 0x3a2a1c);
+        room(F, function (Kt, W, D, H) {
+            var k, j, s = 1;
+            /* lattice on the side walls, ivy along the top */
+            for (var sd = -1; sd <= 1; sd += 2) {
+                for (k = 0; k < 18; k++) { Kt.box(0.03, 2.4, 0.04, sd * (W / 2 - 0.4), 1.5, 1.2 + k * 0.8, white, 0.6, 0, 0); Kt.box(0.03, 2.4, 0.04, sd * (W / 2 - 0.41), 1.5, 1.2 + k * 0.8, white, -0.6, 0, 0); }
+                for (k = 0; k < 60; k++) { Kt.add(new THREE.SphereGeometry(0.15 + hsh(k * 3) * 0.06, 7, 5), k % 3 ? leaf : 0x3a7a32, sd * (W / 2 - 0.5), 2.62 + hsh(k + sd) * 0.25 - (k % 7 === 0 ? 0.35 : 0), 0.9 + k * 0.24); }
+            }
+            /* the window: three stepped stands of buckets */
+            for (j = 0; j < 3; j++) {
+                Kt.box(5.6, 0.04, 0.5, -3.2, 0.3 + j * 0.3, 0.8 + j * 0.45, wood);
+                Kt.box(5.6, 0.3 + j * 0.3, 0.04, -3.2, (0.3 + j * 0.3) / 2, 1.05 + j * 0.45, wood);
+                for (k = 0; k < 6; k++) { bucket(Kt, -5.6 + k * 0.95 + (j % 2) * 0.4, 0.32 + j * 0.3, 0.8 + j * 0.45, s++, j === 2 && k % 2 === 0); }
+            }
+            /* buckets on the floor in two rows, a table of potted plants between */
+            for (k = 0; k < 10; k++) { bucket(Kt, -4.8 + (k % 5) * 0.55, 0, 4.3 + Math.floor(k / 5) * 0.55, s++, k % 4 === 1); }
+            Kt.box(1.8, 0.75, 0.9, -1.0, 0.375, 6.2, wood);
+            for (k = 0; k < 6; k++) {
+                var pu = -1.6 + (k % 3) * 0.6, pv = 5.95 + Math.floor(k / 3) * 0.5;
+                Kt.cyl(0.13, 0.1, 0.2, pu, 0.85, pv, 0xa8582e, 0, 0, 10);
+                for (j = 0; j < 7; j++) { var a = j / 7 * Math.PI * 2; Kt.add(new THREE.ConeGeometry(0.05, 0.3, 4), k % 2 ? leaf : 0x4a8a3a, pu + Math.cos(a) * 0.06, 1.08, pv + Math.sin(a) * 0.06); }
+                if (k % 2 === 0) { Kt.add(new THREE.SphereGeometry(0.06, 7, 5), BLOOM[(k + 3) % BLOOM.length], pu, 1.24, pv); }
+            }
+            /* the cooler along the back: an open front, chrome trim, three shelves of buckets */
+            Kt.box(6.4, 2.4, 0.06, -2.2, 1.2, D - 0.4, 0xe8ece8);
+            Kt.box(0.08, 2.4, 1.2, -5.4, 1.2, D - 1.0, 0xe8ece8); Kt.box(0.08, 2.4, 1.2, 1.0, 1.2, D - 1.0, 0xe8ece8);
+            Kt.box(6.5, 0.3, 1.2, -2.2, 2.4, D - 1.0, 0xe8ece8); Kt.box(6.5, 0.05, 0.04, -2.2, 2.25, D - 1.6, chrome);
+            Kt.box(1.2, 0.12, 0.02, -2.2, 2.4, D - 1.61, 0x3a6a4a);
+            for (j = 0; j < 2; j++) {
+                Kt.box(6.3, 0.03, 1.0, -2.2, 0.05 + j * 1.05, D - 1.0, chrome);
+                for (k = 0; k < 9; k++) { bucket(Kt, -5.0 + k * 0.7, 0.07 + j * 1.05, D - 1.0, s++, j === 0 && k % 3 === 0); }
+            }
+            /* the wreath on its easel, a standing spray, ribbon in a sash */
+            var eu = 3.6, ev = D - 3.2;
+            Kt.rod([eu - 0.4, 0, ev + 0.2], [eu, 1.9, ev], 0.02, wood); Kt.rod([eu + 0.4, 0, ev + 0.2], [eu, 1.9, ev], 0.02, wood); Kt.rod([eu, 0, ev - 0.5], [eu, 1.8, ev], 0.02, wood);
+            for (k = 0; k < 36; k++) { var wa = k / 36 * Math.PI * 2; Kt.add(new THREE.SphereGeometry(0.075, 6, 4), k % 4 === 0 ? 0xf4f0e8 : (k % 4 === 2 ? 0xb81a2a : leaf), eu + Math.cos(wa) * 0.42, 1.35 + Math.sin(wa) * 0.42, ev - 0.05); }
+            Kt.box(0.14, 0.7, 0.01, eu + 0.1, 1.15, ev - 0.12, 0xe8e0c8, 0, 0, 0.3);
+            /* hanging baskets of fern */
+            for (k = 0; k < 4; k++) {
+                var hu = -4.6 + k * 2.8, hv = 3.0 + (k % 2) * 4.0;
+                Kt.rod([hu, H - 0.05, hv], [hu, H - 0.9, hv], 0.005, 0x3a3a3c);
+                Kt.cyl(0.22, 0.14, 0.2, hu, H - 1.0, hv, 0x8a6a3a, 0, 0, 12);
+                for (j = 0; j < 10; j++) { var fa = j / 10 * Math.PI * 2; Kt.box(0.06, 0.02, 0.5, hu + Math.cos(fa) * 0.25, H - 1.05, hv + Math.sin(fa) * 0.25, leaf, -0.8, -fa + Math.PI / 2, 0); }
+            }
+            /* the wrapping table: paper on its roll, spools of ribbon, a vase, the shears */
+            var wu = cu, wv = cv;
+            Kt.cyl(0.07, 0.07, 1.1, wu - 1.2, 1.1, wv + 0.1, 0xe8e0c8, 0, Math.PI / 2, 12); Kt.box(0.04, 0.2, 0.04, wu - 1.75, 1.05, wv + 0.1, chrome); Kt.box(0.04, 0.2, 0.04, wu - 0.65, 1.05, wv + 0.1, chrome);
+            Kt.box(0.8, 0.005, 0.5, wu - 1.2, 0.975, wv - 0.15, 0xe8e0c8);
+            for (k = 0; k < 6; k++) { Kt.cyl(0.05, 0.05, 0.04, wu + 0.1 + k * 0.1, 1.0, wv + 0.2, [0xc8243a, 0xe8a0b0, 0xe8e4e0, 0x8a3a9a, 0xe8c83a, 0x3a6a4a][k], Math.PI / 2, 0, 10); }
+            Kt.cyl(0.07, 0.05, 0.25, wu + 0.6, 1.08, wv - 0.1, 0xb8c8cc, 0, 0, 10);
+            for (k = 0; k < 6; k++) { var ra = k * 1.05; Kt.rod([wu + 0.6, 1.15, wv - 0.1], [wu + 0.6 + Math.cos(ra) * 0.1, 1.55, wv - 0.1 + Math.sin(ra) * 0.1], 0.005, stem); Kt.add(new THREE.SphereGeometry(0.045, 7, 5), 0xb81a2a, wu + 0.6 + Math.cos(ra) * 0.1, 1.57, wv - 0.1 + Math.sin(ra) * 0.1); }
+            Kt.box(0.42, 0.28, 0.4, wu + 1.4, 1.11, wv + 0.05, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, wu + 1.4, 1.31, wv + 0.12, 0x6a6a6e, -0.4, 0, 0);
+            /* a tall palm in a tub by the door and another in the corner */
+            for (k = 0; k < 2; k++) {
+                var mu = k ? -W / 2 + 1.0 : W / 2 - 1.2, mv = k ? D - 2.6 : 1.4;
+                Kt.cyl(0.3, 0.24, 0.45, mu, 0.225, mv, 0x6a4a2a, 0, 0, 12);
+                Kt.cyl(0.04, 0.06, 1.4, mu, 1.1, mv, 0x6a5a3a, 0, 0, 8);
+                for (j = 0; j < 8; j++) { var pa = j / 8 * Math.PI * 2; Kt.box(0.12, 0.02, 0.9, mu + Math.cos(pa) * 0.4, 1.7, mv + Math.sin(pa) * 0.4, leaf, -0.5, -pa + Math.PI / 2, 0); }
+            }
+        });
+        this._fig(F, cu, cv + 0.95, 0, 'stand', { coat: 0x6a8a6a, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xe0b08a, hair: 0x8a5a2c }, 0);
+        this._fig(F, -3.8, 3.5, Math.PI, 'stand', { coat: 0x3a3a3e, shirt: 0xe8e4da, tie: 0x8a2a22, trousers: 0x2a2a2e, hat: 0x2f3438, skin: 0xd0a07c }, 0);
+        this._fig(F, 2.4, D - 3.0, -Math.PI / 2, 'stand', { coat: 0x1c1c20, female: true, hat: 0x1c1c20, trousers: 0x1c1c20, skin: 0xc8966e, hair: 0x2a1c14 }, 0);
+    };
+})();
+
 /* ===== 29a_wardrobe.js ===== */
 /* ==========================================================================
    SALT AND VELVET - clothes (v265)
