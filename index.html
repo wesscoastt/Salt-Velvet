@@ -30711,6 +30711,127 @@ SV.registerModule('interiors', Interiors);
     };
 })();
 
+/* ===== 29e_bakery.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the bakery on Courthouse Street (v278)
+   Novak Bakery: glass cases of kolaches, doughnuts and pies along the
+   counter, string-tied pastry boxes, racks of loaves on the back wall, the
+   brick oven with its iron doors, flour sacks and the big mixer, a tiered
+   wedding cake on its stand in the window and a little table to eat at.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.bakery = { name: 'NOVAK BAKERY', paper: 0xe8d8c0, floor: 0xd8ccb8, sign: 0x8a3a2a, awn: [0xe8b0a0, 0xf4f0e8] };
+    S.bakery = { till: [0.0, 0.5], text: 'KOLACHES AND A COFFEE', cost: 1, heal: 20 };
+    Interiors.WANT.push({ kind: 'bakery', road: 'COURTHOUSE STREET', t: -126, side: 1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var chrome = 0xc4c8cc, glass = 0xb8c8cc, crust = 0x9a5a22, bun = 0xb87a3a, dark = 0x1c1c20, wood = 0x4a3020;
+
+    Interiors._bakery = function (F, W, D) {
+        var cv = D * 0.5 + 0.6;
+        this._box(F, 0, cv, 7.0, 0.9, 0.8, 0, 0x8a8a84);
+        this._box(F, 0, cv, 7.1, 0.04, 0.84, 1.32, 0x6a6a64);
+        room(F, function (Kt, W, D, H) {
+            var k, j, c, sd;
+            var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+            var fill = [0x6a1a3a, 0xd8a830, 0xe8dcc0, 0x3a1a2a, 0xc84a2a];
+            /* pale tile to the dado, a pink stripe */
+            for (sd = -1; sd <= 1; sd += 2) {
+                Kt.box(0.03, 1.3, D - 0.8, sd * (W / 2 - 0.38), 0.65, D / 2, 0xf0ece0);
+                Kt.box(0.035, 0.1, D - 0.8, sd * (W / 2 - 0.39), 1.3, D / 2, 0xd88a8a);
+            }
+            /* the glass cases: three trays a case - kolaches, doughnuts, pies and cakes */
+            for (c = 0; c < 3; c++) {
+                var cu = -2.3 + c * 2.3;
+                Kt.box(2.2, 0.04, 0.02, cu, 0.9, cv - 0.41, chrome);
+                Kt.box(2.2, 0.02, 0.02, cu, 1.31, cv - 0.37, chrome); Kt.box(0.02, 0.42, 0.02, cu - 1.09, 1.11, cv - 0.39, chrome); Kt.box(0.02, 0.42, 0.02, cu + 1.09, 1.11, cv - 0.39, chrome);
+                
+                for (j = 0; j < 2; j++) {
+                    var ty = 0.95 + j * 0.2;
+                    Kt.box(2.0, 0.015, 0.55, cu, ty, cv + 0.02, chrome);
+                    for (k = 0; k < 14; k++) {
+                        var pu = cu - 0.85 + (k % 7) * 0.28, pv = cv - 0.12 + Math.floor(k / 7) * 0.26, kind = (c + j) % 3;
+                        if (kind === 0) {
+                            Kt.cyl(0.075, 0.08, 0.05, pu, ty + 0.035, pv, bun, 0, 0, 12);
+                            Kt.cyl(0.035, 0.035, 0.012, pu, ty + 0.062, pv, fill[(k + c) % fill.length], 0, 0, 10);
+                        } else if (kind === 1) {
+                            Kt.ring(0.05, 0.028, pu, ty + 0.03, pv, k % 3 ? 0xc88a4a : 0x5a2a1a, Math.PI / 2, 0);
+                            if (k % 2) { Kt.ring(0.05, 0.03, pu, ty + 0.038, pv, k % 4 === 1 ? 0xf0d8e0 : 0xf4f0e4, Math.PI / 2, 0, Math.PI); }
+                        } else if (k % 4 === 0) {
+                            Kt.cyl(0.12, 0.11, 0.05, pu + 0.07, ty + 0.035, pv, crust, 0, 0, 14);
+                            Kt.cyl(0.1, 0.1, 0.012, pu + 0.07, ty + 0.062, pv, [0x8a2a3a, 0xd8b048, 0x6a3a1a][k % 3], 0, 0, 14);
+                        } else if (k % 4 === 2) {
+                            Kt.cyl(0.1, 0.1, 0.12, pu, ty + 0.07, pv, [0xf4f0e8, 0x6a3a22, 0xf0c8d0][k % 3], 0, 0, 14);
+                        }
+                    }
+                }
+                Kt.box(2.2, 0.03, 0.82, cu, 1.33, cv, 0x6a6a64);
+            }
+            /* on top: the register, pastry boxes tied with string, a cake dome */
+            Kt.box(0.42, 0.28, 0.4, 2.6, 1.49, cv + 0.05, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, 2.6, 1.69, cv + 0.12, 0x6a6a6e, -0.4, 0, 0);
+            for (k = 0; k < 3; k++) {
+                var bu = -1.2 + k * 0.45, by = 1.42 + (k === 1 ? 0.18 : 0);
+                Kt.box(0.36, 0.16, 0.3, bu + (k === 1 ? -0.22 : 0), by, cv, 0xf4f0e8);
+                Kt.box(0.37, 0.005, 0.01, bu + (k === 1 ? -0.22 : 0), by + 0.082, cv, 0xc8342a); Kt.box(0.01, 0.005, 0.31, bu + (k === 1 ? -0.22 : 0), by + 0.082, cv, 0xc8342a);
+            }
+            Kt.cyl(0.16, 0.18, 0.02, 0.9, 1.36, cv, chrome, 0, 0, 16); Kt.cyl(0.13, 0.13, 0.1, 0.9, 1.42, cv, 0xf0d8e0, 0, 0, 14);
+            Kt.add(new THREE.SphereGeometry(0.17, 14, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0xd8e4e8, 0.9, 1.37, cv);
+            /* bread racks on the back wall, loaves on every shelf */
+            for (j = 0; j < 4; j++) {
+                Kt.box(W - 2.2, 0.03, 0.45, 0, 0.8 + j * 0.5, D - 0.6, wood);
+                for (k = 0; k < 22; k++) {
+                    var lu = -W / 2 + 1.5 + k * 0.5 + (j % 2) * 0.12, lt = Math.floor(hsh(k * 3 + j) * 3);
+                    if (hsh(k + j * 30) > 0.85) { continue; }
+                    if (lt === 0) { Kt.soft(0.34, 0.14, 0.18, lu, 0.89 + j * 0.5, D - 0.6, crust, 0.07); for (var sc = 0; sc < 3; sc++) { Kt.box(0.02, 0.01, 0.14, lu - 0.1 + sc * 0.1, 0.96 + j * 0.5, D - 0.6, 0xd8b078, 0, 0.5, 0); } }
+                    else if (lt === 1) { Kt.add(new THREE.SphereGeometry(0.13, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x7a4a1e, lu, 0.815 + j * 0.5, D - 0.6); }
+                    else { Kt.soft(0.42, 0.11, 0.1, lu, 0.875 + j * 0.5, D - 0.65, 0xc8884a, 0.05); Kt.soft(0.42, 0.11, 0.1, lu, 0.875 + j * 0.5, D - 0.52, 0xb87a3a, 0.05); }
+                }
+            }
+            for (k = 0; k < 2; k++) { Kt.box(0.06, 2.4, 0.5, k ? W / 2 - 1.1 : -W / 2 + 1.1, 1.2, D - 0.6, wood); }
+            /* the brick oven in the back right corner, iron doors, a peel on the wall */
+            var ou = W / 2 - 1.6, ov = D - 3.0;
+            Kt.box(2.0, 2.2, 1.6, ou, 1.1, ov, 0x8a4a32);
+            for (k = 0; k < 10; k++) { Kt.box(2.02, 0.02, 1.62, ou, 0.2 + k * 0.22, ov, 0xb8a890); }
+            for (k = 0; k < 2; k++) { Kt.box(0.04, 0.42, 0.8, ou - 1.01, 0.8 + k * 0.6, ov, 0x2a2a2c); Kt.box(0.06, 0.05, 0.25, ou - 1.05, 0.8 + k * 0.6, ov, 0x8a8a8e); }
+            Kt.cyl(0.18, 0.18, 1.6, ou, 3.0, ov, 0x6a6a6e, 0, 0, 10);
+            Kt.rod([ou - 1.2, 0.2, ov + 1.1], [ou - 1.3, 2.4, ov + 1.1], 0.02, 0xb8946a); Kt.box(0.35, 0.02, 0.4, ou - 1.32, 2.55, ov + 1.1, 0xb8946a, 0, 0, 1.5);
+            /* flour sacks, the mixer on its bench, a work table dusted white */
+            for (k = 0; k < 5; k++) { Kt.soft(0.5, 0.22, 0.75, -W / 2 + 1.0 + (k % 2) * 0.1, 0.13 + k * 0.21, D - 2.4, 0xe8e0cc, 0.08); }
+            Kt.box(0.5, 0.02, 0.3, -W / 2 + 1.0, 1.15, D - 2.02, 0x5a8a5a);
+            Kt.box(1.6, 0.9, 0.8, -3.0, 0.45, D - 3.6, wood); Kt.box(1.62, 0.04, 0.82, -3.0, 0.92, D - 3.6, 0xe8e4da);
+            Kt.box(0.3, 0.5, 0.35, -3.4, 1.2, D - 3.6, 0x8a9aa0); Kt.box(0.3, 0.12, 0.45, -3.4, 1.5, D - 3.65, 0x8a9aa0);
+            Kt.cyl(0.16, 0.12, 0.22, -3.4, 1.05, D - 3.82, chrome, 0, 0, 14);
+            Kt.cyl(0.18, 0.18, 0.04, -2.6, 0.96, D - 3.5, 0xe8dcc0, 0, 0, 14); Kt.rod([-2.9, 0.97, D - 3.75], [-2.3, 0.97, D - 3.6], 0.025, 0xb8946a);
+            /* the wedding cake in the window: three tiers on a stand, a skirted table */
+            Kt.cyl(0.6, 0.6, 0.75, -4.4, 0.375, 1.2, 0xf4f0e8, 0, 0, 20);
+            Kt.cyl(0.62, 0.66, 0.1, -4.4, 0.05, 1.2, 0xe8b0a0, 0, 0, 20);
+            Kt.cyl(0.18, 0.24, 0.1, -4.4, 0.8, 1.2, chrome, 0, 0, 14);
+            for (k = 0; k < 3; k++) { Kt.cyl(0.36 - k * 0.1, 0.36 - k * 0.1, 0.2, -4.4, 0.95 + k * 0.2, 1.2, 0xf8f4ec, 0, 0, 20); Kt.ring(0.36 - k * 0.1, 0.012, -4.4, 0.86 + k * 0.2, 1.2, 0xe8b0a0, Math.PI / 2, 0); }
+            Kt.add(new THREE.SphereGeometry(0.05, 8, 6), 0xd84a6a, -4.4, 1.6, 1.2);
+            /* a little round table and two chairs, a menu board, a calendar from the church */
+            Kt.cyl(0.38, 0.38, 0.03, 3.2, 0.74, 2.4, 0xe8e4dc, 0, 0, 16); Kt.cyl(0.04, 0.05, 0.72, 3.2, 0.36, 2.4, chrome, 0, 0, 8);
+            for (sd = -1; sd <= 1; sd += 2) {
+                Kt.box(0.38, 0.04, 0.38, 3.2 + sd * 0.55, 0.45, 2.4, 0xd84a4a); Kt.box(0.04, 0.4, 0.38, 3.2 + sd * 0.74, 0.66, 2.4, 0xd84a4a);
+                for (k = 0; k < 4; k++) { Kt.rod([3.2 + sd * 0.55 + (k % 2 ? 0.16 : -0.16), 0.43, 2.4 + (k < 2 ? 0.16 : -0.16)], [3.2 + sd * 0.55 + (k % 2 ? 0.17 : -0.17), 0, 2.4 + (k < 2 ? 0.17 : -0.17)], 0.012, chrome); }
+            }
+            Kt.cyl(0.05, 0.04, 0.08, 3.1, 0.8, 2.3, 0xf4f0e8, 0, 0, 10); Kt.cyl(0.08, 0.07, 0.012, 3.3, 0.76, 2.5, 0xf4f0e8, 0, 0, 12); Kt.cyl(0.05, 0.05, 0.03, 3.3, 0.78, 2.5, bun, 0, 0, 10);
+            Kt.box(2.4, 0.9, 0.04, 0, 3.1, D - 0.34, 0x2a2a2a); Kt.box(2.5, 1.0, 0.03, 0, 3.1, D - 0.33, wood);
+            for (k = 0; k < 5; k++) { Kt.box(1.3, 0.05, 0.045, -0.35, 3.38 - k * 0.14, D - 0.36, 0xf0ece0); Kt.box(0.25, 0.05, 0.045, 0.85, 3.38 - k * 0.14, D - 0.36, 0xf0ece0); }
+        });
+        this._fig(F, -0.4, cv + 0.9, 0, 'stand', { coat: 0xf4f0e8, shirt: 0xf4f0e8, female: true, noHat: true, trousers: 0x6a5a5a, skin: 0xe0b08a, hair: 0xc8a060 }, 0);
+        this._fig(F, W / 2 - 2.6, D - 4.6, -Math.PI / 2, 'stand', { coat: 0xf4f0e8, shirt: 0xf4f0e8, tie: 0xf4f0e8, trousers: 0xe8e4da, hat: 0xf4f0e8, band: 0xf4f0e8, skin: 0xd8a882 }, 0);
+        this._fig(F, 1.2, cv - 1.1, Math.PI, 'stand', { coat: 0x8a6a8a, female: true, hat: 0x5a3a4a, trousers: 0x3a2a3a, skin: 0xd0a07c, hair: 0x5a3a20 }, 0);
+        this._fig(F, 3.2 + 0.55, 2.4, Math.PI / 2, 'seated', { coat: 0x4a5a6a, shirt: 0xe8e4da, tie: 0x2a2a2e, trousers: 0x3a3a40, hat: 0x3a3a3e, skin: 0xc09872 }, 0.15);
+    };
+})();
+
 /* ===== 29a_wardrobe.js ===== */
 /* ==========================================================================
    SALT AND VELVET - clothes (v265)
