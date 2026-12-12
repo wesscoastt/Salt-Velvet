@@ -31299,6 +31299,115 @@ SV.registerModule('interiors', Interiors);
     };
 })();
 
+/* ===== 29j_washateria.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the washateria on Seawall Boulevard (v283)
+   Gulf Breeze Washateria: a double row of white top-loaders down the middle,
+   the big tumble dryers with round porthole doors along the back, a folding
+   table with stacks of folded wash, wire laundry carts, a soap machine and a
+   change machine, a Coke cooler, a bench of chairs along the window where
+   people wait with magazines, and a lady folding sheets.
+   Washing the clothes you came in wearing has the barber's effect.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.washateria = { name: 'GULF BREEZE WASHATERIA', paper: 0xa8c8c0, floor: 0xc8c4b4, sign: 0x2a7a8a, awn: [0x2a7a8a, 0xf0ece0] };
+    S.washateria = { till: [-0.3, 0.5], text: 'A WASH AND A DRY', cost: 1, fresh: true };
+    Interiors.WANT.push({ kind: 'washateria', road: 'SEAWALL BOULEVARD', t: -40, side: -1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var enamel = 0xc8c8c0, chrome = 0x9a9ea2, dark = 0x1c1c20, teal = 0x1a5a62;
+    var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+
+    Interiors._washateria = function (F, W, D) {
+        var cu = -0.3 * W, cv = D * 0.5 + 0.6;
+        /* the attendant's counter, and the washer island down the middle (solid) */
+        this._box(F, cu, cv, 2.4, 0.95, 0.7, 0, teal, { surface: 'wood' });
+        this._box(F, cu, cv, 2.5, 0.04, 0.75, 0.95, 0x2a2a2e);
+        this._solid(F, 1.6, 1.0, 7.0, 1.4, 0, 8.0);
+        this._solid(F, 5.6, 2.0, 1.1, 1.6, 0, D - 1.0);
+        room(F, function (Kt, W, D, H) {
+            var k, j, sd;
+            /* a tiled wainscot band and fluorescent tubes */
+            Kt.box(0.02, 0.08, D - 1.0, -W / 2 + 0.36, 1.2, D / 2, teal); Kt.box(0.02, 0.08, D - 1.0, W / 2 - 0.36, 1.2, D / 2, teal);
+            for (k = 0; k < 3; k++) { Kt.box(0.18, 0.06, 4.0, -3.0 + k * 3.0, H - 0.1, 4.0, 0xe8e8e0); Kt.box(0.18, 0.06, 4.0, -3.0 + k * 3.0, H - 0.1, 10.0, 0xe8e8e0); }
+            /* the washer island: two back-to-back rows of top-loaders on a plinth */
+            var iu = 1.4;
+            Kt.box(1.6, 0.08, 7.0, iu, 0.04, 8.0, 0x3a3a3e);
+            for (sd = -1; sd <= 1; sd += 2) {
+                for (k = 0; k < 9; k++) {
+                    var wu = iu + sd * 0.4, wv = 4.8 + k * 0.78;
+                    Kt.box(0.76, 0.9, 0.74, wu, 0.53, wv, enamel);
+                    Kt.box(0.7, 0.02, 0.68, wu, 0.99, wv, 0xd8d8d0);
+                    Kt.box(0.5, 0.02, 0.5, wu, 1.0, wv, k % 4 === 1 ? 0xb0b0a8 : 0xe0e0d8);
+                    if (k % 4 === 1) { Kt.box(0.5, 0.45, 0.02, wu + sd * 0.0, 1.22, wv + 0.25, 0xe0e0d8, 0.0, 0, 0); }
+                    Kt.box(0.12, 0.22, 0.72, wu + sd * 0.32, 1.1, wv, 0xd8d8d0);
+                    Kt.box(0.01, 0.06, 0.12, wu + sd * 0.385, 1.13, wv - 0.15, chrome); Kt.cyl(0.03, 0.03, 0.02, wu + sd * 0.39, 1.13, wv + 0.12, dark, 0, 0, 8);
+                    Kt.box(0.01, 0.03, 0.08, wu + sd * 0.385, 1.06, wv + 0.12, chrome);
+                }
+            }
+            /* the big dryers along the back: a stainless bank with porthole doors, two tiers */
+            var dv = D - 1.0;
+            Kt.box(5.6, 2.0, 1.1, 1.6, 1.0, dv, 0xb0b4b8);
+            for (j = 0; j < 2; j++) {
+                for (k = 0; k < 5; k++) {
+                    var du = -0.6 + k * 1.1, dy = 0.55 + j * 0.9;
+                    Kt.ring(0.33, 0.04, du, dy, dv - 0.56, chrome, 0, 0);
+                    Kt.cyl(0.31, 0.31, 0.02, du, dy, dv - 0.56, (k + j) % 3 === 0 ? 0x5a6a7a : 0x2a2e34, Math.PI / 2, 0, 18);
+                    if ((k + j) % 3 === 0) { for (var c = 0; c < 4; c++) { Kt.add(new THREE.SphereGeometry(0.06, 6, 4), [0xc8342a, 0xe8e4da, 0x2a4a8a, 0xe8c84a][c], du - 0.1 + (c % 2) * 0.2, dy - 0.1 + Math.floor(c / 2) * 0.12, dv - 0.6); } }
+                    Kt.box(0.12, 0.08, 0.02, du + 0.35, dy + 0.3, dv - 0.56, 0xe8a03a);
+                }
+            }
+            Kt.box(5.6, 0.25, 0.02, 1.6, 2.2, dv - 0.56, teal); Kt.box(3.0, 0.12, 0.01, 1.6, 2.2, dv - 0.575, 0xf0ece0);
+            /* the folding table along the right wall, with stacks of folded wash */
+            var fu = W / 2 - 0.9;
+            Kt.box(1.0, 0.06, 5.0, fu, 0.9, 7.2, 0xd8d0b8);
+            for (k = 0; k < 4; k++) { Kt.box(0.05, 0.9, 0.05, fu + (k % 2 ? 0.42 : -0.42), 0.45, 4.9 + Math.floor(k / 2) * 4.6, chrome); }
+            for (k = 0; k < 7; k++) { if (hsh(k) > 0.8) { continue; } var n = 2 + Math.floor(hsh(k * 3) * 4); for (j = 0; j < n; j++) { Kt.box(0.42, 0.06, 0.34, fu + (hsh(k + j) - 0.5) * 0.05, 0.96 + j * 0.06, 5.2 + k * 0.62, [0xe8e4da, 0x8aa8c8, 0xe8c8b8, 0xc8d8b0, 0xf0ece0, 0xb8b0d8][(k + j) % 6]); } }
+            /* wire laundry carts with baskets */
+            for (k = 0; k < 3; k++) {
+                var lu = -0.8 + k * 0.4, lv = 3.6 + k * 2.6 - (k === 2 ? 1.0 : 0), x = k === 1 ? 3.2 : -0.6;
+                Kt.box(0.5, 0.45, 0.65, x, 0.7, lv, 0x8a8e92); Kt.box(0.46, 0.02, 0.6, x, 0.92, lv, 0x6a6e72);
+                for (j = 0; j < 4; j++) { Kt.rod([x + (j % 2 ? 0.22 : -0.22), 0.47, lv + (j < 2 ? 0.3 : -0.3)], [x + (j % 2 ? 0.22 : -0.22), 0.06, lv + (j < 2 ? 0.3 : -0.3)], 0.012, chrome); Kt.cyl(0.04, 0.04, 0.03, x + (j % 2 ? 0.22 : -0.22), 0.04, lv + (j < 2 ? 0.3 : -0.3), dark, Math.PI / 2, 0, 8); }
+                Kt.rod([x - 0.25, 1.15, lv + 0.32], [x + 0.25, 1.15, lv + 0.32], 0.014, chrome);
+                for (j = 0; j < 6; j++) { Kt.add(new THREE.SphereGeometry(0.1 + hsh(j + k * 7) * 0.04, 7, 5), [0xe8e4da, 0x6a88a8, 0xc8988a, 0x8a9a6a, 0xd8c8a0, 0x4a5a7a][(j + k * 2) % 6], x - 0.12 + (j % 3) * 0.12, 0.98 + Math.floor(j / 3) * 0.06, lv - 0.14 + Math.floor(j / 3) * 0.24 + (j % 2) * 0.04); }
+            }
+            /* along the left wall: the soap machine, the change machine, the Coke cooler, a bulletin board */
+            var lw = -W / 2 + 0.6;
+            Kt.box(0.5, 1.6, 0.7, lw, 0.8, 8.6, 0xc8342a); Kt.box(0.02, 0.8, 0.5, lw + 0.26, 1.05, 8.6, 0xe8e4da);
+            for (k = 0; k < 6; k++) { Kt.box(0.02, 0.1, 0.07, lw + 0.27, 0.8 + Math.floor(k / 3) * 0.25, 8.45 + (k % 3) * 0.15, [0x2a6aa8, 0xe8c84a, 0xd86a2a][k % 3]); }
+            Kt.box(0.03, 0.1, 0.1, lw + 0.27, 0.5, 8.6, chrome);
+            Kt.box(0.45, 1.3, 0.5, lw, 0.65, 9.5, 0x6a6e72); Kt.box(0.02, 0.15, 0.3, lw + 0.24, 1.0, 9.5, 0x1c1c20); Kt.box(0.03, 0.1, 0.14, lw + 0.24, 0.6, 9.5, chrome);
+            Kt.box(0.7, 0.9, 1.1, lw + 0.08, 0.45, 10.6, 0xb81a2a); Kt.box(0.72, 0.04, 1.12, lw + 0.08, 0.92, 10.6, chrome); Kt.box(0.02, 0.15, 0.7, lw + 0.44, 0.6, 10.6, 0xf0ece0);
+            Kt.box(0.03, 0.8, 1.2, -W / 2 + 0.38, 1.9, 6.5, 0xa07a4a);
+            for (k = 0; k < 7; k++) { Kt.box(0.035, 0.18 + hsh(k) * 0.1, 0.18, -W / 2 + 0.4, 1.7 + Math.floor(k / 4) * 0.3 + hsh(k * 5) * 0.1, 6.05 + (k % 4) * 0.28, [0xf0ece0, 0xe8e0a0, 0xe8c8c8, 0xc8e0e8][k % 4], 0.05 * (k % 3 - 1), 0, 0); }
+            /* the waiting chairs along the window: chrome and vinyl, a low table of magazines, an ashtray stand */
+            for (k = 0; k < 6; k++) {
+                var su = -5.2 + k * 0.62, sv = 1.6;
+                Kt.box(0.5, 0.06, 0.48, su, 0.45, sv, 0xc84a3a); Kt.box(0.5, 0.42, 0.06, su, 0.72, sv - 0.22, 0xc84a3a);
+                Kt.rod([su - 0.22, 0.42, sv + 0.2], [su - 0.22, 0, sv + 0.24], 0.012, chrome); Kt.rod([su + 0.22, 0.42, sv + 0.2], [su + 0.22, 0, sv + 0.24], 0.012, chrome);
+                Kt.rod([su - 0.22, 0.42, sv - 0.2], [su - 0.22, 0, sv - 0.24], 0.012, chrome); Kt.rod([su + 0.22, 0.42, sv - 0.2], [su + 0.22, 0, sv - 0.24], 0.012, chrome);
+            }
+            Kt.box(1.2, 0.04, 0.5, -3.6, 0.38, 2.6, 0x8a6a4a); for (k = 0; k < 4; k++) { Kt.rod([-4.1 + (k % 2) * 1.0, 0.36, 2.4 + Math.floor(k / 2) * 0.4], [-4.1 + (k % 2) * 1.0, 0, 2.4 + Math.floor(k / 2) * 0.4], 0.01, chrome); }
+            for (k = 0; k < 3; k++) { Kt.box(0.24, 0.01, 0.32, -3.9 + k * 0.3, 0.405 + k * 0.004, 2.6, [0xc8342a, 0xe8c84a, 0x2a6aa8][k], 0, 0.2 * (k - 1), 0); }
+            /* on the counter: a cash box, a roll of tickets, a box of lost socks */
+            Kt.box(0.34, 0.14, 0.26, cu + 0.6, 1.04, cv, 0x3a4a3a); Kt.cyl(0.06, 0.06, 0.08, cu - 0.4, 1.0, cv, 0xe8a0b0, Math.PI / 2, 0, 10);
+            Kt.box(0.4, 0.2, 0.3, cu - 0.9, 1.07, cv - 0.05, 0xb89a6a); for (k = 0; k < 4; k++) { Kt.add(new THREE.SphereGeometry(0.05, 6, 4), [0xe8e4da, 0x2a2a2e, 0x8a2a22, 0x2a4a8a][k], cu - 1.0 + k * 0.06, 1.18, cv - 0.05); }
+        });
+        this._fig(F, cu, cv + 0.9, 0, 'stand', { coat: 0x8ab8b0, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0x8a5a3a, hair: 0x1c1410 }, 0);
+        this._fig(F, W / 2 - 1.6, 6.4, -Math.PI / 2, 'stand', { coat: 0xe8b8a0, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xe0b08a, hair: 0x6a4a2a }, 0);
+        this._fig(F, -5.2 + 0.62, 1.6, Math.PI, 'seated', { coat: 0x6a7a8a, shirt: 0xe8e4da, trousers: 0x3a3a42, hat: 0x6a6a6e, skin: 0xd0a07c }, 0.18);
+        this._fig(F, -5.2 + 3 * 0.62, 1.6, Math.PI, 'seated', { coat: 0xc8a0a8, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xc8966e, hair: 0x2a1c14 }, 0.18);
+        this._fig(F, 0.4, 6.0, Math.PI / 2, 'stand', { coat: 0x3a4a5a, shirt: 0xd8d0b8, trousers: 0x2a2a30, hat: 0x2a2a2e, skin: 0x6a4028 }, 0);
+    };
+})();
+
 /* ===== 29a_wardrobe.js ===== */
 /* ==========================================================================
    SALT AND VELVET - clothes (v265)
