@@ -31189,6 +31189,116 @@ SV.registerModule('interiors', Interiors);
     };
 })();
 
+/* ===== 29i_cigars.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the cigar store and newsstand on Broadway (v282)
+   Del Mar Cigars & News: a glass-topped counter of open cigar boxes, the
+   walk-in humidor behind cedar doors, a rack of pipes and tins of tobacco,
+   the newsstand wall of papers and magazines, a punchboard and a lighter on
+   a chain by the till, and the shoeshine stand: two raised leather chairs on
+   a brass-railed platform, footrests, the shine box, a man getting a shine.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.cigars = { name: 'DEL MAR CIGARS & NEWS', paper: 0x7a5a3a, floor: 0x6a4a30, sign: 0x6a1e1a, awn: [0x6a1e1a, 0xe8d8b0] };
+    S.cigars = { till: [0.22, 0.5], text: 'A HAVANA AND THE EVENING PAPER', cost: 2, nerve: 25 };
+    Interiors.WANT.push({ kind: 'cigars', road: 'BROADWAY', t: -100, side: 1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var mah = 0x1e0c06, cedar = 0x3a1e0e, brass = 0x9a7e38, leather = 0x2a0a06, paper = 0xe0d8c4;
+    var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+
+    Interiors._cigars = function (F, W, D) {
+        var cu = 0.22 * W, cv = D * 0.5 + 0.6;
+        this._box(F, cu, cv, 4.4, 0.95, 0.75, 0, mah, { surface: 'wood' });
+        this._box(F, cu, cv, 4.5, 0.04, 0.8, 0.95, 0x2a120a);
+        this._solid(F, 3.2, 1.0, 2.2, -4.2, 0, 5.2);
+        room(F, function (Kt, W, D, H) {
+            var k, j, sd;
+            /* pressed-tin ceiling squares and a dark wainscot */
+            for (k = 0; k < 7; k++) { for (j = 0; j < 8; j++) { Kt.box(1.6, 0.03, 1.6, -W / 2 + 1.0 + k * 2.0, H - 0.04, 1.0 + j * 2.0, 0x8a7a5a); } }
+            /* open cigar boxes on the counter top, labels under the lid */
+            for (k = 0; k < 8; k++) {
+                var bu = cu - 1.9 + k * 0.5;
+                Kt.box(0.38, 0.08, 0.26, bu, 1.01, cv - 0.1, cedar);
+                for (j = 0; j < 5; j++) { Kt.cyl(0.018, 0.018, 0.22, bu - 0.12 + j * 0.06, 1.06, cv - 0.1, [0x5a3018, 0x6a3a1e, 0x4a2412][k % 3], Math.PI / 2, 0, 6); }
+                Kt.box(0.38, 0.16, 0.01, bu, 1.13, cv + 0.06, [0xc8a050, 0xc8342a, 0xe8d8b0, 0x2a4a8a][k % 4], -0.25, 0, 0);
+                Kt.box(0.18, 0.07, 0.012, bu, 1.14, cv + 0.055, [0x8a2a22, 0xe8c84a, 0x2a2a2e][k % 3], -0.25, 0, 0);
+            }
+            /* the lighter on its chain, the punchboard, the register */
+            Kt.cyl(0.04, 0.05, 0.12, cu + 1.6, 1.01, cv - 0.25, brass, 0, 0, 10); Kt.add(new THREE.SphereGeometry(0.015, 6, 4), 0xffb040, cu + 1.6, 1.09, cv - 0.25);
+            Kt.box(0.32, 0.44, 0.03, cu - 1.2, 1.18, cv + 0.2, 0xe8d8b0, -0.3, 0, 0);
+            for (k = 0; k < 40; k++) { Kt.box(0.02, 0.02, 0.005, cu - 1.33 + (k % 8) * 0.037, 1.05 + Math.floor(k / 8) * 0.05, cv + 0.18 + Math.floor(k / 8) * 0.016, hsh(k) > 0.6 ? 0xc8342a : 0x2a2a2e, -0.3, 0, 0); }
+            Kt.box(0.42, 0.28, 0.4, cu + 1.0, 1.11, cv + 0.15, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, cu + 1.0, 1.31, cv + 0.22, 0x6a6a6e, -0.4, 0, 0);
+            /* the walk-in humidor behind the counter: cedar walls, two doors, shelves of boxes */
+            var hv = D - 0.5;
+            Kt.box(5.0, 3.0, 0.1, 2.6, 1.5, hv - 2.0, cedar);
+            for (sd = 0; sd < 2; sd++) { Kt.box(1.0, 2.2, 0.05, 2.2 + sd * 1.05, 1.1, hv - 2.06, 0x5a3018); Kt.box(0.7, 1.4, 0.01, 2.2 + sd * 1.05, 1.3, hv - 2.09, 0x8a5a30); Kt.cyl(0.02, 0.02, 0.1, 2.6 + sd * 0.25, 1.1, hv - 2.12, brass, Math.PI / 2, 0, 6); }
+            Kt.box(1.4, 0.22, 0.02, 2.7, 2.6, hv - 2.07, 0x2a120a); Kt.box(1.2, 0.1, 0.01, 2.7, 2.6, hv - 2.085, brass);
+            /* behind the counter: shelves of cigar boxes and tobacco tins, the pipe rack */
+            for (j = 0; j < 4; j++) {
+                Kt.box(4.8, 0.03, 0.35, 2.6, 0.5 + j * 0.45 + 0.6, hv - 2.25, mah);
+                for (k = 0; k < 16; k++) { if (hsh(k + j * 30) > 0.88) { continue; } if (j < 2) { Kt.box(0.24, 0.09, 0.3, 0.5 + k * 0.28, 1.15 + j * 0.45, hv - 2.25, [cedar, 0xc8a050, 0x8a2a22, 0xe8d8b0][(k + j) % 4]); Kt.box(0.24, 0.09, 0.3, 0.5 + k * 0.28, 1.25 + j * 0.45, hv - 2.25, [0xc8a050, cedar, 0xe8d8b0, 0x2a4a8a][(k + j) % 4]); } else { Kt.cyl(0.07, 0.07, 0.12, 0.5 + k * 0.28, 1.17 + j * 0.45, hv - 2.25, [0x2a4a3a, 0xc8342a, 0xe8c84a, 0x8a8a8e][k % 4], 0, 0, 10); } }
+            }
+            Kt.box(1.6, 0.9, 0.04, -1.2, 1.7, D - 0.4, mah);
+            for (k = 0; k < 14; k++) { var pu = -1.85 + (k % 7) * 0.2, py = 1.45 + Math.floor(k / 7) * 0.4; Kt.box(0.025, 0.2, 0.025, pu, py, D - 0.44, [0x5a3018, 0x2a120a, 0x8a5a30][k % 3]); Kt.cyl(0.028, 0.022, 0.06, pu, py - 0.12, D - 0.47, [0x5a3018, 0x2a120a, 0x8a5a30][k % 3], 0, 0, 8); }
+            /* the newsstand wall on the left: slanted racks of papers and magazines */
+            var nu = -W / 2 + 0.55;
+            for (j = 0; j < 5; j++) {
+                Kt.box(0.5, 0.03, 6.0, nu, 0.6 + j * 0.42, 6.0, mah, 0, 0, 0.5);
+                for (k = 0; k < 20; k++) {
+                    var mv = 3.25 + k * 0.29, mag = j > 1;
+                    Kt.box(0.02, mag ? 0.32 : 0.36, mag ? 0.24 : 0.27, nu + 0.12, 0.78 + j * 0.42, mv, mag ? [0xc8342a, 0xe8c84a, 0x2a6aa8, 0xe8e4da, 0xd86a2a, 0x3a8a4a, 0xe8a0b0][(k * 3 + j) % 7] : paper, 0, 0, 0.5);
+                    if (mag) { Kt.box(0.022, 0.08, 0.2, nu + 0.13, 0.9 + j * 0.42, mv, 0xf0ece0, 0, 0, 0.5); } else { Kt.box(0.022, 0.03, 0.22, nu + 0.13, 0.92 + j * 0.42, mv, 0x1c1c20, 0, 0, 0.5); Kt.box(0.022, 0.1, 0.1, nu + 0.13, 0.78 + j * 0.42, mv - 0.06, 0x5a5a5e, 0, 0, 0.5); }
+                }
+            }
+            /* the front bundle stand: stacks of the evening paper tied with twine */
+            for (k = 0; k < 3; k++) { Kt.box(0.42, 0.3, 0.6, -2.0 + k * 0.5, 0.15, 1.4, paper); Kt.box(0.43, 0.01, 0.02, -2.0 + k * 0.5, 0.3, 1.4, 0xb89a5a); Kt.box(0.3, 0.02, 0.25, -2.0 + k * 0.5, 0.31, 1.3, 0x1c1c20); }
+            Kt.box(0.6, 0.9, 0.04, -1.5, 0.75, 1.05, 0xe8d8b0, -0.1, 0, 0); Kt.box(0.5, 0.15, 0.02, -1.5, 0.95, 1.03, 0xc8342a, -0.1, 0, 0);
+            /* the shoeshine stand: a platform with a brass rail, two high leather chairs, footrests */
+            var su = -4.2, sv = 5.2;
+            Kt.box(3.2, 0.6, 2.2, su, 0.3, sv, mah);
+            Kt.box(2.6, 0.5, 0.06, su, 0.3, sv - 1.12, 0x2a120a);
+            Kt.rod([su - 1.6, 1.0, sv - 1.1], [su + 1.6, 1.0, sv - 1.1], 0.02, brass);
+            Kt.rod([su - 1.6, 0.6, sv - 1.1], [su - 1.6, 1.0, sv - 1.1], 0.02, brass); Kt.rod([su + 1.6, 0.6, sv - 1.1], [su + 1.6, 1.0, sv - 1.1], 0.02, brass);
+            for (sd = -1; sd <= 1; sd += 2) {
+                var chu = su + sd * 0.8, chv = sv + 0.3;
+                Kt.box(0.62, 0.12, 0.6, chu, 1.1, chv, leather);
+                Kt.box(0.62, 0.7, 0.12, chu, 1.5, chv + 0.3, leather);
+                Kt.box(0.08, 0.1, 0.6, chu - 0.35, 1.35, chv, mah); Kt.box(0.08, 0.1, 0.6, chu + 0.35, 1.35, chv, mah);
+                Kt.box(0.62, 0.5, 0.6, chu, 0.85, chv, mah);
+                for (k = 0; k < 2; k++) { var fu = chu - 0.13 + k * 0.26; Kt.rod([fu, 0.6, chv - 0.6], [fu, 0.75, chv - 0.6], 0.015, brass); Kt.box(0.1, 0.03, 0.2, fu, 0.77, chv - 0.6, brass); }
+            }
+            /* the shine box with brushes and tins, the stool */
+            Kt.box(0.45, 0.25, 0.3, su - 0.8, 0.125, sv - 1.6, cedar); Kt.box(0.04, 0.2, 0.3, su - 0.8, 0.35, sv - 1.6, cedar);
+            for (k = 0; k < 3; k++) { Kt.cyl(0.04, 0.04, 0.02, su - 0.92 + k * 0.1, 0.26, sv - 1.6, [0x2a120a, 0x8a5a30, 0x1c1c20][k], 0, 0, 10); }
+            Kt.box(0.18, 0.05, 0.07, su - 0.65, 0.27, sv - 1.6, 0x8a6a3a);
+            Kt.cyl(0.17, 0.17, 0.04, su + 0.8, 0.42, sv - 1.6, leather, 0, 0, 12); for (k = 0; k < 3; k++) { var la = k * 2.09; Kt.rod([su + 0.8, 0.4, sv - 1.6], [su + 0.8 + Math.cos(la) * 0.16, 0, sv - 1.6 + Math.sin(la) * 0.16], 0.012, 0x3a3a3c); }
+            /* a cigar-band tin sign, a wall clock, a brass spittoon */
+            Kt.box(0.03, 0.8, 1.3, W / 2 - 0.4, 2.3, 3.5, 0xc8a050); Kt.box(0.035, 0.3, 1.1, W / 2 - 0.41, 2.35, 3.5, 0x6a1e1a);
+            Kt.cyl(0.14, 0.11, 0.16, -1.0, 0.08, 4.0, brass, 0, 0, 14); Kt.cyl(0.1, 0.14, 0.03, -1.0, 0.17, 4.0, brass, 0, 0, 14);
+            /* a pair of leather club chairs and a smoking stand by the window */
+            for (k = 0; k < 2; k++) {
+                var au = 3.4 + k * 1.4, av = 2.4;
+                Kt.box(0.8, 0.4, 0.8, au, 0.2, av, leather); Kt.box(0.8, 0.5, 0.18, au, 0.65, av + 0.32, leather);
+                Kt.box(0.16, 0.25, 0.8, au - 0.36, 0.52, av, leather); Kt.box(0.16, 0.25, 0.8, au + 0.36, 0.52, av, leather);
+                Kt.box(0.5, 0.1, 0.5, au, 0.45, av - 0.05, 0x5a2418);
+            }
+            Kt.cyl(0.03, 0.03, 0.65, 4.1, 0.33, 2.0, brass, 0, 0, 8); Kt.cyl(0.13, 0.13, 0.05, 4.1, 0.67, 2.0, 0x2a2a2e, 0, 0, 12); Kt.cyl(0.14, 0.16, 0.03, 4.1, 0.015, 2.0, brass, 0, 0, 12);
+        });
+        this._fig(F, cu, cv + 0.95, 0, 'stand', { coat: 0xe8e4da, shirt: 0xe8e4da, tie: 0x6a1e1a, trousers: 0x2a2a2e, noHat: true, skin: 0xb88a62, hair: 0x2a2a2a }, 0);
+        this._fig(F, -4.2 - 0.8, 5.5, 0, 'seated', { coat: 0x5a5a62, shirt: 0xe8e4da, tie: 0x2a4a8a, trousers: 0x5a5a62, hat: 0x3a3a3e, skin: 0xd0a07c }, 0.89);
+        this._fig(F, -4.2 - 0.8, 3.55, Math.PI, 'stand', { coat: 0x2a2a2e, shirt: 0xe8e4da, trousers: 0x2a2a2e, hat: 0x2a2a2e, skin: 0x6a4028 }, 0);
+        this._fig(F, -5.4, 7.4, -Math.PI / 2, 'stand', { coat: 0x6a5a3a, shirt: 0xd8d0b8, trousers: 0x3a3a30, hat: 0x8a7a5a, skin: 0xd8a882 }, 0);
+    };
+})();
+
 /* ===== 29a_wardrobe.js ===== */
 /* ==========================================================================
    SALT AND VELVET - clothes (v265)
