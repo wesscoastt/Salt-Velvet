@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v306';
+SV.BUILDNO = 'v307';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -14652,6 +14652,13 @@ var Tex = {
                     '     vec3 reg = mix(lawn, prai, rural);\n' +
                     '     diffuseColor.rgb = mix(diffuseColor.rgb, reg, 0.88);\n' +
                     '     t *= mix(vec3(1.0), vec3(1.14, 0.95, 0.8), rural);\n' +
+'     if (vTxW.y < 0.006) { float pv = 0.0;\n' +
+                    '       pv = max(pv, smoothstep(-449.0, -441.0, vTxW.x) * (1.0 - smoothstep(496.0, 504.0, vTxW.x)) * smoothstep(-214.0, -206.0, vTxW.z) * (1.0 - smoothstep(100.0, 108.0, vTxW.z)));\n' +
+                    '       pv = max(pv, smoothstep(-954.0, -946.0, vTxW.x) * (1.0 - smoothstep(-864.0, -856.0, vTxW.x)) * smoothstep(-44.0, -36.0, vTxW.z) * (1.0 - smoothstep(366.0, 374.0, vTxW.z)));\n' +
+                    '       float pn = txN(texture(txArr, vec3(vTxW.xz * 0.031 + 0.47, 13.0)).r * txGain[13]);\n' +
+                    '       vec3 pave = mix(vec3(0.47, 0.455, 0.42), vec3(0.40, 0.385, 0.35), smoothstep(0.35, 0.85, pn));\n' +
+                    '       vec3 ct = texture(txArr, vec3(vTxW.xz * txScale[4], 4.0)).rgb * txGain[4];\n' +
+                    '       diffuseColor.rgb = mix(diffuseColor.rgb, pave, pv); t = mix(t, ct, pv); }\n' +
                     '   }\n' +
                     '   /* v250: the fields across the bay (rice country): plowed rows and stubble run one way per field, a grass verge\n' +
                     '      round each one; a teal-tinted field is a flooded rice paddy - dark water between rows of green shoots */\n' +
@@ -21672,6 +21679,8 @@ var City = {
     },
 
     _groundPatch: function (style, x, z, size) {
+        /* v307: downtown is paved to the wall - no lawns between the walk and the rowhouses */
+        if (style === 'rowhouse' && x > -445 && x < 500 && z > -210 && z < 104) { style = 'commercial'; }
         var g = this.GROUND[style];
         if (!g) { return; }
         /* never lay a lawn out over the water */
