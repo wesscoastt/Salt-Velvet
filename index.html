@@ -12611,7 +12611,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v296';
+SV.BUILDNO = 'v297';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -44254,6 +44254,13 @@ var Vehicles = {
         if (this._forceLivery) { var f = this._forceLivery; this._forceLivery = null; return f; }
         var sp = v.spec, L = sp.liveries || this.LIVERIES;
         var base = L[(v.num * 7 + 3) % L.length], k;
+        /* v297: a car placed by hand with a colour wears that colour (the ambulance is white, the Chronicle vans are the Chronicle's) */
+        if (sp.paintFixed && typeof sp.color === 'number') {
+            var fx = {}; for (k in base) { if (base.hasOwnProperty(k)) { fx[k] = base[k]; } }
+            fx.paint = sp.color; fx.paint2 = typeof sp.color2 === 'number' ? sp.color2 : sp.color;
+            if (sp.flags) { for (k in sp.flags) { if (sp.flags.hasOwnProperty(k)) { fx[k] = sp.flags[k]; } } }
+            return fx;
+        }
         if (!sp.flags) { return base; }
         var out = {};
         for (k in base) { if (base.hasOwnProperty(k)) { out[k] = base[k]; } }
@@ -44884,7 +44891,7 @@ var Vehicles = {
         this._ambDone = true;
         {
             var AS = {}, ak; for (ak in this.SPECS.corwin) { if (this.SPECS.corwin.hasOwnProperty(ak)) { AS[ak] = this.SPECS.corwin[ak]; } }
-            AS.color = 0xeeeae0; AS.name = 'CORWIN AMBULANCE';
+            AS.color = 0xeeeae0; AS.color2 = 0xeeeae0; AS.paintFixed = true; AS.name = 'CORWIN AMBULANCE';
             this.SPECS.ambulance = AS;
             this._spawnDefs.push({ spec: 'ambulance', x: amb.x, z: amb.z, yaw: amb.yaw });
             var av = new Vehicle(this.list.length, AS, new THREE.Vector3(amb.x, 0, amb.z), amb.yaw, this.scene, this.quality);
@@ -44912,7 +44919,7 @@ var Vehicles = {
                     if (Roads.isVertical(sg)) { z += 8; } else { x += 8; }
                 }
                 var S2 = {}, k2; for (k2 in this.SPECS[sp.spec]) { if (this.SPECS[sp.spec].hasOwnProperty(k2)) { S2[k2] = this.SPECS[sp.spec][k2]; } }
-                S2.color = sp.color;
+                S2.color = sp.color; if (typeof sp.color === 'number') { S2.paintFixed = true; }
                 this._spawnDefs.push({ spec: sp.spec, x: x, z: z, yaw: yaw });
                 var pv2 = new Vehicle(this.list.length, S2, new THREE.Vector3(x, 0, z), yaw, this.scene, this.quality);
                 this.list.push(pv2); Combat.registerActor(pv2.id, pv2); Combat._dirty = true;
