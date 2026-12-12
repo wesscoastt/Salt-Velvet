@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v317';
+SV.BUILDNO = 'v318';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -39483,9 +39483,106 @@ var Landmarks = {
             im.castShadow = World.quality === 'high';
             cars.add(im);
         }
+        /* v318: the picture, and the beam that throws it */
+        var fcv = document.createElement('canvas'); fcv.width = 320; fcv.height = 148;
+        var ftx = new THREE.CanvasTexture(fcv); ftx.minFilter = THREE.LinearFilter; ftx.encoding = THREE.sRGBEncoding;
+        var fm = new THREE.Mesh(new THREE.PlaneGeometry(29.2, 13.4), new THREE.MeshBasicMaterial({ map: ftx, toneMapped: false, fog: false, color: 0xd8d8d0 }));
+        fm.position.set(DI[0], 10, DI[1] - 47.55); cars.add(fm);
+        var bg = new THREE.CylinderGeometry(6.2, 0.25, 51, 16, 1, true); bg.rotateX(-Math.PI / 2);
+        var beam = new THREE.Mesh(bg, new THREE.MeshBasicMaterial({ color: 0xc8d4ff, transparent: true, opacity: 0.016, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+        beam.position.set(DI[0], 7, DI[1] - 21.5); cars.add(beam);
+        this._film = { cv: fcv, g: fcv.getContext('2d'), tex: ftx, t: 0, acc: 1, beam: beam, x: DI[0], z: DI[1] };
         cars.visible = false;
         World.scene.add(cars);
         this.anims.push({ kind: 'drivein', g: cars });
+    },
+
+    /* v318: THE THING FROM THE BAYOU - one frame of the reel at time t, onto the drive-in's canvas */
+    _filmTick: function (dt) {
+        var F = this._film; F.t += dt; F.acc += dt;
+        if (F.acc < 0.1) { return; }
+        F.acc = 0;
+        var g = F.g, W = 320, H = 148, T = F.t % 92, i, x, y, u;
+        var SC = [[0, 4, 'leader'], [4, 10, 'title'], [10, 22, 'road'], [22, 30, 'couple'], [30, 42, 'swamp'], [42, 47, 'scream'], [47, 56, 'police'], [56, 61, 'end'], [61, 72, 'inter'], [72, 92, 'road2']], sc = SC[0];
+        for (i = 0; i < SC.length; i++) { if (T >= SC[i][0] && T < SC[i][1]) { sc = SC[i]; break; } }
+        u = (T - sc[0]) / (sc[1] - sc[0]);
+        var ink = '#0c0c0e', mid = '#4a4a4e', pale = '#c8c8c2';
+        g.save();
+        if (sc[2] === 'leader') {
+            g.fillStyle = '#8a8a86'; g.fillRect(0, 0, W, H);
+            g.strokeStyle = '#e8e8e2'; g.lineWidth = 3; g.beginPath(); g.arc(W / 2, H / 2, 52, 0, Math.PI * 2); g.stroke(); g.beginPath(); g.arc(W / 2, H / 2, 42, 0, Math.PI * 2); g.stroke();
+            g.fillStyle = 'rgba(20,20,22,0.55)'; g.beginPath(); g.moveTo(W / 2, H / 2); g.arc(W / 2, H / 2, 52, -Math.PI / 2, -Math.PI / 2 + (u * 4 % 1) * Math.PI * 2); g.fill();
+            g.fillStyle = ink; g.font = 'bold 64px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(String(4 - Math.floor(u * 4)), W / 2, H / 2 + 3);
+        } else if (sc[2] === 'title' || sc[2] === 'end') {
+            g.fillStyle = ink; g.fillRect(0, 0, W, H);
+            g.fillStyle = '#1c1c20'; for (i = 0; i < 9; i++) { g.fillRect(i * 38 + 6, H - 34 - (i * 13 % 17), 3, 34 + (i * 13 % 17)); }
+            g.fillStyle = pale; g.textAlign = 'center'; g.textBaseline = 'middle';
+            if (sc[2] === 'title') {
+                g.globalAlpha = Math.min(1, u * 3); g.font = 'italic 15px Georgia, serif'; g.fillText('BAYARD PICTURES presents', W / 2, 26);
+                g.font = 'bold 30px Georgia, serif'; g.fillText('THE THING', W / 2, 62); g.font = 'bold 22px Georgia, serif'; g.fillText('FROM THE BAYOU', W / 2, 92);
+                g.font = '11px Georgia, serif'; g.fillText('IT CAME UP OUT OF THE MARSH', W / 2, 122);
+            } else { g.globalAlpha = Math.min(1, u * 2); g.font = 'bold 40px Georgia, serif'; g.fillText('THE END ?', W / 2, H / 2); }
+        } else if (sc[2] === 'road' || sc[2] === 'road2') {
+            g.fillStyle = '#16161a'; g.fillRect(0, 0, W, H); g.fillStyle = '#2a2a2e'; g.fillRect(0, H * 0.55, W, H);
+            g.fillStyle = pale; g.beginPath(); g.arc(250, 30, 12, 0, Math.PI * 2); g.fill();
+            g.strokeStyle = '#6a6a6a'; g.lineWidth = 2; for (i = 0; i < 6; i++) { var dx = ((i * 60 - T * 90) % 360 + 360) % 360 - 20; g.beginPath(); g.moveTo(dx, H * 0.8); g.lineTo(dx + 26, H * 0.8); g.stroke(); }
+            g.fillStyle = '#0a0a0c'; for (i = 0; i < 5; i++) { var tx = ((i * 80 - T * 40) % 400 + 400) % 400 - 40; g.beginPath(); g.moveTo(tx, H * 0.55); g.lineTo(tx + 14, H * 0.2); g.lineTo(tx + 28, H * 0.55); g.fill(); }
+            x = 120 + Math.sin(T * 1.3) * 6; y = H * 0.66;
+            g.fillStyle = 'rgba(230,230,210,0.35)'; g.beginPath(); g.moveTo(x + 58, y + 4); g.lineTo(W + 10, y - 16); g.lineTo(W + 10, y + 30); g.fill();
+            g.fillStyle = '#060608'; g.beginPath(); g.moveTo(x, y + 14); g.lineTo(x + 4, y); g.lineTo(x + 18, y - 2); g.lineTo(x + 26, y - 13); g.lineTo(x + 44, y - 13); g.lineTo(x + 50, y - 2); g.lineTo(x + 62, y + 2); g.lineTo(x + 62, y + 14); g.closePath(); g.fill();
+            g.beginPath(); g.moveTo(x + 2, y); g.lineTo(x - 8, y - 8); g.lineTo(x + 6, y - 2); g.fill();
+            g.fillStyle = '#0a0a0a'; g.beginPath(); g.arc(x + 14, y + 14, 5, 0, Math.PI * 2); g.arc(x + 50, y + 14, 5, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#f0f0e0'; g.beginPath(); g.arc(x + 60, y + 4, 2.4, 0, Math.PI * 2); g.fill();
+        } else if (sc[2] === 'couple') {
+            g.fillStyle = '#2a2a30'; g.fillRect(0, 0, W, H); g.fillStyle = pale; g.beginPath(); g.arc(160, 40, 16, 0, Math.PI * 2); g.fill();
+            var lean = Math.min(1, u * 1.6) * 16;
+            g.fillStyle = ink; g.beginPath(); g.arc(112 + lean, 78, 22, 0, Math.PI * 2); g.fill(); g.fillRect(84 + lean, 92, 56, 60);
+            g.beginPath(); g.ellipse(212 - lean, 80, 20, 24, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.ellipse(222 - lean, 66, 24, 14, 0.3, 0, Math.PI * 2); g.fill(); g.fillRect(186 - lean, 96, 54, 60);
+            g.fillStyle = '#060608'; g.fillRect(0, 0, W, 10); g.fillRect(0, H - 24, W, 24); g.fillRect(0, 0, 14, H); g.fillRect(W - 14, 0, 14, H); g.fillRect(W / 2 - 4, 0, 8, 20);
+        } else if (sc[2] === 'swamp') {
+            g.fillStyle = '#202024'; g.fillRect(0, 0, W, H); g.fillStyle = '#3a3a40'; g.fillRect(0, H * 0.62, W, H);
+            var rise = Math.min(1, Math.max(0, (u - 0.2) * 1.6)), cy = H * 0.62 + 70 - rise * 70;
+            g.fillStyle = '#08080a'; g.beginPath(); g.ellipse(170, cy, 30, 44, 0, 0, Math.PI * 2); g.fill(); g.beginPath(); g.arc(170, cy - 46, 18, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.moveTo(140, cy - 10); g.lineTo(110, cy - 34 - rise * 10); g.lineTo(118, cy - 6); g.fill(); g.beginPath(); g.moveTo(200, cy - 10); g.lineTo(232, cy - 34 - rise * 10); g.lineTo(222, cy - 6); g.fill();
+            if (rise > 0.3) { g.fillStyle = '#f4f4e8'; g.fillRect(162, cy - 50, 4, 3); g.fillRect(175, cy - 50, 4, 3); }
+            g.fillStyle = '#3a3a40'; g.fillRect(0, H * 0.62, W, 3);
+            g.fillStyle = '#0c0c0e'; for (i = 0; i < 14; i++) { g.fillRect(i * 23 + 4, H * 0.62 - 18 - (i * 7 % 13), 2, 26 + (i * 7 % 13)); }
+            g.fillStyle = '#4a4a50'; g.fillRect(0, H * 0.62 + 6, W, H);
+            g.fillStyle = '#08080a'; g.beginPath(); g.ellipse(170, H * 0.62 + 6, 34 * Math.min(1, rise * 2), 3, 0, 0, Math.PI * 2); g.fill();
+        } else if (sc[2] === 'scream') {
+            var zoom = 1 + u * 0.25; g.fillStyle = '#5a5a5e'; g.fillRect(0, 0, W, H);
+            g.save(); g.translate(W / 2, H / 2 + 10); g.scale(zoom, zoom);
+            g.fillStyle = '#b8b8b0'; g.beginPath(); g.ellipse(0, 0, 40, 54, 0, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#16161a'; g.beginPath(); g.ellipse(0, -48, 52, 28, 0, Math.PI, Math.PI * 2); g.fill(); g.fillRect(-52, -50, 14, 70); g.fillRect(38, -50, 14, 70);
+            g.fillStyle = '#1a1a1e'; g.beginPath(); g.ellipse(-15, -8, 7, 5, 0, 0, Math.PI * 2); g.ellipse(15, -8, 7, 5, 0, 0, Math.PI * 2); g.fill();
+            g.beginPath(); g.ellipse(0, 26, 11, 15 + Math.sin(T * 30) * 2, 0, 0, Math.PI * 2); g.fill();
+            g.fillStyle = '#ece8dc'; g.beginPath(); g.moveTo(-32, -24); g.lineTo(-4, -18); g.lineTo(-32, -18); g.fill(); g.beginPath(); g.moveTo(32, -24); g.lineTo(4, -18); g.lineTo(32, -18); g.fill();
+            g.restore();
+        } else if (sc[2] === 'police') {
+            g.fillStyle = '#121216'; g.fillRect(0, 0, W, H);
+            var sw = Math.sin(T * 1.6) * 0.7; g.fillStyle = 'rgba(220,220,200,0.28)'; g.beginPath(); g.moveTo(60, H); g.lineTo(60 + Math.sin(sw - 0.12) * 400, H - Math.cos(sw - 0.12) * 400); g.lineTo(60 + Math.sin(sw + 0.12) * 400, H - Math.cos(sw + 0.12) * 400); g.fill();
+            for (i = 0; i < 2; i++) { x = 120 + i * 92; y = H * 0.7;
+                g.fillStyle = '#060608'; g.fillRect(x, y - 10, 70, 22); g.fillRect(x + 16, y - 22, 36, 14);
+                g.fillStyle = '#d8d8d0'; g.fillRect(x + 4, y - 4, 62, 6);
+                g.fillStyle = (Math.floor(T * 4 + i) % 2) ? '#f4f4ec' : '#3a3a3a'; g.fillRect(x + 30, y - 28, 8, 6);
+                g.fillStyle = '#0a0a0a'; g.beginPath(); g.arc(x + 14, y + 12, 6, 0, Math.PI * 2); g.arc(x + 56, y + 12, 6, 0, Math.PI * 2); g.fill(); }
+            g.fillStyle = '#08080a'; for (i = 0; i < 4; i++) { g.fillRect(30 + i * 26, H * 0.48, 8, 34); g.beginPath(); g.arc(34 + i * 26, H * 0.45, 6, 0, Math.PI * 2); g.fill(); }
+        } else {
+            g.fillStyle = '#e8e0c8'; g.fillRect(0, 0, W, H); g.strokeStyle = '#7a1e1a'; g.lineWidth = 5; g.strokeRect(8, 8, W - 16, H - 16);
+            g.fillStyle = '#7a1e1a'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'bold 30px Georgia, serif'; g.fillText('INTERMISSION', W / 2, 42);
+            g.font = 'bold 13px Georgia, serif'; g.fillStyle = '#2a2a2e'; g.fillText('HOT DOGS · POPCORN · ICE COLD COLA', W / 2, 76);
+            g.fillText('AT THE SNACK BAR', W / 2, 94);
+            g.font = 'bold 22px Georgia, serif'; g.fillStyle = '#7a1e1a'; g.fillText('0:' + ('0' + Math.max(0, Math.ceil((1 - u) * 11))).slice(-2), W / 2, 124);
+        }
+        g.restore();
+        /* the print: grain, a scratch now and then, the lamp's flicker, warm in the middle */
+        g.fillStyle = 'rgba(255,255,240,0.10)'; for (i = 0; i < 70; i++) { g.fillRect(Math.random() * W, Math.random() * H, 1, 1); }
+        g.fillStyle = 'rgba(0,0,0,0.25)'; for (i = 0; i < 40; i++) { g.fillRect(Math.random() * W, Math.random() * H, 1, 1); }
+        if (Math.random() < 0.3) { g.fillStyle = 'rgba(240,240,230,0.35)'; g.fillRect(Math.random() * W, 0, 1, H); }
+        var vg = g.createRadialGradient(W / 2, H / 2, 30, W / 2, H / 2, 190); vg.addColorStop(0, 'rgba(255,240,210,0.06)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
+        g.fillStyle = vg; g.fillRect(0, 0, W, H);
+        F.tex.needsUpdate = true;
+        F.beam.material.opacity = 0.013 + Math.random() * 0.006;
     },
 
     /* v317: a stand-in 1959 car for crowds of parked cars (the drive-in): nose to +z, wheels on y=0, vertex colours
@@ -39827,6 +39924,7 @@ var Landmarks = {
                 A.g.rotation.z = Math.sin(this._t * 0.7 + A.ph) * 0.14; A.g.rotation.x = Math.cos(this._t * 0.55 + A.ph) * 0.1;
             } else if (A.kind === 'drivein') {
                 A.g.visible = this.inHours(h, 19.5, 1);
+                if (A.g.visible && this._film && Player.pos && Math.abs(Player.pos.x - this._film.x) < 450 && Math.abs(Player.pos.z - this._film.z) < 450) { this._filmTick(dt); }   /* v318 */
             } else if (A.kind === 'ferry') {
                 if (!A.m) {
                     var g = new THREE.Group(), M = function (c) { return new THREE.MeshLambertMaterial({ color: c }); };
