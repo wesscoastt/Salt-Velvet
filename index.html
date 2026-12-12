@@ -12559,7 +12559,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v289';
+SV.BUILDNO = 'v290';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -31965,7 +31965,7 @@ SV.registerModule('interiors', Interiors);
     };
 })();
 
-/* ===== 29p_bakery.js ===== */
+/* ===== 29p_pasticceria.js ===== */
 /* ==========================================================================
    SALT AND VELVET - the Italian bakery on the Strand (v289)
    Bonaventura Bakery: a long glass case of cannoli, sfogliatelle, cookies
@@ -31975,9 +31975,9 @@ SV.registerModule('interiors', Interiors);
    ========================================================================== */
 (function () {
     var K = Interiors.KINDS, S = Interiors.SERVICE;
-    K.bakery = { name: 'BONAVENTURA BAKERY', paper: 0xe0d4b8, floor: 0x8a8478, sign: 0x2a5a2a, awn: [0x2a5a2a, 0xe8e4da] };
-    S.bakery = { till: [0.3, 0.42], text: 'A CANNOLI', cost: 1, heal: 20 };
-    Interiors.WANT.push({ kind: 'bakery', road: 'STRAND', t: -156, side: -1 });
+    K.pasticceria = { name: 'BONAVENTURA BAKERY', paper: 0xe0d4b8, floor: 0x8a8478, sign: 0x2a5a2a, awn: [0x2a5a2a, 0xe8e4da] };
+    S.pasticceria = { till: [0.3, 0.42], text: 'A CANNOLI', cost: 1, heal: 20 };
+    Interiors.WANT.push({ kind: 'pasticceria', road: 'STRAND STREET', t: -156, side: -1 });
 
     var room = function (F, fn) {
         var g = new THREE.Group(), Kt = City._kit(g);
@@ -32002,7 +32002,7 @@ SV.registerModule('interiors', Interiors);
         }
     };
 
-    Interiors._bakery = function (F, W, D) {
+    Interiors._pasticceria = function (F, W, D) {
         var cu = 0.3 * W, cv = D * 0.42 + 0.6;
         /* the long glass case runs most of the way across */
         this._box(F, 0.6, cv, 7.2, 1.0, 0.8, 0, wood, { surface: 'wood' });
