@@ -12611,7 +12611,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v291';
+SV.BUILDNO = 'v292';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -32275,6 +32275,177 @@ SV.registerModule('interiors', Interiors);
         this._fig(F, 2.6, 3.0 - 0.85, Math.PI, 'stand', { coat: 0x2a4a3a, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xc8966e, hair: 0x1c1410 }, 0);
     };
     function chromeHex() { return 0x9a9ea2; }
+})();
+
+/* ===== 29r_funeral.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the funeral parlour on Silk Row (v292)
+   Abruzzo & Sons: a viewing room. An open mahogany casket on a draped bier
+   under a wall of oxblood velvet, a padded kneeler, brass candelabra either
+   side, wreaths on easels and a standing cross of carnations, the portrait
+   on its easel, three rows of chairs with the family in black in the front
+   row and two men in good hats by the casket who did not come to grieve.
+   The guest book on its lectern by the door - a candle for the dead, $1.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.funeral = { name: 'ABRUZZO & SONS', paper: 0x6a4a42, floor: 0x3a2418, sign: 0x141010, awn: [0x141010, 0x5a4a3a] };
+    S.funeral = { till: [0.28, 0.3], text: 'A CANDLE FOR THE DEAD', cost: 1, nerve: 20 };
+    Interiors.WANT.push({ kind: 'funeral', road: 'SILK ROW', t: 240, side: 1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var mahog = 0x3a1408, satin = 0xe8dcc8, brass = 0x9a7a32, velvet = 0x4a0c12, velvet2 = 0x360810, black = 0x141214, wood = 0x2a180c;
+    var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+
+    /* a wreath on a wire easel, facing the street */
+    var wreath = function (Kt, u, v, r, col, seed) {
+        Kt.rod([u - 0.35, 0, v + 0.25], [u, 1.75, v], 0.008, 0x2a2a2a); Kt.rod([u + 0.35, 0, v + 0.25], [u, 1.75, v], 0.008, 0x2a2a2a); Kt.rod([u, 0, v + 0.45], [u, 1.6, v + 0.02], 0.008, 0x2a2a2a);
+        var cy = 1.15, k;
+        Kt.ring(r, 0.07, u, cy, v - 0.02, 0x1e3a1a, 0, 0);
+        for (k = 0; k < 22; k++) {
+            var a = k / 22 * Math.PI * 2, rr = r + (hsh(seed + k) - 0.5) * 0.05;
+            Kt.add(new THREE.SphereGeometry(0.055, 6, 4), (k % 4 === 0) ? 0xe8e4da : col, u + Math.cos(a) * rr, cy + Math.sin(a) * rr, v - 0.07);
+        }
+        /* the ribbon across it */
+        Kt.box(r * 1.5, 0.09, 0.01, u, cy - r * 0.25, v - 0.1, 0xe8dcc0, 0, 0, -0.35);
+    };
+    /* a plain wooden chair, back to the street side (mourners face the casket) */
+    var chair = function (Kt, u, v) {
+        Kt.box(0.44, 0.04, 0.42, u, 0.45, v, wood);
+        Kt.box(0.42, 0.03, 0.38, u, 0.475, v, 0x2a1012);
+        var k;
+        for (k = 0; k < 4; k++) { Kt.box(0.035, 0.45, 0.035, u + (k % 2 ? 0.19 : -0.19), 0.225, v + (k < 2 ? 0.18 : -0.18), wood); }
+        Kt.box(0.035, 0.45, 0.035, u - 0.19, 0.68, v - 0.19, wood); Kt.box(0.035, 0.45, 0.035, u + 0.19, 0.68, v - 0.19, wood);
+        Kt.box(0.42, 0.14, 0.025, u, 0.82, v - 0.19, wood); Kt.box(0.42, 0.04, 0.025, u, 0.62, v - 0.19, wood);
+    };
+
+    Interiors._funeral = function (F, W, D) {
+        var cv = D - 2.0, lu = 0.28 * W, lv = 0.3 * D;
+        var rows = [D - 4.6, D - 5.7, D - 6.8, D - 7.9, D - 9.0], seats = [-2.6, -1.95, -1.3, 1.3, 1.95, 2.6];
+        /* the guest-book lectern */
+        this._box(F, lu, lv, 0.5, 1.05, 0.4, 0, wood, { surface: 'wood' });
+        this._solid(F, 2.4, 1.0, 1.0, 0, 0, cv);
+        this._solid(F, 1.9, 0.9, 0.8, -W / 2 + 1.6, 0, 3.4); this._solid(F, 1.3, 0.8, 0.6, -W / 2 + 1.8, 0, 5.6);
+        var self = this;
+        rows.forEach(function (rv) { self._solid(F, 1.8, 0.9, 0.5, -1.95, 0, rv); self._solid(F, 1.8, 0.9, 0.5, 1.95, 0, rv); });
+        room(F, function (Kt, W, D, H) {
+            var k, j;
+            /* the velvet wall behind the casket: deep folds, a pelmet, tie-backs */
+            var nf = Math.floor((W - 0.5) / 0.26);
+            for (k = 0; k < nf; k++) {
+                var x = -nf * 0.13 + k * 0.26;
+                Kt.box(0.24, H - 0.4, 0.06 + (k % 2) * 0.06, x, (H - 0.4) / 2, D - 0.48 - (k % 2) * 0.05, k % 2 ? velvet : velvet2);
+            }
+            Kt.box(W - 0.3, 0.4, 0.25, 0, H - 0.3, D - 0.5, velvet2);
+            Kt.box(W - 0.3, 0.05, 0.27, 0, H - 0.52, D - 0.5, brass);
+            /* the aisle runner, burgundy with a gold border */
+            Kt.box(1.5, 0.012, cv - 2.0, 0, 0.006, (cv - 1.0) / 2 + 0.6, 0x7a7040); Kt.box(1.36, 0.016, cv - 2.1, 0, 0.008, (cv - 1.0) / 2 + 0.6, 0x5a0e14);
+            /* white lilies in tall urns either end of the velvet */
+            [-W / 2 + 1.0, W / 2 - 1.0].forEach(function (u) {
+                Kt.cyl(0.22, 0.16, 0.7, u, 0.35, D - 0.9, 0x6a6a62, 0, 0, 14);
+                for (j = 0; j < 9; j++) { var aa = j * 2.4, hh = 1.0 + hsh(j + u) * 0.5; Kt.rod([u, 0.7, D - 0.9], [u + Math.cos(aa) * 0.3, hh, D - 0.9 + Math.sin(aa) * 0.3], 0.008, 0x2a4a1e); Kt.add(new THREE.SphereGeometry(0.07, 6, 4).scale(1, 0.6, 1), 0xf4f0e4, u + Math.cos(aa) * 0.3, hh, D - 0.9 + Math.sin(aa) * 0.3); }
+            });
+            /* the family's corner by the window: a settee, a side table and lamp, a coffee urn */
+            var fu = -W / 2 + 1.6, fv = 3.4;
+            Kt.box(1.8, 0.42, 0.7, fu, 0.21, fv, velvet2); Kt.box(1.8, 0.5, 0.16, fu, 0.65, fv - 0.3, velvet2); Kt.box(0.14, 0.25, 0.7, fu - 0.88, 0.55, fv, velvet2); Kt.box(0.14, 0.25, 0.7, fu + 0.88, 0.55, fv, velvet2);
+            Kt.box(0.5, 0.6, 0.5, fu + 1.35, 0.3, fv, wood); Kt.rod([fu + 1.35, 0.6, fv], [fu + 1.35, 1.0, fv], 0.015, brass); Kt.cyl(0.1, 0.2, 0.24, fu + 1.35, 1.1, fv, 0xe0d0a8, 0, 0, 12);
+            Kt.box(1.2, 0.78, 0.5, fu + 0.2, 0.39, fv + 2.2, wood); Kt.cyl(0.14, 0.14, 0.45, fu - 0.1, 1.0, fv + 2.2, 0x9a9ea2, 0, 0, 12);
+            for (j = 0; j < 6; j++) { Kt.cyl(0.04, 0.035, 0.06, fu + 0.2 + (j % 3) * 0.12, 0.81, fv + 2.1 + Math.floor(j / 3) * 0.14, 0xf0ece2, 0, 0, 8); }
+            /* the bier and its pall */
+            Kt.box(2.4, 0.62, 0.95, 0, 0.31, cv, 0x24080c);
+            Kt.box(2.5, 0.04, 1.05, 0, 0.64, cv, 0x1a0608);
+            for (k = 0; k < 12; k++) { Kt.box(0.2, 0.6, 0.02, -1.1 + k * 0.2, 0.31, cv - 0.49 - (k % 2) * 0.015, k % 2 ? 0x24080c : 0x2e0a10); }
+            /* the casket: body, satin, a pillow, the brass rails; the head
+               half of the lid stands open against the velvet */
+            Kt.box(2.1, 0.5, 0.66, 0, 0.91, cv, mahog);
+            Kt.box(2.14, 0.06, 0.7, 0, 0.69, cv, 0x2a0e06);
+            Kt.box(1.96, 0.06, 0.54, 0, 1.13, cv, satin);
+            for (k = 0; k < 7; k++) { Kt.box(0.24, 0.035, 0.52, -0.84 + k * 0.28, 1.16, cv, k % 2 ? 0xd8ccb8 : satin); }
+            Kt.box(0.38, 0.1, 0.36, -0.7, 1.2, cv, 0xf0e8d8);
+            Kt.box(1.0, 0.04, 0.6, 0.45, 1.18, cv, 0x1c1c22);           /* the dark suit under the half lid line */
+            Kt.box(1.05, 0.08, 0.7, -0.5, 1.48, cv + 0.32, mahog, -1.2, 0, 0);
+            Kt.box(0.95, 0.03, 0.6, -0.5, 1.46, cv + 0.28, satin, -1.2, 0, 0);
+            Kt.box(1.05, 0.08, 0.7, 0.53, 1.2, cv, mahog);
+            Kt.rod([-1.0, 0.86, cv - 0.36], [1.0, 0.86, cv - 0.36], 0.018, brass);
+            for (k = 0; k < 3; k++) { Kt.box(0.06, 0.06, 0.05, -0.7 + k * 0.7, 0.86, cv - 0.34, brass); }
+            /* a spray of red roses on the closed half */
+            for (k = 0; k < 18; k++) { Kt.add(new THREE.SphereGeometry(0.05, 6, 4), k % 5 ? 0x8a0e14 : 0x2a4a1e, 0.35 + (hsh(k) - 0.5) * 0.7, 1.28 + hsh(k * 3) * 0.06, cv + (hsh(k * 7) - 0.5) * 0.35); }
+            /* the kneeler */
+            Kt.box(1.1, 0.12, 0.3, 0, 0.1, cv - 0.95, wood); Kt.box(1.0, 0.08, 0.26, 0, 0.2, cv - 0.95, velvet);
+            Kt.box(1.1, 0.06, 0.12, 0, 0.82, cv - 0.82, wood); Kt.box(0.05, 0.8, 0.05, -0.5, 0.42, cv - 0.82, wood); Kt.box(0.05, 0.8, 0.05, 0.5, 0.42, cv - 0.82, wood);
+            /* two brass candelabra, three tapers each, flames lit */
+            [-1.75, 1.75].forEach(function (u) {
+                Kt.cyl(0.18, 0.22, 0.05, u, 0.025, cv, brass, 0, 0, 14);
+                Kt.rod([u, 0.05, cv], [u, 1.45, cv], 0.025, brass);
+                Kt.rod([u - 0.22, 1.45, cv], [u + 0.22, 1.45, cv], 0.018, brass);
+                for (j = -1; j <= 1; j++) {
+                    Kt.cyl(0.03, 0.03, 0.04, u + j * 0.22, 1.47, cv, brass, 0, 0, 8);
+                    Kt.cyl(0.018, 0.018, 0.3, u + j * 0.22, 1.64, cv, 0xf4eedc, 0, 0, 8);
+                    Kt.cyl(0.0, 0.016, 0.05, u + j * 0.22, 1.82, cv, 0xffd27a, 0, 0, 6);
+                }
+            });
+            /* wreaths on easels, the standing cross of white carnations */
+            wreath(Kt, -2.9, cv - 0.1, 0.36, 0xb81a22, 3);
+            wreath(Kt, 2.9, cv - 0.1, 0.36, 0xe8e4da, 9);
+            Kt.rod([-3.6, 0, cv + 0.3], [-3.6, 1.9, cv + 0.3], 0.01, 0x2a2a2a);
+            for (k = 0; k < 16; k++) { Kt.add(new THREE.SphereGeometry(0.055, 6, 4), 0xf0ece2, -3.6 + (hsh(k) - 0.5) * 0.06, 1.0 + k * 0.06, cv + 0.25); }
+            for (k = 0; k < 10; k++) { Kt.add(new THREE.SphereGeometry(0.055, 6, 4), 0xf0ece2, -3.6 - 0.3 + k * 0.066, 1.6, cv + 0.25); }
+            /* the portrait on its easel, draped with black crepe */
+            var pu = 2.0, pv = cv - 1.6;
+            Kt.rod([pu - 0.3, 0, pv + 0.25], [pu, 1.6, pv], 0.012, wood); Kt.rod([pu + 0.3, 0, pv + 0.25], [pu, 1.6, pv], 0.012, wood);
+            Kt.box(0.55, 0.7, 0.04, pu, 1.3, pv - 0.02, 0x8a6a2a, -0.12, 0, 0);
+            Kt.box(0.45, 0.6, 0.02, pu, 1.3, pv - 0.05, 0x3a3630, -0.12, 0, 0);
+            Kt.box(0.16, 0.2, 0.01, pu, 1.36, pv - 0.07, 0x9a8a76, -0.12, 0, 0);
+            Kt.box(0.62, 0.06, 0.02, pu, 1.62, pv - 0.08, black, -0.12, 0, 0.5);
+            /* the rows of chairs, an aisle down the middle */
+            rows.forEach(function (rv) { seats.forEach(function (su) { chair(Kt, su, rv); }); });
+            /* the guest book, open, a pen on a chain, a dish of memorial cards */
+            Kt.box(0.5, 0.04, 0.36, lu, 1.08, lv, wood, -0.2, 0, 0);
+            Kt.box(0.22, 0.02, 0.3, lu - 0.12, 1.11, lv, 0xf0ead8, -0.2, 0, 0.04); Kt.box(0.22, 0.02, 0.3, lu + 0.12, 1.11, lv, 0xf0ead8, -0.2, 0, -0.04);
+            Kt.rod([lu + 0.2, 1.12, lv - 0.08], [lu + 0.3, 1.12, lv + 0.05], 0.005, 0x1c1c1c);
+            Kt.cyl(0.08, 0.06, 0.02, lu - 0.18, 1.13, lv - 0.15, brass, 0, 0, 12);
+            /* a votive stand by the book: the candle you pay for */
+            var vu = lu + 0.8, vv = lv + 0.2;
+            Kt.box(0.6, 0.9, 0.3, vu, 0.45, vv, wood);
+            Kt.box(0.62, 0.04, 0.32, vu, 0.92, vv, brass);
+            for (k = 0; k < 10; k++) {
+                var cx = vu - 0.24 + (k % 5) * 0.12, cz = vv - 0.06 + Math.floor(k / 5) * 0.12;
+                Kt.cyl(0.035, 0.035, 0.06, cx, 0.97, cz, 0x8a1a1a, 0, 0, 8);
+                if (k % 3 !== 1) { Kt.cyl(0.0, 0.012, 0.035, cx, 1.02, cz, 0xffd27a, 0, 0, 6); }
+            }
+            /* by the door: a coat rack with two hats on it, an umbrella stand */
+            var ru = -W / 2 + 0.6, rv2 = 1.4;
+            Kt.rod([ru, 0, rv2], [ru, 1.8, rv2], 0.025, wood);
+            for (k = 0; k < 4; k++) { var a = k * Math.PI / 2; Kt.rod([ru, 1.65, rv2], [ru + Math.cos(a) * 0.22, 1.72, rv2 + Math.sin(a) * 0.22], 0.012, wood); Kt.rod([ru, 0.05, rv2], [ru + Math.cos(a + 0.7) * 0.3, 0, rv2 + Math.sin(a + 0.7) * 0.3], 0.015, wood); }
+            Kt.cyl(0.16, 0.16, 0.02, ru + 0.2, 1.76, rv2, 0x1c1c1e, 0, 0, 14); Kt.cyl(0.1, 0.1, 0.1, ru + 0.2, 1.82, rv2, 0x1c1c1e, 0, 0, 14);
+            Kt.cyl(0.16, 0.16, 0.02, ru - 0.2, 1.76, rv2, 0x3a3630, 0, 0, 14); Kt.cyl(0.1, 0.1, 0.1, ru - 0.2, 1.82, rv2, 0x3a3630, 0, 0, 14);
+            Kt.cyl(0.13, 0.13, 0.5, ru + 0.2, 0.25, rv2 + 0.6, brass, 0, 0, 12);
+            Kt.rod([ru + 0.18, 0.2, rv2 + 0.6], [ru + 0.24, 0.95, rv2 + 0.62], 0.015, black);
+            /* sconces down both side walls */
+            for (k = 0; k < 3; k++) {
+                [-W / 2 + 0.08, W / 2 - 0.08].forEach(function (su) {
+                    var sv = D * (0.35 + k * 0.2);
+                    Kt.box(0.04, 0.2, 0.12, su, 2.2, sv, brass);
+                    Kt.cyl(0.07, 0.05, 0.14, su + (su < 0 ? 0.1 : -0.1), 2.36, sv, 0xe8d8b0, 0, 0, 10);
+                });
+            }
+        });
+        /* the people: the director by his book, the widow in the front row,
+           family behind her, and two men in good hats by the casket */
+        this._fig(F, lu - 0.1, lv + 0.65, 0, 'stand', { coat: 0x18181c, shirt: 0xe8e4da, tie: 0x141414, trousers: 0x18181c, noHat: true, skin: 0xd0a07c, hair: 0x8a8a88 }, 0);
+        this._fig(F, -1.95, rows[0] + 0.04, Math.PI, 'seated', { coat: 0x121214, female: true, dress: true, hat: 0x0e0e10, trousers: 0x121214, skin: 0xd8a882, hair: 0x1a1410 }, 0.2);
+        this._fig(F, -2.6, rows[0] + 0.04, Math.PI, 'seated', { coat: 0x1c1c20, shirt: 0xe8e4da, tie: 0x141414, trousers: 0x1c1c20, noHat: true, skin: 0xc8966e, hair: 0x2a1a10 }, 0.2);
+        this._fig(F, -W / 2 + 1.3, 3.45, 0, 'seated', { coat: 0x1c1c20, female: true, dress: true, noHat: true, trousers: 0x1c1c20, skin: 0xd8a882, hair: 0x9a9a98 }, 0.18);
+        this._fig(F, 2.6, rows[1] + 0.04, Math.PI, 'seated', { coat: 0x2a2a30, female: true, noHat: true, trousers: 0x2a2a2a, skin: 0xe0b08a, hair: 0x4a2a1a }, 0.2);
+        this._fig(F, 1.1, cv - 1.35, -2.6, 'stand', { coat: 0x2a2a30, shirt: 0xe8e4da, tie: 0x5a1a14, trousers: 0x2a2a30, hat: 0x1c1c1e, skin: 0xc09872, hair: 0x1a1410 }, 0);
+        this._fig(F, 1.6, cv - 1.0, -2.9, 'stand', { coat: 0x3a3a40, shirt: 0xd8d0b8, tie: 0x1a1a1a, trousers: 0x3a3a40, hat: 0x2a2a2c, skin: 0xb98d67, hair: 0x2a2a2a }, 0);
+    };
 })();
 
 /* ===== 29a_wardrobe.js ===== */
