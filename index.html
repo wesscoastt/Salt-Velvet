@@ -12559,7 +12559,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v288';
+SV.BUILDNO = 'v289';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -31965,6 +31965,124 @@ SV.registerModule('interiors', Interiors);
     };
 })();
 
+/* ===== 29p_bakery.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the Italian bakery on the Strand (v289)
+   Bonaventura Bakery: a long glass case of cannoli, sfogliatelle, cookies
+   and rum babas, racks of bread on the back wall, a brick oven glowing in
+   the corner, flour sacks, a three-tier wedding cake in the window, an
+   espresso machine on the counter and two little marble tables.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.bakery = { name: 'BONAVENTURA BAKERY', paper: 0xe0d4b8, floor: 0x8a8478, sign: 0x2a5a2a, awn: [0x2a5a2a, 0xe8e4da] };
+    S.bakery = { till: [0.3, 0.42], text: 'A CANNOLI', cost: 1, heal: 20 };
+    Interiors.WANT.push({ kind: 'bakery', road: 'STRAND', t: -156, side: -1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var wood = 0x3a2412, chrome = 0x9a9ea2, dark = 0x1c1c20, cream = 0xc8b898, crust = 0x8a4a1a, crust2 = 0x6a3410, brick = 0x5a2216;
+    var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+    var loafGeo = function (r, sx) { return new THREE.SphereGeometry(r, 10, 6).scale(sx, 0.7, 1); };
+
+    /* one tray in the case: a row of a kind */
+    var tray = function (Kt, u, y, v, kind, n) {
+        Kt.box(0.9, 0.015, 0.3, u, y, v, 0xb8b4ac);
+        for (var i = 0; i < n; i++) {
+            var x = u - 0.38 + i * (0.76 / (n - 1)), z = v + (i % 2 ? 0.06 : -0.06);
+            if (kind === 0) { Kt.cyl(0.022, 0.022, 0.12, x, y + 0.03, z, crust, 0, Math.PI / 2, 8); Kt.add(new THREE.SphereGeometry(0.02, 6, 4), 0xe8e0cc, x - 0.06, y + 0.03, z); Kt.add(new THREE.SphereGeometry(0.02, 6, 4), 0xe8e0cc, x + 0.06, y + 0.03, z); }
+            else if (kind === 1) { Kt.add(new THREE.ConeGeometry(0.05, 0.03, 10), 0xa8641e, x, y + 0.025, z, Math.PI / 2, 0, 0); }
+            else if (kind === 2) { Kt.cyl(0.035, 0.035, 0.012, x, y + 0.014, z, [0x9a6a2a, 0x5a2a10, 0xd8c8a0][i % 3], 0, 0, 10); }
+            else { Kt.cyl(0.035, 0.03, 0.07, x, y + 0.042, z, 0x9a5a1a, 0, 0, 10); Kt.add(new THREE.SphereGeometry(0.012, 6, 4), 0x8a1a1a, x, y + 0.08, z); }
+        }
+    };
+
+    Interiors._bakery = function (F, W, D) {
+        var cu = 0.3 * W, cv = D * 0.42 + 0.6;
+        /* the long glass case runs most of the way across */
+        this._box(F, 0.6, cv, 7.2, 1.0, 0.8, 0, wood, { surface: 'wood' });
+        this._solid(F, 0.8, 0.75, 0.8, -4.5, 0, 3.0);
+        this._solid(F, 0.8, 0.75, 0.8, -2.4, 0, 3.6);
+        room(F, function (Kt, W, D, H) {
+            var k, j;
+            /* the case: glass on a dark wood base, three trays deep, a marble top at the till end */
+            /* (the glass itself is left out: in one merged, opaque material it hid the pastries) */
+            Kt.box(1.6, 0.03, 0.82, cu - 0.4, 1.0, cv, 0x8a8880);
+            Kt.box(5.6, 0.012, 0.82, -0.2, 0.995, cv, 0x2a1a10);
+            for (k = 0; k < 5; k++) { Kt.rod([-3.0 + k * 1.4, 1.0, cv - 0.4], [-3.0 + k * 1.4, 1.38, cv - 0.4], 0.008, chrome); }
+            Kt.rod([-3.0, 1.38, cv - 0.4], [2.6, 1.38, cv - 0.4], 0.008, chrome); Kt.rod([-3.0, 1.38, cv + 0.4], [2.6, 1.38, cv + 0.4], 0.008, chrome);
+            for (k = 0; k < 5; k++) { Kt.rod([-3.0 + k * 1.4, 1.38, cv - 0.4], [-3.0 + k * 1.4, 1.38, cv + 0.4], 0.008, chrome); }
+            for (k = 0; k < 10; k++) { tray(Kt, -2.6 + (k % 5) * 1.0, 1.02, cv + (k < 5 ? -0.18 : 0.18), k % 4, 7); }
+            /* the espresso machine: a chrome drum with an eagle on top, two cups */
+            var eu = cu + 0.75;
+            Kt.cyl(0.18, 0.2, 0.55, eu, 1.3, cv + 0.1, chrome, 0, 0, 14); Kt.add(new THREE.SphereGeometry(0.17, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), chrome, eu, 1.575, cv + 0.1);
+            Kt.box(0.12, 0.06, 0.04, eu, 1.79, cv + 0.1, 0xb8941a); Kt.box(0.3, 0.02, 0.06, eu, 1.8, cv + 0.1, 0xb8941a);
+            for (k = 0; k < 2; k++) { Kt.rod([eu - 0.08 + k * 0.16, 1.2, cv - 0.05], [eu - 0.08 + k * 0.16, 1.2, cv - 0.16], 0.012, dark); Kt.cyl(0.03, 0.025, 0.05, eu - 0.08 + k * 0.16, 1.05, cv - 0.18, 0xe8e4da, 0, 0, 8); }
+            /* the till and a cake box tied with string */
+            Kt.box(0.42, 0.28, 0.4, cu - 0.1, 1.15, cv + 0.1, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, cu - 0.1, 1.35, cv + 0.17, 0x6a6a6e, -0.4, 0, 0);
+            Kt.box(0.3, 0.14, 0.3, cu - 0.6, 1.08, cv, 0xe8e4da); Kt.box(0.31, 0.005, 0.02, cu - 0.6, 1.15, cv, 0xa81a1a); Kt.box(0.02, 0.005, 0.31, cu - 0.6, 1.15, cv, 0xa81a1a);
+            /* the back wall: bread racks, loaves end-on and long, baskets of rolls */
+            for (j = 0; j < 4; j++) {
+                Kt.box(5.2, 0.03, 0.45, -1.2, 0.6 + j * 0.45, D - 0.45, wood);
+                for (k = 0; k < 14; k++) {
+                    var lu = -3.55 + k * 0.36, ly = 0.66 + j * 0.45;
+                    if (j % 2) { Kt.add(loafGeo(0.07, 2.2), (k + j) % 3 ? crust : crust2, lu, ly, D - 0.45, 0, 0.3 * (hsh(k + j) - 0.5), 0); }
+                    else { Kt.add(new THREE.SphereGeometry(0.09, 10, 6).scale(1, 0.6, 1), (k + j) % 4 ? crust : 0xb8843a, lu, ly + 0.01, D - 0.42); }
+                }
+            }
+            for (k = 0; k < 5; k++) { Kt.rod([-3.8 + k * 1.3, 0, D - 0.25], [-3.8 + k * 1.3, 2.2, D - 0.25], 0.02, wood); }
+            /* grissini standing in tall jars */
+            for (k = 0; k < 3; k++) { Kt.cyl(0.08, 0.08, 0.3, 1.8 + k * 0.3, 1.94, D - 0.45, 0xb8c8c8, 0, 0, 10); for (j = 0; j < 8; j++) { Kt.rod([1.8 + k * 0.3 + (hsh(j + k * 9) - 0.5) * 0.08, 1.85, D - 0.45], [1.8 + k * 0.3 + (hsh(j * 3 + k) - 0.5) * 0.2, 2.25, D - 0.45 + (hsh(j * 7) - 0.5) * 0.1], 0.006, 0xc8944a); } }
+            /* the brick oven in the back corner, its mouth aglow */
+            var ou = W / 2 - 1.5, ov = D - 1.6;
+            Kt.box(2.2, 2.2, 2.0, ou, 1.1, ov, brick);
+            for (k = 0; k < 9; k++) { Kt.box(2.21, 0.015, 2.01, ou, 0.2 + k * 0.24, ov, 0x3a160c); }
+            Kt.box(0.9, 0.5, 0.04, ou, 0.95, ov - 1.0, 0x0c0604); Kt.ring(0.45, 0.06, ou, 1.2, ov - 1.01, 0x8a8478, 0, 0, Math.PI);
+            Kt.box(0.7, 0.3, 0.02, ou, 0.85, ov - 1.02, 0xd8601a); Kt.box(0.5, 0.15, 0.01, ou, 0.82, ov - 1.03, 0xf0a030);
+            Kt.cyl(0.25, 0.25, 1.2, ou + 0.5, 2.8, ov + 0.3, 0x4a4a4c, 0, 0, 10);
+            Kt.rod([ou - 1.3, 0.05, ov - 1.3], [ou - 0.9, 2.0, ov - 1.1], 0.02, wood); Kt.box(0.3, 0.015, 0.35, ou - 0.9, 2.0, ov - 1.1, wood, 0.6, 0, 0);
+            /* flour sacks */
+            for (k = 0; k < 6; k++) { var fu = W / 2 - 3.1 + (k % 3) * 0.55, fy = 0.2 + Math.floor(k / 3) * 0.36; Kt.box(0.5, 0.36, 0.75, fu, fy, D - 3.2, 0xd8d0bc, 0, hsh(k) * 0.3, 0); Kt.box(0.3, 0.12, 0.005, fu, fy + 0.02, D - 3.58, 0x2a5a2a); }
+            /* the wedding cake in the window: three tiers, a little couple on top */
+            var wu = -W / 2 + 1.8, wv = 1.4;
+            Kt.cyl(0.25, 0.3, 0.9, wu, 0.45, wv, 0x1e120a, 0, 0, 14);
+            Kt.cyl(0.42, 0.42, 0.25, wu, 1.02, wv, 0xe8e4dc, 0, 0, 20); Kt.cyl(0.3, 0.3, 0.22, wu, 1.255, wv, 0xe8e4dc, 0, 0, 20); Kt.cyl(0.18, 0.18, 0.2, wu, 1.465, wv, 0xe8e4dc, 0, 0, 18);
+            Kt.ring(0.42, 0.015, wu, 1.14, wv, 0xd8c8a8, Math.PI / 2, 0); Kt.ring(0.3, 0.015, wu, 1.36, wv, 0xd8c8a8, Math.PI / 2, 0); Kt.ring(0.18, 0.012, wu, 1.56, wv, 0xd8c8a8, Math.PI / 2, 0);
+            Kt.box(0.03, 0.1, 0.03, wu - 0.03, 1.62, wv, dark); Kt.box(0.035, 0.1, 0.035, wu + 0.03, 1.62, wv, 0xf0ece4);
+            /* the other window: a pyramid of panettone boxes and biscotti tins */
+            var pu = W / 2 - 1.6;
+            for (k = 0; k < 10; k++) { var lvl = k < 4 ? 0 : k < 7 ? 1 : k < 9 ? 2 : 3, idx = k - [0, 4, 7, 9][lvl]; Kt.box(0.28, 0.3, 0.28, pu - 0.45 + lvl * 0.15 + idx * 0.3, 0.15 + lvl * 0.3, 1.2, [0x2a5a2a, 0xa81a1a, 0xb8941a][(k + lvl) % 3]); }
+            /* two little marble tables, wire chairs */
+            [[-4.5, 3.0], [-2.4, 3.6]].forEach(function (t, n) {
+                Kt.cyl(0.4, 0.4, 0.03, t[0], 0.75, t[1], 0xe0dcd4, 0, 0, 18); Kt.cyl(0.03, 0.03, 0.72, t[0], 0.37, t[1], dark, 0, 0, 8); Kt.cyl(0.25, 0.25, 0.02, t[0], 0.01, t[1], dark, 0, 0, 12);
+                Kt.cyl(0.035, 0.03, 0.06, t[0] + 0.12, 0.79, t[1] - 0.1, 0xe8e4da, 0, 0, 8); Kt.cyl(0.07, 0.07, 0.01, t[0] - 0.1, 0.77, t[1] + 0.05, 0xe8e4da, 0, 0, 12); Kt.cyl(0.03, 0.03, 0.03, t[0] - 0.1, 0.79, t[1] + 0.05, 0xa8641e, 0, 0, 8);
+                for (j = 0; j < 2; j++) {
+                    var ch = j ? 0.62 : -0.62;
+                    Kt.cyl(0.2, 0.2, 0.025, t[0], 0.45, t[1] + ch, dark, 0, 0, 12);
+                    for (k = 0; k < 4; k++) { Kt.rod([t[0] + (k % 2 ? 0.14 : -0.14), 0.45, t[1] + ch + (k < 2 ? 0.14 : -0.14)], [t[0] + (k % 2 ? 0.16 : -0.16), 0, t[1] + ch + (k < 2 ? 0.16 : -0.16)], 0.008, dark); }
+                    Kt.ring(0.2, 0.01, t[0], 0.75, t[1] + ch + (j ? 0.18 : -0.18), dark, 0, 0, Math.PI);
+                }
+            });
+            /* a string of green, white and red pennants along the ceiling */
+            for (k = 0; k < 36; k++) { var bu = -W / 2 + 0.5 + k * (W - 1) / 35, by = H - 0.3 - Math.sin(k / 35 * Math.PI) * 0.35; Kt.box(0.14, 0.18, 0.005, bu, by, 2.0, [0x1a5a2a, 0xd8d4cc, 0x9a1a1a][k % 3], 0, 0, Math.PI); }
+            /* a framed picture of the old country and a calendar */
+            Kt.box(0.9, 0.6, 0.03, -W / 2 + 0.03, 2.4, 6.5, wood, 0, Math.PI / 2, 0); Kt.box(0.8, 0.5, 0.02, -W / 2 + 0.05, 2.4, 6.5, 0x5a7a8a, 0, Math.PI / 2, 0);
+            Kt.box(0.4, 0.55, 0.01, -W / 2 + 0.03, 1.7, 8.2, 0xe8e4da, 0, Math.PI / 2, 0); Kt.box(0.36, 0.2, 0.012, -W / 2 + 0.035, 1.85, 8.2, 0xa81a1a, 0, Math.PI / 2, 0);
+        });
+        /* the baker in his whites, his wife at the till, the regulars */
+        this._fig(F, cu - 0.2, cv + 0.9, 0, 'stand', { coat: 0xe8e4da, shirt: 0xe8e4da, trousers: 0xe0dcd4, noHat: true, skin: 0xc8946a, hair: 0x3a2a1a }, 0);
+        this._fig(F, -1.2, cv + 0.9, 0, 'stand', { coat: 0x2a2a30, female: true, noHat: true, trousers: 0x2a2a30, skin: 0xc8946a, hair: 0x5a5a58 }, 0);
+        this._fig(F, -1.0, cv - 1.1, Math.PI, 'stand', { coat: 0x6a8aa8, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xd8a882, hair: 0x3a2414 }, 0);
+        this._fig(F, -4.5, 3.0 - 0.62, Math.PI, 'seated', { coat: 0x4a4a42, shirt: 0xe8e4da, trousers: 0x3a3a36, hat: 0x2a2a2c, skin: 0xc8946a, hair: 0xb8b8b4 }, 0.18);
+        this._fig(F, -2.4, 3.6 + 0.62, 0, 'seated', { coat: 0x5a3a2a, shirt: 0xe8e4da, trousers: 0x2a2a30, noHat: true, skin: 0xb8845a, hair: 0x1c1410 }, 0.18);
+    };
+})();
+
 /* ===== 29a_wardrobe.js ===== */
 /* ==========================================================================
    SALT AND VELVET - clothes (v265)
@@ -43482,6 +43600,10 @@ var Vehicles = {
         if (f === 0) { cc.position.copy(cam.position); cc.position.y = Math.max(cc.position.y, 1.3); cc.updateMatrixWorld(true); this._cubeAt = now; }
         for (i = 0; i < this.list.length; i++) { var vr = this.list[i].root; if (vr && vr.visible) { vr.visible = false; hid.push(vr); } }
         if (typeof Player !== 'undefined' && Player.rig && Player.rig.root.visible) { Player.rig.root.visible = false; hid.push(Player.rig.root); }
+        /* v289: the street cube is buildings, sky and road - people (a skinned body each, 62k triangles) and the
+           street's small detail are a few texels in a 128px reflection and were most of its cost */
+        if (typeof Actor !== 'undefined') { for (i = 0; i < Actor.RIGS.length; i++) { var ar = Actor.RIGS[i].root; if (ar.visible && ar.parent) { ar.visible = false; hid.push(ar); } } }
+        if (World.detail) { for (i = 0; i < World.detail.length; i++) { if (World.detail[i].visible) { World.detail[i].visible = false; hid.push(World.detail[i]); } } }
         var prev = R.getRenderTarget(), au = R.shadowMap.autoUpdate;
         R.shadowMap.autoUpdate = false;
         rt.texture.generateMipmaps = f === 5;
