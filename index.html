@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v312';
+SV.BUILDNO = 'v313';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -17575,7 +17575,11 @@ var Routes = {
     /* the grid road's pavement opens where the route comes through it */
     _gridCut: function (i, along, r, skew, side) {
         var sn = Math.max(0.35, Math.cos(skew));                /* sin of the crossing angle */
-        (this.gridCross[i] || (this.gridCross[i] = [])).push({ along: along, half: (this.cls(r).w / 2 + this.cls(r).walk + 1) / sn, side: side || 0 });
+        var hb = this.cls(r).w / 2 + this.cls(r).walk + 1, half = hb / sn;
+        var sg = Roads.SEGMENTS[i], vg = Roads.isVertical(sg);
+        var e0 = vg ? Math.min(sg[1], sg[3]) : Math.min(sg[0], sg[2]), e1 = vg ? Math.max(sg[1], sg[3]) : Math.max(sg[0], sg[2]);
+        if ((Math.abs(along - e0) < 2 || Math.abs(along - e1) < 2) && half > hb * 0.8) { half = hb * 0.8; }   /* v313: joins at the end */
+        (this.gridCross[i] || (this.gridCross[i] = [])).push({ along: along, half: half, side: side || 0 });
     },
 
     /* where a route runs across a grid road mid-way: a point on both */
