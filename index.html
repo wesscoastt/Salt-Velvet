@@ -1065,6 +1065,9 @@ body.touch #flash{white-space:nowrap;max-width:none}
 
 /* ---- the other panes ---- */
 #pause #journalBody{max-width:820px;margin:0 auto;padding-right:6px}
+#pause *{scrollbar-width:thin;scrollbar-color:rgba(200,180,140,.35) transparent}
+#pause ::-webkit-scrollbar{width:8px;height:8px}#pause ::-webkit-scrollbar-track{background:transparent}
+#pause ::-webkit-scrollbar-thumb{background:rgba(200,180,140,.35);border-radius:4px}#pause ::-webkit-scrollbar-button{display:none}
 #pause .jent{padding:16px 18px 18px 24px;margin:0 0 12px;border-left:2px solid rgba(232,200,138,.35);background:rgba(255,255,255,.02)}
 #pause .jent:before{left:-6px;top:22px}
 #pause #paneStats{align-items:flex-start}
@@ -12611,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v305';
+SV.BUILDNO = 'v306';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -52971,12 +52974,20 @@ var UI = {
         }
         this._mapDeclutter(u);
         L = svg.querySelectorAll('.mst');
-        var showSt = u < 1.1;
+        var showSt = u < 1.1, stK = (this._mapKept || []).slice();
         for (i = 0; i < L.length; i++) {
             L[i].setAttribute('font-size', (8.5 * u).toFixed(2));
             L[i].setAttribute('letter-spacing', (1.6 * u).toFixed(2));
             L[i].setAttribute('stroke-width', (2.6 * u).toFixed(2));
-            L[i].style.display = showSt ? '' : 'none';
+            var vis = showSt;
+            if (vis) {
+                var tr = L[i].getAttribute('transform') || '', ang = /rotate\((-?[\d.]+)/.exec(tr), dg = ang ? Math.abs(+ang[1]) : 0;
+                var bw2 = L[i].textContent.length * 6.7 * u + 6 * u, bh2 = 11 * u, sx = +L[i].getAttribute('x'), sy = +L[i].getAttribute('y');
+                var bx = { x: sx, y: sy, w: dg > 45 ? bh2 : bw2, h: dg > 45 ? bw2 : bh2 };
+                for (var q = 0; q < stK.length; q++) { var k = stK[q]; if (Math.abs(k.x - bx.x) * 2 < k.w + bx.w && Math.abs(k.y - bx.y) * 2 < k.h + bx.h) { vis = false; break; } }
+                if (vis) { stK.push(bx); }
+            }
+            L[i].style.display = vis ? '' : 'none';
         }
         L = svg.querySelectorAll('.mwat');
         for (i = 0; i < L.length; i++) {
@@ -53008,7 +53019,7 @@ var UI = {
         var pins = [], POI = UI.POI || [];
         for (i = 0; i < POI.length; i++) { if (POI[i][3]) { pins.push({ x: POI[i][0], y: POI[i][1], w: 20 * u, h: 20 * u }); } }
         pins.push({ x: Player.pos.x, y: Player.pos.z, w: 26 * u, h: 26 * u });
-        var tries = [[0, 0], [0, 22], [0, -22], [0, 40], [0, -40], [60, 0], [-60, 0]];
+        var tries = [[0, 0], [0, 22], [0, -22], [0, 40], [0, -40], [60, 0], [-60, 0], [0, 60], [0, -60], [90, 0], [-90, 0], [70, 34], [-70, 34], [70, -34], [-70, -34]];
         function clash(x, y, w, h, list) {
             for (var q = 0; q < list.length; q++) {
                 var k = list[q];
@@ -53031,6 +53042,7 @@ var UI = {
             t.style.display = found ? '' : 'none';
             if (found) { t.setAttribute('x', found.x); t.setAttribute('y', found.y); kept.push(found); }
         }
+        this._mapKept = kept.concat(pins.slice(-1));
     },
     _mapZoom: function (k, fx, fy) {
         var V = this._mv;
