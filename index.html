@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v309';
+SV.BUILDNO = 'v310';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -38798,8 +38798,10 @@ var Landmarks = {
         S = this.SITES.opera; F = this.frame(S, this.face(S[0], S[1]));
         F.b(F.wide - 2, 16, F.half * 2 - 6, 0, 0, -2, 0xd8cbb0, { surface: 'stone' });
         for (k = 0; k < 8; k++) { var colp = F.p(-F.wide / 2 + 3 + k * (F.wide - 6) / 7, F.half - 2.5); this.cyl(0.55, 10, colp[0], 1, colp[1], 0xece4d0, 10, 'stone', true); }
-        F.d(F.wide - 2, 1, 5, 0, 0, F.half - 2.5, 0xb3aa98);
-        F.d(F.wide - 2, 1.4, 5, 0, 11, F.half - 2.5, 0xece4d0);
+        F.b(F.wide - 1.2, 0.34, 5.6, 0, 0, F.half - 2.2, 0xc4bca8, { solid: false, surface: 'stone' });
+        F.b(F.wide - 1.6, 0.67, 4.9, 0, 0, F.half - 2.55, 0xbdb4a0, { solid: false, surface: 'stone' });
+        F.b(F.wide - 2, 1, 4.2, 0, 0, F.half - 2.9, 0xb4ab97, { solid: false, surface: 'stone' });   /* not 0xb3aa98: that hex is the window trim's untextured material */
+        F.b(F.wide - 2, 1.4, 5, 0, 11, F.half - 2.5, 0xece4d0, { solid: false, surface: 'stone' });
         var op = F.p(0, F.half + 0.05);
         this.sign(['HALCYON OPERA HOUSE', 'TONIGHT · LA TRAVIATA'], { x: op[0], y: 11.7, z: op[1], yaw: F.yaw, w: 12, h: 1.4, fg: '#3a2a1e', fg2: '#7a1e22', bg: '#ece4d0', edge: '#b3aa98', noBack: true });
         this.group(F.p(0, F.half + 2.5)[0], F.p(0, F.half + 2.5)[1], 8, 2.6, [19, 23], 'talk', [4, 5, 6]);
@@ -38843,10 +38845,10 @@ var Landmarks = {
         /* MAGNOLIA CEMETERY: a wall, a gate, rows of stones, mausoleums */
         S = this.SITES.cemetery; F = this.frame(S, this.face(S[0], S[1]));
         var hw = S[2] / 2, hd = S[3] / 2;
-        this.box(S[2], 1.8, 0.4, S[0], 0, S[1] - hd, 0xb3aa98, { surface: 'stone' });
-        this.box(S[2], 1.8, 0.4, S[0], 0, S[1] + hd, 0xb3aa98, { surface: 'stone' });
-        this.box(0.4, 1.8, S[3], S[0] - hw, 0, S[1], 0xb3aa98, { surface: 'stone' });
-        this.box(0.4, 1.8, S[3], S[0] + hw, 0, S[1], 0xb3aa98, { surface: 'stone' });
+        this.box(S[2], 1.8, 0.4, S[0], 0, S[1] - hd, 0xb4ab97, { surface: 'stone' });
+        this.box(S[2], 1.8, 0.4, S[0], 0, S[1] + hd, 0xb4ab97, { surface: 'stone' });
+        this.box(0.4, 1.8, S[3], S[0] - hw, 0, S[1], 0xb4ab97, { surface: 'stone' });
+        this.box(0.4, 1.8, S[3], S[0] + hw, 0, S[1], 0xb4ab97, { surface: 'stone' });
         var gate = F.p(0, F.half);
         this.deco(Math.abs(F.nz) > 0.5 ? 5 : 0.6, 0.02, Math.abs(F.nz) > 0.5 ? 0.6 : 5, gate[0], 0, gate[1], 0x6a6a6a);
         this.deco(0.6, 4, 0.6, gate[0] + F.rx * 2.8, 0, gate[1] + F.rz * 2.8, 0xb3aa98);
