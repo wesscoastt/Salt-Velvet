@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v348';
+SV.BUILDNO = 'v349';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -39130,7 +39130,7 @@ var Landmarks = {
         F.b(F.wide - 2, 1, 4.2, 0, 0, F.half - 2.9, 0xb4ab97, { solid: false, surface: 'stone' });   /* not 0xb3aa98: that hex is the window trim's untextured material */
         F.b(F.wide - 2, 1.4, 5, 0, 11, F.half - 2.5, 0xece4d0, { solid: false, surface: 'stone' });
         var op = F.p(0, F.half + 0.05);
-        this.sign(['HALCYON OPERA HOUSE', 'TONIGHT · LA TRAVIATA'], { x: op[0], y: 11.7, z: op[1], yaw: F.yaw, w: 12, h: 1.4, fg: '#3a2a1e', fg2: '#7a1e22', bg: '#ece4d0', edge: '#b3aa98', noBack: true });
+        this.sign(['HALCYON OPERA HOUSE', 'TONIGHT · LA TRAVIATA'], { x: op[0], y: 11.7, z: op[1], yaw: F.yaw, w: 12, h: 1.4, fg: '#3a2a1e', fg2: '#7a1e22', bg: '#ece4d0', edge: '#b3aa98', noBack: true, cw: 1100, ch: 128, crisp: true });
         /* v323: the front behind the columns */
         var fv = F.half - 4.94, ou;
         [-6.2, 0, 6.2].forEach(function (u) {
@@ -39157,16 +39157,72 @@ var Landmarks = {
         [-12.2, -6.2, 0, 6.2, 12.2].forEach(function (u) { oq(u, 8.85, fv + 0.08, 1.7, 2.5); });
         oq(-12.2, 4.1, fv + 0.08, 1.7, 3.0); oq(12.2, 4.1, fv + 0.08, 1.7, 3.0);
         [-6.2, 0, 6.2].forEach(function (u) { oq(u, 6.0, fv + 0.08, 2.4, 0.9); });
-        for (ou = -1; ou <= 1; ou += 2) { var gq = F.p(ou * 9.5, F.half + 0.9), gm2 = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.72, 0.58), og); gm2.position.set(gq[0], 4.56, gq[1]); World.scene.add(gm2); }
         /* lamp standards at the steps, the bills on their easels */
         for (ou = -1; ou <= 1; ou += 2) {
-            var lp = F.p(ou * 9.5, F.half + 0.9);
-            this.deco(0.25, 4.2, 0.25, lp[0], 0, lp[1], 0x3a3a2a); this.deco(0.6, 0.5, 0.6, lp[0], 0, lp[1], 0x3a3a2a);
-            this.deco(0.55, 0.7, 0.55, lp[0], 4.2, lp[1], 0xf4ecd0);
-            var bp = F.p(ou * 3.6, fv + 1.2);
-            this.sign(['LA TRAVIATA', 'VERDI \u00b7 8 PM'], { x: bp[0], y: 1.6, z: bp[1], yaw: F.yaw, w: 2.4, h: 0.9, fg: '#7a1e22', fg2: '#3a2a1e', bg: '#ece4d0', edge: '#d8b45a' });
-            var ep = F.p(ou * 3.6, fv + 1.15); this.deco(0.08, 1.6, 0.08, ep[0], 0, ep[1], 0x5a3a2a);
         }
+        (function (L) {   /* v349 */
+            var g = new THREE.Group(), K = City._kit(g), q, k2, a, b, IRN = 0x24261f, BR = 0xb8923a, CO = 0xece4d0, FL = 0xa49a84, RD = 0x7a1420;
+            for (k2 = 0; k2 < 8; k2++) {
+                var cu = -F.wide / 2 + 3 + k2 * (F.wide - 6) / 7, cp = F.p(cu, F.half - 2.5);
+                K.box(1.45, 0.22, 1.45, cp[0], 1.11, cp[1], 0xd8d0bc); K.add(new THREE.TorusGeometry(0.6, 0.13, 6, 18), CO, cp[0], 1.33, cp[1], Math.PI / 2, 0, 0);
+                K.add(new THREE.TorusGeometry(0.57, 0.07, 5, 18), CO, cp[0], 1.55, cp[1], Math.PI / 2, 0, 0);
+                for (var fl = 0; fl < 14; fl++) { var fa = fl / 14 * Math.PI * 2; K.add(new THREE.BoxGeometry(0.05, 8.5, 0.04), FL, cp[0] + Math.cos(fa) * 0.535, 6.0, cp[1] + Math.sin(fa) * 0.535, 0, -fa, 0); }
+                K.add(new THREE.TorusGeometry(0.57, 0.06, 5, 18), CO, cp[0], 10.2, cp[1], Math.PI / 2, 0, 0);
+                K.add(new THREE.CylinderGeometry(0.82, 0.56, 0.42, 18), CO, cp[0], 10.5, cp[1]);
+                for (q = -1; q <= 1; q += 2) { for (var vs = -1; vs <= 1; vs += 2) { a = F.p(cu + q * 0.6, F.half - 2.5 + vs * 0.62); K.add(new THREE.TorusGeometry(0.17, 0.075, 6, 14), CO, a[0], 10.5, a[1], 0, F.yaw, 0); K.add(new THREE.SphereGeometry(0.1, 8, 6), 0xd8d0bc, a[0], 10.5, a[1]); }
+                    a = F.p(cu + q * 0.6, F.half - 2.5); K.add(new THREE.CylinderGeometry(0.2, 0.2, 1.24, 10).rotateX(Math.PI / 2).rotateY(F.yaw), CO, a[0], 10.5, a[1]); }
+                K.box(1.6, 0.26, 1.6, cp[0], 10.86, cp[1], 0xe4dcc8);
+            }
+            /* cast-iron candelabra at the foot of the steps */
+            var lm = new THREE.MeshLambertMaterial({ color: 0xc8c0aa, emissive: 0xffd49a, emissiveIntensity: 0 }); L._opLamp = lm;
+            for (q = -1; q <= 1; q += 2) {
+                var lp = F.p(q * 9.5, F.half + 0.9);
+                K.box(0.8, 0.5, 0.8, lp[0], 0.25, lp[1], IRN); K.add(new THREE.CylinderGeometry(0.22, 0.32, 0.6, 10), IRN, lp[0], 0.8, lp[1]);
+                K.add(new THREE.CylinderGeometry(0.09, 0.14, 3.3, 10), IRN, lp[0], 2.75, lp[1]); K.add(new THREE.TorusGeometry(0.16, 0.05, 5, 10), IRN, lp[0], 1.6, lp[1], Math.PI / 2, 0, 0);
+                K.add(new THREE.SphereGeometry(0.16, 8, 6), IRN, lp[0], 4.45, lp[1]);
+                for (var ar = -1; ar <= 1; ar += 2) { a = F.p(q * 9.5 + ar * 0.55, F.half + 0.9); K.rod([lp[0], 4.3, lp[1]], [a[0], 4.6, a[1]], 0.035, IRN); K.add(new THREE.CylinderGeometry(0.1, 0.07, 0.14, 8), IRN, a[0], 4.66, a[1]);
+                    var gl1 = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 9), lm); gl1.position.set(a[0], 4.98, a[1]); World.scene.add(gl1); }
+                K.add(new THREE.CylinderGeometry(0.1, 0.07, 0.14, 8), IRN, lp[0], 4.66, lp[1]);
+                var gl2 = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 9), lm); gl2.position.set(lp[0], 5.05, lp[1]); World.scene.add(gl2);
+            }
+            /* the red carpet from the centre doors down the steps, and the brass on the doors */
+            F.d(2.2, 0.03, 16.2 - fv, 0, 1.0, (16.2 + fv) / 2, RD); F.d(2.2, 0.03, 0.7, 0, 0.67, 16.55, RD); F.d(2.2, 0.03, 0.7, 0, 0.34, 17.25, RD);
+            F.d(2.2, 0.33, 0.03, 0, 0.67, 16.22, RD); F.d(2.2, 0.33, 0.03, 0, 0.34, 16.92, RD); F.d(2.2, 0.34, 0.03, 0, 0.0, 17.62, RD); F.d(2.2, 0.03, 1.6, 0, 0.02, 18.4, RD);
+            for (q = -1; q <= 1; q += 2) { F.d(0.1, 0.035, 16.2 - fv, q * 1.12, 1.0, (16.2 + fv) / 2, 0xc8a040); }
+            [-6.2, 0, 6.2].forEach(function (u) { F.d(2.3, 0.3, 0.05, u, 1.02, fv + 0.06, BR); F.d(0.1, 0.7, 0.06, u - 0.3, 2.6, fv + 0.07, BR); F.d(0.1, 0.7, 0.06, u + 0.3, 2.6, fv + 0.07, BR); F.d(0.4, 0.4, 0.04, u - 0.55, 2.75, fv + 0.06, BR); F.d(0.4, 0.4, 0.04, u + 0.55, 2.75, fv + 0.06, BR); });
+            for (q = -1; q <= 1; q += 2) {
+                var prev = null;
+                [12.9, 14.0, 15.1, 16.0].forEach(function (v) { var sp = F.p(q * 1.5, v); K.add(new THREE.CylinderGeometry(0.14, 0.18, 0.08, 10), BR, sp[0], 1.04, sp[1]); K.add(new THREE.CylinderGeometry(0.04, 0.05, 0.95, 8), BR, sp[0], 1.5, sp[1]); K.add(new THREE.SphereGeometry(0.08, 8, 6), BR, sp[0], 2.0, sp[1]);
+                    if (prev) { var mid = [(prev[0] + sp[0]) / 2, (prev[1] + sp[1]) / 2]; K.rod([prev[0], 1.86, prev[1]], [mid[0], 1.68, mid[1]], 0.035, 0x8a1424); K.rod([mid[0], 1.68, mid[1]], [sp[0], 1.86, sp[1]], 0.035, 0x8a1424); }
+                    prev = sp; });
+            }
+            /* framed playbills on brass easels */
+            for (q = -1; q <= 1; q += 2) {
+                var u0 = q * 3.6, bp = F.p(u0, fv + 1.35), bk = F.p(u0, fv + 0.85);
+                for (var lg = -1; lg <= 1; lg += 2) { a = F.p(u0 + lg * 0.55, fv + 1.55); b = F.p(u0 + lg * 0.3, fv + 1.25); K.rod([a[0], 1.0, a[1]], [b[0], 3.0, b[1]], 0.03, BR); }
+                K.rod([bk[0], 1.0, bk[1]], [bp[0], 2.95, bp[1]], 0.03, BR); a = F.p(u0 - 0.62, fv + 1.4); b = F.p(u0 + 0.62, fv + 1.4); K.rod([a[0], 1.22, a[1]], [b[0], 1.22, b[1]], 0.035, BR);
+                var show = q < 0 ? ['LA', 'TRAVIATA', 'Giuseppe Verdi', 'TONIGHT  8 P.M.', '#6a1218'] : ['RIGOLETTO', '', 'Giuseppe Verdi', 'NEXT WEEK  FRI \u00b7 SAT', '#1e2a4a'];
+                (function (sh) {
+                    L.sign([' '], { x: bp[0], y: 2.12, z: bp[1], yaw: F.yaw, w: 1.2, h: 1.75, fg: '#e8d8a8', bg: sh[4], day: 0.35, paint: true, crisp: true, cw: 240, ch: 350, draw: function (g2, W2, H) {
+                        g2.fillStyle = '#b8923a'; g2.fillRect(0, 0, W2, H); g2.fillStyle = sh[4]; g2.fillRect(12, 12, W2 - 24, H - 24);
+                        g2.strokeStyle = '#d8b45a'; g2.lineWidth = 2; g2.strokeRect(20, 20, W2 - 40, H - 40);
+                        g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillStyle = '#d8b45a'; g2.font = 'bold 13px Georgia, serif'; g2.fillText('HALCYON OPERA COMPANY', W2 / 2, 40);
+                        g2.fillStyle = '#f0e6c8';
+                        if (sh[1]) { g2.font = 'bold 30px Georgia, serif'; g2.fillText(sh[0], W2 / 2, 82); g2.font = 'bold 36px Georgia, serif'; g2.fillText(sh[1], W2 / 2, 118); }
+                        else { g2.font = 'bold 34px Georgia, serif'; g2.fillText(sh[0], W2 / 2, 100); }
+                        var cx = W2 / 2, cy = 196;
+                        if (sh[1]) { g2.fillStyle = '#3a5a30'; g2.beginPath(); g2.ellipse(cx - 26, cy + 18, 24, 9, -0.5, 0, Math.PI * 2); g2.fill(); g2.beginPath(); g2.ellipse(cx + 26, cy + 18, 24, 9, 0.5, 0, Math.PI * 2); g2.fill();
+                            for (var pe = 0; pe < 8; pe++) { var pa = pe / 8 * Math.PI * 2; g2.fillStyle = pe % 2 ? '#f4ece0' : '#e0d4c4'; g2.beginPath(); g2.arc(cx + Math.cos(pa) * 18, cy + Math.sin(pa) * 18, 15, 0, Math.PI * 2); g2.fill(); }
+                            g2.fillStyle = '#f8f2e8'; g2.beginPath(); g2.arc(cx, cy, 14, 0, Math.PI * 2); g2.fill(); g2.fillStyle = '#d8b45a'; g2.beginPath(); g2.arc(cx, cy, 4, 0, Math.PI * 2); g2.fill(); }
+                        else { g2.fillStyle = '#d8b45a'; g2.beginPath(); g2.moveTo(cx - 40, cy + 22); g2.lineTo(cx - 40, cy - 10); g2.lineTo(cx - 20, cy + 6); g2.lineTo(cx, cy - 26); g2.lineTo(cx + 20, cy + 6); g2.lineTo(cx + 40, cy - 10); g2.lineTo(cx + 40, cy + 22); g2.closePath(); g2.fill();
+                            g2.fillStyle = '#b8323a'; [-40, 0, 40].forEach(function (dx) { g2.beginPath(); g2.arc(cx + dx, dx ? cy - 12 : cy - 28, 5, 0, Math.PI * 2); g2.fill(); }); }
+                        g2.fillStyle = '#e8d8a8'; g2.font = 'italic 18px Georgia, serif'; g2.fillText(sh[2], W2 / 2, 250);
+                        g2.fillStyle = '#f0e6c8'; g2.font = 'bold 17px Georgia, serif'; g2.fillText(sh[3], W2 / 2, 284);
+                        g2.fillStyle = '#c8b890'; g2.font = '12px Georgia, serif'; g2.fillText('Orchestra $3.50  \u00b7  Balcony $1.75', W2 / 2, 312); } });
+                })(show);
+            }
+            SV.util.mergeGroup(g, new THREE.MeshLambertMaterial({ vertexColors: true })); World.scene.add(g);
+        })(this);
         this.group(F.p(0, F.half + 2.5)[0], F.p(0, F.half + 2.5)[1], 8, 2.6, [19, 23], 'talk', [4, 5, 6]);
         this.poi(S[0], S[1], 'star', 'HALCYON OPERA HOUSE');
 
@@ -40747,6 +40803,7 @@ var Landmarks = {
         if (this._diGlow) { this._diGlow.emissiveIntensity = 0.03 + n * 0.42; }   /* v343 */
         if (this._mlGlow) { this._mlGlow.emissiveIntensity = 0.05 + n * 0.9; }   /* v345 */
         if (this._chGlow) { this._chGlow.emissiveIntensity = 0.04 + n * 0.85; }   /* v348 */
+        if (this._opLamp) { this._opLamp.emissiveIntensity = 0.03 + n * 0.8; }   /* v349 */
         if (this._magGlow) { this._magGlow[0].emissiveIntensity = 0.1 + n * 0.9; this._magGlow[1].emissiveIntensity = 0.15 + n * 0.85; }   /* v329 */
         this._animate(dt, h, n);
         this._crowd(dt, h, wd);
