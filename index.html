@@ -12611,7 +12611,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v294';
+SV.BUILDNO = 'v295';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -13931,7 +13931,8 @@ var FACADES = {
                 [3, 0.3, 0.9, 0, 2.9, 0.45]               /* entrance head  */
             ],
             0x2b3a42: [
-                [1.05, 0.95, 0.06, 0, 1.15, 0.81],        /* door light     */
+                [0.6, 0.95, 0.06, -0.38, 1.15, 0.81],     /* door lights (v295: a pair) */
+                [0.6, 0.95, 0.06, 0.38, 1.15, 0.81],
                 [3.3, 2.1, 0.1, -3.5, 0.62, 0],           /* shopfront glass*/
                 [3.3, 2.1, 0.1, 3.5, 0.62, 0],
                 [3.3, 0.45, 0.1, -3.5, 2.72, 0],          /* transoms       */
@@ -13944,6 +13945,12 @@ var FACADES = {
             ],
             0x5c3d38: [
                 [11.3, 0.55, 0.42, 0, 3.3, 0.08]          /* spandrel, 2cm behind the pier faces */
+            ],
+            0x5a1418: [
+                [0.6, 0.55, 0.04, -0.38, 0.38, 0.8],      /* v295: raised panels under the lights */
+                [0.6, 0.55, 0.04, 0.38, 0.38, 0.8],
+                [0.68, 0.06, 0.05, -0.38, 2.1, 0.8],
+                [0.68, 0.06, 0.05, 0.38, 2.1, 0.8]
             ],
             0x6e4a44: [
                 [0.45, 6.2, 0.5, -1.55, 0, 0.1],          /* brick piers    */
@@ -13970,11 +13977,14 @@ var FACADES = {
                 [3.35, 0.62, 0.3, 3.5, 0, 0.02]
             ],
             0xc9bda9: [
-                [1.55, 0.28, 0.1, 0, 0, 0.8]              /* door kickplate, proud of the leaf */
+                [1.55, 0.28, 0.1, 0, 0, 0.8],             /* door kickplate, proud of the leaf */
+                [0.05, 2.3, 0.1, 0, 0, 0.79]              /* v295: the meeting stile */
             ],
             0xe8b45c: [
                 [0.1, 3.1, 0.85, -5.79, 2.85, -0.6],      /* blade neon     */
                 [2.3, 0.42, 0.08, 0, 2.36, 0.86],         /* door transom   */
+                [0.07, 0.34, 0.04, -0.12, 0.95, 0.77],    /* v295: brass push plates */
+                [0.07, 0.34, 0.04, 0.12, 0.95, 0.77],
                 [0.34, 0.52, 0.2, -2.35, 2.05, -0.1],     /* wall lamps     */
                 [0.34, 0.52, 0.2, 2.35, 2.05, -0.1]
             ]
@@ -14702,7 +14712,8 @@ var Tex = {
         }
         if (surf === 'metal') {
             if (tall && brickish && big > 14) { return [L.roof, L.brick]; }
-            if (tall && big > 3.5) { return sy > 15 ? [L.roof, L.concrete] : [L.tin, L.tin]; }
+            /* v295: tin is for a long low shed; a block of flats in metal-tagged boxes got it too and read as a container */
+            if (tall && big > 3.5) { if (sy > 15) { return [L.roof, L.concrete]; } if (sy < 10 && sy < 0.6 * Math.max(sx, sz)) { return [L.tin, L.tin]; } return [L.roof, this._wallFor(h, s, l, sy, px, pz, 'industrial')]; }
             return [L.metal, L.metal];
         }
         /* concrete: the default, which is most of the city. A green box that
@@ -14754,6 +14765,8 @@ var Tex = {
         for (i = 0; i < W.length; i += 2) { acc += W[i + 1]; if (r < acc) { k = W[i]; break; } }
         /* dressed stone is for something tall; a low one is rendered */
         if (k === 'stone' && sy < 8) { k = 'stucco'; }
+        /* v295: corrugated tin on a guessed wall read as a shipping container - flats, houses and shops all wore it */
+        if (k === 'tin') { k = r < 0.62 ? 'brick' : 'concrete'; }
         /* a pale wall shows its stucco; a dark grey one is bare concrete */
         if (k === 'stucco' && s < 0.08 && l < 0.4) { k = 'concrete'; }
         return L[k];
@@ -18850,6 +18863,45 @@ var City = {
        Before this the ground floor was either blank or a single dark slab,
        and upper-storey windows showed through above it. */
     SHOP_STYLES: { commercial: 1, rowhouse: 1, resort: 1, civic: 1 },
+    /* v295: a door, built - (wx, wz) is the bay centre 5cm off the wall, (F.nx, F.nz) out of it */
+    DOOR_LEAVES: [0x3b2c22, 0x24382c, 0x5a1e1e, 0x1e2a3a, 0x6a4a2a, 0x2a2a2c, 0x3a4a3e, 0x6a2a22],
+    _doorUnit: function (F, wx, y, wz, kind, fo) {
+        var self = this, h = Math.abs(Math.sin(wx * 12.9898 + wz * 78.233) * 43758.5453) % 1;
+        var put = function (w, hh, d, u, py, v, mat) {
+            var o = v - 0.05;
+            if (F.ax === 'x') { World.addBox(w, hh, d, wx + u, py, wz + F.nz * o, mat, fo); }
+            else { World.addBox(d, hh, w, wx + F.nx * o, py, wz + u, mat, fo); }
+        };
+        var brass = this._mat(0xc9a050), dark = this._mat(0x1c1e20), stone = this._mat(0x9a948a);
+        var dglass = this._doorGlass || (this._doorGlass = new THREE.MeshLambertMaterial({ color: 0x182228 }));
+        if (this._winReflect && !dglass._refl) { this._winReflect(dglass, 0.8); dglass._refl = true; }
+        if (kind === 'shop') {
+            /* a glazed door in a dark frame */
+            put(0.08, 2.4, 0.07, -0.53, y, 0.045, dark); put(0.08, 2.4, 0.07, 0.53, y, 0.045, dark);
+            put(1.14, 0.1, 0.07, 0, y + 2.3, 0.045, dark);
+            put(1.14, 0.34, 0.07, 0, y, 0.045, dark);
+            put(0.98, 1.96, 0.02, 0, y + 0.34, 0.03, dglass);
+            put(0.72, 0.05, 0.05, 0, y + 1.06, 0.1, brass);
+            put(0.05, 0.05, 0.06, -0.34, y + 1.06, 0.075, brass); put(0.05, 0.05, 0.06, 0.34, y + 1.06, 0.075, brass);
+            put(1.0, 0.04, 0.05, 0, y + 0.34, 0.08, brass);
+            put(1.5, 0.12, 0.5, 0, y, 0.25, stone);
+            return;
+        }
+        var leafHex = this.DOOR_LEAVES[Math.floor(h * this.DOOR_LEAVES.length)];
+        var leaf = this._mat(leafHex);
+        var c = new THREE.Color(leafHex).multiplyScalar(0.72), panel = this._mat(c.getHex());
+        put(1.1, 2.3, 0.05, 0, y, 0.03, leaf);
+        /* four raised panels, a glazed light over them */
+        put(0.38, 0.62, 0.03, -0.25, y + 0.18, 0.07, panel); put(0.38, 0.62, 0.03, 0.25, y + 0.18, 0.07, panel);
+        put(0.38, 0.62, 0.03, -0.25, y + 0.92, 0.07, panel); put(0.38, 0.62, 0.03, 0.25, y + 0.92, 0.07, panel);
+        put(0.82, 0.46, 0.02, 0, y + 1.68, 0.065, dglass);
+        put(0.03, 0.46, 0.025, 0, y + 1.68, 0.07, leaf);
+        /* knob, letter slot, the step, a lamp */
+        put(0.07, 0.07, 0.07, 0.42, y + 1.0, 0.1, brass);
+        put(0.26, 0.05, 0.02, 0, y + 1.58, 0.07, brass);
+        put(1.7, 0.15, 0.6, 0, y, 0.3, stone);
+        if (h < 0.6) { put(0.14, 0.28, 0.14, 0.92, y + 1.95, 0.1, this._mat(0x2a2620)); put(0.1, 0.18, 0.1, 0.92, y + 1.99, 0.11, this._winLit || brass); }
+    },
     _groundFloor: function (F, x, y, z, cols, grid) {
         var d = this._districtNear(x, z);
         var shop = d && this.SHOP_STYLES[d.style];
@@ -18865,6 +18917,25 @@ var City = {
             else { wz = z + t * F.span; wx = x + F.off + F.nx * 0.05; }
             if (grid && this._covered(grid, wx + F.nx * 0.35, y + 1.2, wz + F.nz * 0.35)) { continue; }
             var pw, ph, py, m;
+            /* v295: a shop run has a way in - the middle bay is a glazed door between sidelights */
+            if (shop && c === mid && bay * 0.8 > 2.2) {
+                var sw = (bay * 0.8 - 1.3) / 2, sgn, gz2 = this.WIN_FRAME.glassZ - 0.05;
+                for (sgn = -1; sgn <= 1; sgn += 2) {
+                    var su = sgn * (0.65 + sw / 2 + 0.06);
+                    if (F.ax === 'x') { World.addBox(sw, 2.3, 0.02, wx + su, y + 0.6, wz + F.nz * gz2, glass, fo); this._frame(sw, 2.3, wx + su - F.nx * 0.05, y + 0.6 + 1.15, wz - F.nz * 0.05, F.nx, F.nz, 'shop'); }
+                    else { World.addBox(0.02, 2.3, sw, wx + F.nx * gz2, y + 0.6, wz + su, glass, fo); this._frame(sw, 2.3, wx - F.nx * 0.05, y + 0.6 + 1.15, wz + su - F.nz * 0.05, F.nx, F.nz, 'shop'); }
+                }
+                this._doorUnit(F, wx, y, wz, 'shop', fo);
+                this._frame(1.15, 2.45, wx - F.nx * 0.05, y + 1.225, wz - F.nz * 0.05, F.nx, F.nz, 'door');
+                n++;
+                continue;
+            }
+            if (!shop && c === mid) {
+                this._doorUnit(F, wx, y, wz, 'house', fo);
+                this._frame(1.2, 2.35, wx - F.nx * 0.05, y + 1.175, wz - F.nz * 0.05, F.nx, F.nz, 'door');
+                n++;
+                continue;
+            }
             if (shop) { pw = bay * 0.8; ph = 2.3; py = y + 0.6; m = glass; }
             else if (c === mid) { pw = 1.2; ph = 2.35; py = y; m = door; }
             else { pw = Math.min(1.3, bay * 0.45); ph = 1.3; py = y + 1.0;
