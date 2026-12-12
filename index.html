@@ -12611,7 +12611,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v300';
+SV.BUILDNO = 'v301';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -20166,6 +20166,34 @@ var City = {
        tied up alongside, gantry cranes on the quay, cotton bales and crates
        waiting to go aboard.
        ---------------------------------------------------------------------- */
+    /* v301: a plain tin box on two blocks read as a shipping container on the pavement. Wheels on the rails,
+       ribs, a door and its rail on both sides, couplers, a roof walk, a ladder and the road's stencil make it a boxcar */
+    _boxcarDress: function (x, hex, n) {
+        var Z = -220.05, zs = [-218.58, -221.52], k, j, sd, rib = this._mat(((hex >> 16 & 255) * 0.78 << 16) | ((hex >> 8 & 255) * 0.78 << 8) | ((hex & 255) * 0.78)), dark = this._mat(0x1e1c1a), iron = this._mat(0x2b2e30);
+        for (j = 0; j < 2; j++) {
+            sd = j ? -1 : 1;
+            for (k = -5.6; k <= 5.61; k += 0.8) { if (Math.abs(k) < 1.4) { continue; } World.addBox(0.07, 2.9, 0.05, x + k, 1.1, zs[j] + sd * 0.02, rib, { solid: false, cast: false }); }
+            if (j) { World.addBox(2.4, 2.6, 0.05, x, 1.2, zs[j], this._mat(0x4a2a20), { solid: false }); }
+            World.addBox(4.8, 0.08, 0.1, x + 0.9, 3.78, zs[j] + sd * 0.05, dark, { solid: false, cast: false });
+            World.addBox(4.8, 0.06, 0.08, x + 0.9, 1.08, zs[j] + sd * 0.04, dark, { solid: false, cast: false });
+            World.addBox(0.06, 2.4, 0.06, x + sd * 5.95, 1.3, zs[j] + sd * 0.1, iron, { solid: false, cast: false });
+            World.addBox(0.06, 2.4, 0.06, x + sd * 5.55, 1.3, zs[j] + sd * 0.1, iron, { solid: false, cast: false });
+            for (k = 0; k < 7; k++) { World.addBox(0.46, 0.04, 0.05, x + sd * 5.75, 1.45 + k * 0.36, zs[j] + sd * 0.12, iron, { solid: false, cast: false }); }
+            World.addBox(0.6, 0.28, 0.3, x + (j ? -1 : 1) * 6.5, 0.85, Z, iron, { solid: false, cast: false });
+        }
+        World.addBox(12.2, 0.06, 0.55, x, 4.28, Z, this._mat(0x4a3a2a), { solid: false, cast: false });
+        if (typeof THREE === 'undefined' || !World.scene) { return; }
+        if (!this._wheelGeo) { this._wheelGeo = new THREE.CylinderGeometry(0.36, 0.36, 0.14, 14); this._wheelGeo.rotateX(Math.PI / 2); this._wheelMat = new THREE.MeshLambertMaterial({ color: 0x24221f }); }
+        var im = new THREE.InstancedMesh(this._wheelGeo, this._wheelMat, 16), M = new THREE.Matrix4(), c = 0, t, a, zz;
+        for (t = -1; t <= 1; t += 2) { for (a = -1; a <= 1; a += 2) { for (zz = 0; zz < 2; zz++) { M.makeTranslation(x + t * 4.2 + a * 0.9, 0.68, zz ? -220.85 : -219.25); im.setMatrixAt(c++, M); } } }
+        im.instanceMatrix.needsUpdate = true; World.scene.add(im);
+        var cv = document.createElement('canvas'); cv.width = 512; cv.height = 160;
+        var g = cv.getContext('2d'); g.clearRect(0, 0, 512, 160); g.fillStyle = 'rgba(236,228,206,0.92)'; g.textAlign = 'left'; g.textBaseline = 'top';
+        g.font = 'bold 54px Georgia, serif'; g.fillText('G.H.& P.', 12, 8); g.font = 'bold 46px Georgia, serif'; g.fillText(String(41207 + n * 318), 12, 70);
+        g.font = '22px Arial, sans-serif'; g.fillText('CAPY 80000   LD LMT 97300', 12, 126);
+        var tex = new THREE.CanvasTexture(cv), mat = new THREE.MeshLambertMaterial({ map: tex, transparent: true, depthWrite: false });
+        for (j = 0; j < 2; j++) { var pl = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 0.875), mat); pl.position.set(x + (j ? 3.4 : -3.4), 2.7, zs[j] + (j ? -0.05 : 0.05)); pl.rotation.y = j ? Math.PI : 0; World.scene.add(pl); }
+    },
     PIERS: [-295, -210, -125, -40, 45, 130, 215],
     _wharves: function () {
         var i, x, z, k;
@@ -20187,14 +20215,15 @@ var City = {
             World.addBox(0.24, 0.08, 2.5, x, 0.14, -220.05, sleeper, { solid: false, cast: false, hit: false, surface: 'wood' });
         }
         /* boxcars on it */
-        var cars = [[-80, 0x7a3a2a], [-66.5, 0x5a4a3a], [-53, 0x7a3a2a], [160, 0x6a5a3a], [173.5, 0x7a3a2a]];
+        var cars = [[-80, 0x7a3a2a], [-66.5, 0x5a4a3a], [-53, 0x7a3a2a], [20, 0x6a5a3a], [33.5, 0x7a3a2a]];   /* v301: 160/173.5 stood inside the Customs House */
         for (i = 0; i < cars.length; i++) {
             x = cars[i][0];
             World.addBox(12.4, 3.1, 2.9, x, 1.0, -220.05, this._mat(cars[i][1]), { surface: 'metal' });
             World.addBox(12.6, 0.18, 3.0, x, 4.1, -220.05, this._mat(0x3a3430), { solid: false });
             World.addBox(2.4, 2.6, 0.05, x, 1.2, -218.58, this._mat(0x4a2a20), { solid: false });
-            World.addBox(2.2, 0.5, 2.2, x - 4.2, 0.3, -220.05, iron, { solid: false, cast: false });
-            World.addBox(2.2, 0.5, 2.2, x + 4.2, 0.3, -220.05, iron, { solid: false, cast: false });
+            World.addBox(2.6, 0.32, 1.2, x - 4.2, 0.52, -220.05, iron, { solid: false, cast: false });
+            World.addBox(2.6, 0.32, 1.2, x + 4.2, 0.52, -220.05, iron, { solid: false, cast: false });
+            this._boxcarDress(x, cars[i][1], i);
         }
         /* the piers */
         var shedCols = [0x7d8288, 0x8a7a62, 0x6e7a70, 0x8a8478, 0x7a6a5a, 0x6d7a80, 0x857a6a];
@@ -29680,6 +29709,25 @@ var Interiors = {
         if (pose === 'seated' && y >= 0.12 && y <= 0.22) { y = Math.max(0, y - 0.18); }   /* chair lifts (0.15-0.2) were tuned for the old figure; stools (0.29+) are right */
         Tableau.add(x, z, base + yawLocal, pose, pal, y || 0);
     },
+    /* v301: the shop's name painted on its fascia, cream Georgia capitals with a fine border - it was two blank bars */
+    _fasciaName: function (F, w, name, hex) {
+        if (!name || typeof THREE === 'undefined' || !World.scene) { return; }
+        var h = 0.78, cv = document.createElement('canvas'), px = 1024; cv.width = px; cv.height = Math.max(32, Math.round(px * h / w));
+        var g = cv.getContext('2d'), col = '#' + ('000000' + (hex >>> 0).toString(16)).slice(-6), fs = Math.round(cv.height * 0.7);
+        g.fillStyle = col; g.fillRect(0, 0, cv.width, cv.height);
+        g.strokeStyle = 'rgba(240,226,184,0.85)'; g.lineWidth = Math.max(2, cv.height * 0.035); g.strokeRect(cv.height * 0.09, cv.height * 0.09, cv.width - cv.height * 0.18, cv.height - cv.height * 0.18);
+        g.fillStyle = '#f2e6c2'; g.textAlign = 'center'; g.textBaseline = 'middle';
+        g.font = 'bold ' + fs + 'px Georgia, "Times New Roman", serif';
+        var tw = g.measureText(name).width, maxw = cv.width - cv.height * 0.7;
+        if (tw > maxw) { fs = Math.floor(fs * maxw / tw); g.font = 'bold ' + fs + 'px Georgia, "Times New Roman", serif'; }
+        g.shadowColor = 'rgba(0,0,0,0.45)'; g.shadowOffsetY = Math.max(1, fs * 0.05);
+        g.fillText(name, cv.width / 2, cv.height * 0.54);
+        var tex = new THREE.CanvasTexture(cv); tex.anisotropy = 4;
+        var mat = new THREE.MeshLambertMaterial({ map: tex, emissive: 0x222018, emissiveMap: tex });
+        var me = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat), p = this.world(F, 0, -0.295);
+        me.position.set(p[0], 3.95, p[1]); me.rotation.y = Math.atan2(-F.n[0], -F.n[1]);
+        World.scene.add(me);
+    },
     world: function (F, u, v) {
         return [F.ox + F.t[0] * u + F.n[0] * v, F.oz + F.t[1] * u + F.n[1] * v];
     },
@@ -29749,8 +29797,7 @@ var Interiors = {
         /* fascia sign with a neon strip, and a striped awning */
         if (o.front !== false) {
             this._box(F, 0, -0.18, W - 1.4, 0.9, 0.2, 3.5, K.sign, NS);
-            this._box(F, 0, -0.3, W - 2.4, 0.14, 0.06, 3.9, 0xe8b45c, NS);
-            this._box(F, 0, -0.3, W - 2.4, 0.14, 0.06, 3.62, 0xe8b45c, NS);
+            this._fasciaName(F, W - 1.6, K.name || '', K.sign);
             var n = Math.max(4, Math.round((W - 1.4) / 0.9)), sl = (W - 1.4) / n;
             for (i = 0; i < n; i++) {
                 this._box(F, -(W - 1.4) / 2 + sl * (i + 0.5), -0.95, sl, 0.08, 1.6, 3.1,
