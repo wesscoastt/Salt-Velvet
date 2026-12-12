@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v346';
+SV.BUILDNO = 'v347';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -35764,7 +35764,7 @@ var Landmarks = {
     /* a lit sign: canvas text on a plane, glowing after dark (or on a schedule) */
     sign: function (lines, o) {
         o = o || {};
-        var W = o.vertical ? 128 : 512, H = o.vertical ? 512 : 128;
+        var W = o.cw || (o.vertical ? 128 : 512), H = o.ch || (o.vertical ? 512 : 128);   /* v347: cw/ch, transparent, crisp */
         var cv = document.createElement('canvas'); cv.width = W; cv.height = H;
         var g = cv.getContext('2d');
         g.fillStyle = o.bg || '#141416'; g.fillRect(0, 0, W, H);
@@ -35772,7 +35772,7 @@ var Landmarks = {
         g.strokeStyle = o.edge || fg; g.lineWidth = 6; g.shadowColor = o.edge || fg; g.shadowBlur = 10;
         g.strokeRect(8, 8, W - 16, H - 16);
         g.fillStyle = fg; g.shadowColor = fg; g.shadowBlur = 16; g.textAlign = 'center'; g.textBaseline = 'middle';
-        if (o.draw) { o.draw(g, W, H); }
+        if (o.draw) { if (o.crisp) { g.shadowBlur = 0; } o.draw(g, W, H); }
         if (o.vertical) {
             var t = lines[0], k, step = (H - 40) / t.length;
             g.font = 'bold ' + Math.min(92, step * 0.95) + 'px ' + (o.font || 'Georgia, serif');
@@ -35788,7 +35788,7 @@ var Landmarks = {
             }
         }
         var tex = new THREE.CanvasTexture(cv); tex.anisotropy = 16;   /* v170: was 4 - long signs went black at a slant */
-        var mat = new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: 0x000000 });
+        var mat = new THREE.MeshLambertMaterial({ map: tex, emissiveMap: tex, emissive: 0x000000, transparent: !!o.transparent, alphaTest: o.transparent ? 0.05 : 0, depthWrite: !o.transparent });
         var mesh = new THREE.Mesh(new THREE.PlaneGeometry(o.w || 6, o.h || (o.vertical ? 6 : 1.5)), mat);
         mesh.position.set(o.x + Math.sin(o.yaw || 0) * 0.12, o.y, o.z + Math.cos(o.yaw || 0) * 0.12);
         mesh.rotation.y = o.yaw || 0;
@@ -39444,6 +39444,32 @@ var Landmarks = {
         for (var gl = 0; gl < 4; gl++) { this.deco(0.3, 4, 0.3, hx + (alongX ? -4 - gl * 0.01 : (gl < 2 ? -4.2 : 4.2)), 40, hz + (alongX ? (gl < 2 ? -5.2 : 5.2) : -4 - gl * 0.01), 0x5a4a3a); }
         World.addBox(alongX ? S[2] - 6 : 3, 2.4, alongX ? 3 : S[3] - 6, S[0] - (alongX ? 3 : 0), 34.6, S[1] - (alongX ? 0 : 3), this._m(0xa89c88), { solid: false, surface: 'poured' });
         this.sign(['WHARF 9 GRAIN'], { x: hx, y: 42, z: hz - 5.1, yaw: Math.PI, w: 7.6, h: 1.8, fg: '#f0ece0', bg: '#6a5a4a', edge: '#f0ece0', day: 0.6, noBack: true });
+        (function (L) {   /* v347 */
+            var F = L.frame(S, L.face(S[0], S[1])), P = { solid: false, surface: 'paint' }, q, k2, RU = 0x7a5a44;
+            var corr = function (base, hi, lo) { return function (g2, W2, H) { g2.fillStyle = base; g2.fillRect(0, 0, W2, H); for (var x = 0; x < W2; x += 8) { g2.fillStyle = hi; g2.fillRect(x, 0, 3, H); g2.fillStyle = lo; g2.fillRect(x + 4, 0, 2, H); } g2.fillStyle = 'rgba(90,50,30,0.25)'; for (var r = 0; r < 12; r++) { g2.fillRect((r * 131) % W2, H * 0.55, 10 + (r % 3) * 8, H * 0.45); } }; };
+            var su = -9, sw = 26, sv0 = 4.0, sd = 5.5, sh = 5, fv = sv0 + sd;
+            F.b(sw, sh, sd, su, 0, sv0 + sd / 2, 0x6a4a38, { surface: 'paint' });
+            F.b(sw + 0.5, 0.22, sd + 0.9, su, sh, sv0 + sd / 2 + 0.35, 0x5a5048, P); F.b(sw + 0.5, 0.2, 0.18, su, sh - 0.1, fv + 0.82, 0x4a4038, P);
+            var fp = F.p(su, fv + 0.03); L.sign([' '], { x: fp[0], y: sh / 2, z: fp[1], yaw: F.yaw, w: sw, h: sh, fg: '#ffffff', bg: '#7a5a44', noBack: true, day: 0.3, paint: true, draw: corr('#7a5a44', '#8a6a52', '#5a4232') });
+            var nb = F.p(su, fv + 0.06); L.sign(['WHARF 9 GRAIN CO.  \u00b7  RECEIVING'], { x: nb[0], y: 4.35, z: nb[1], yaw: F.yaw, w: 15.5, h: 0.75, fg: '#f0ece0', bg: '#3a3028', noBack: true, day: 0.45, paint: true });
+            var pit = function (g2, W2, H) { var gr = g2.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#141210'); gr.addColorStop(1, '#3a3228'); g2.fillStyle = gr; g2.fillRect(0, 0, W2, H); g2.fillStyle = '#5a5048'; g2.fillRect(W2 * 0.1, H * 0.88, W2 * 0.8, H * 0.08); g2.fillStyle = '#2a2420'; for (var x = 0; x < 9; x++) { g2.fillRect(W2 * (0.12 + x * 0.085), H * 0.88, 4, H * 0.08); }
+                g2.fillStyle = '#c8a860'; g2.beginPath(); g2.moveTo(W2 * 0.2, H); g2.lineTo(W2 * 0.5, H * 0.8); g2.lineTo(W2 * 0.8, H); g2.fill(); g2.fillStyle = 'rgba(220,200,150,0.18)'; g2.fillRect(W2 * 0.25, H * 0.2, W2 * 0.5, H * 0.6); g2.fillStyle = '#ffe8b0'; g2.beginPath(); g2.arc(W2 * 0.5, H * 0.08, 5, 0, 6.283); g2.fill(); };
+            [-17, -4].forEach(function (bu) { var bp = F.p(bu, fv + 0.07); L.sign([' '], { x: bp[0], y: 2.0, z: bp[1], yaw: F.yaw, w: 4.4, h: 4.0, fg: '#ffffff', bg: '#2a2420', noBack: true, day: 0.15, draw: pit });
+                F.b(0.3, 4.2, 0.25, bu - 2.35, 0, fv + 0.12, 0x4a4038, P); F.b(0.3, 4.2, 0.25, bu + 2.35, 0, fv + 0.12, 0x4a4038, P); F.b(5.0, 0.3, 0.25, bu, 4.0, fv + 0.12, 0x4a4038, P);
+                for (q = 0; q < 3; q++) { var gp = F.p(bu - 1.2 + q * 1.1, fv + 0.6 + (q % 2) * 0.3); L.cone(0.45 - q * 0.05, 0.25, gp[0], 0, gp[1], 0xc8a860, 9); } });
+            var g = new THREE.Group(), K = City._kit(g), a, b;
+            for (k2 = 1; k2 <= 4; k2 += 3) { var lu = -20 + k2 * 8; for (q = -1; q <= 1; q += 2) { a = F.p(lu + q * 0.25, 4.05); K.rod([a[0], 0.9, a[1]], [a[0], 33.6, a[1]], 0.03, 0x3a3a38); }
+                for (var y = 1.2; y < 33.4; y += 0.35) { a = F.p(lu - 0.25, 4.05); b = F.p(lu + 0.25, 4.05); K.rod([a[0], y, a[1]], [b[0], y, b[1]], 0.015, 0x4a4a48); }
+                for (var hy = 3; hy < 33.4; hy += 0.9) { a = F.p(lu - 0.35, 4.0); b = F.p(lu - 0.35, 4.75); var c2 = F.p(lu + 0.35, 4.75), d2 = F.p(lu + 0.35, 4.0); K.rod([a[0], hy, a[1]], [b[0], hy, b[1]], 0.02, 0x3a3a38); K.rod([b[0], hy, b[1]], [c2[0], hy, c2[1]], 0.02, 0x3a3a38); K.rod([c2[0], hy, c2[1]], [d2[0], hy, d2[1]], 0.02, 0x3a3a38); }
+                for (q = 0; q < 3; q++) { var sx2 = [-0.35, 0, 0.35][q]; a = F.p(lu + sx2, 4.75); K.rod([a[0], 3, a[1]], [a[0], 33.4, a[1]], 0.015, 0x3a3a38); } }
+            var hu = 7.6, hv = 7.2;
+            F.b(3.4, 2.8, 2.8, hu, 0, hv, 0xe8dcc0, { surface: 'wood' }); F.b(3.9, 0.18, 3.3, hu, 2.8, hv, 0x5a3a2a, P); F.b(3.5, 0.3, 2.9, hu, 0, hv, 0x8a7a64, P);
+            F.b(1.6, 0.9, 0.06, hu - 0.6, 1.2, hv + 1.42, 0x26303a, { solid: false, surface: 'glass' }); F.b(0.8, 2.1, 0.06, hu + 1.0, 0.05, hv + 1.42, 0x3e5a46, P);
+            var sp2 = F.p(hu, hv + 1.47); L.sign(['SCALE HOUSE'], { x: sp2[0], y: 2.42, z: sp2[1], yaw: F.yaw, w: 2.6, h: 0.42, fg: '#2a2a2a', bg: '#e8e0c8', noBack: true, day: 0.5, paint: true });
+            F.d(3.4, 0.05, 6.5, 12.2, 0.02, 7.2, 0x5a5a58); for (q = 0; q < 7; q++) { F.d(3.3, 0.06, 0.06, 12.2, 0.03, 4.2 + q, 0x3a3a38); }
+            'WHARF'.split('').forEach(function (ch, i) { var lp = F.p(12 - i * 8, 3.98); L.sign([' '], { x: lp[0], y: 24, z: lp[1], yaw: F.yaw, w: 4.4, h: 5.6, fg: '#ffffff', bg: '#c8c0b0', noBack: true, day: 0.4, paint: true, cw: 256, ch: 320, transparent: true, crisp: true, draw: function (g2, W2, H) { g2.clearRect(0, 0, W2, H); g2.fillStyle = 'rgba(244,240,228,0.85)'; g2.font = 'bold ' + Math.round(H * 0.82) + 'px Georgia, serif'; g2.textAlign = 'center'; g2.textBaseline = 'middle'; g2.fillText(ch, W2 / 2, H * 0.54); } }); });
+            SV.util.mergeGroup(g, new THREE.MeshLambertMaterial({ vertexColors: true })); World.scene.add(g);
+        })(this);
         this.spot(hx - 5, hz - 7, Math.PI, [6, 18], 'stand'); this.group(hx - 9, hz - 8, 3, 1, [6, 7], 'talk'); this.group(hx - 9, hz - 8, 3, 1, [14, 15], 'talk');
         this.poi(S[0], S[1], 'ind', 'WHARF 9 GRAIN ELEVATOR');
 
