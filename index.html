@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v315';
+SV.BUILDNO = 'v316';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -34876,10 +34876,79 @@ var Airport = {
         /* the beacon tower */
         World.addBox(0.6, 16, 0.6, -1700, 0, -300, City._mat(0x9aa0a6));
         this._box(2, 0.3, 2, -1700, 16, -300, 0x5a6068);
+        this._fbo();   /* v316 */
         /* nothing grows on the field */
         if (Water.DECKS) { /* the field is land */ }
     },
 
+    /* v316: Gulf Aero Service, on the Heards Lane side of the field */
+    FBO: [-1700, 100],
+    _fbo: function () {
+        var X = this.FBO[0], Z = this.FBO[1], cream = 0xe6dcc4, k;
+        /* the boundary fence along the lane: posts, a top rail, chain link; a gate where the drive comes in */
+        var cv = document.createElement('canvas'); cv.width = 64; cv.height = 64;
+        var g = cv.getContext('2d'); g.strokeStyle = 'rgba(150,154,156,0.9)'; g.lineWidth = 3;
+        g.beginPath(); g.moveTo(0, 0); g.lineTo(64, 64); g.moveTo(64, 0); g.lineTo(0, 64); g.stroke();
+        var tx = new THREE.CanvasTexture(cv); tx.wrapS = tx.wrapT = THREE.RepeatWrapping;
+        var linkM = new THREE.MeshLambertMaterial({ map: tx, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide });
+        var FX = -1616, runs = [[-30, 92], [108, 280]], r;
+        for (r = 0; r < runs.length; r++) {
+            var z0 = runs[r][0], z1 = runs[r][1], L = z1 - z0, t2 = tx.clone(); t2.needsUpdate = true; t2.repeat.set(L / 0.9, 2);
+            var lm = linkM.clone(); lm.map = t2;
+            var pm = new THREE.Mesh(new THREE.PlaneGeometry(L, 1.8), lm); pm.position.set(FX, 0.95, (z0 + z1) / 2); pm.rotation.y = Math.PI / 2;
+            World.scene.add(pm);
+            this._box(0.07, 0.07, L, FX, 1.85, (z0 + z1) / 2, 0x8e9294);
+            for (k = z0; k <= z1 + 0.01; k += 3) { this._box(0.08, 1.95, 0.08, FX, 0, k, 0x8e9294); }
+            World.colliders.push({ box: new THREE.Box3(new THREE.Vector3(FX - 0.15, 0, z0), new THREE.Vector3(FX + 0.15, 2, z1)), tall: true });
+        }
+        /* the gate, swung open against the fence */
+        for (k = -1; k <= 1; k += 2) {
+            this._box(0.12, 2.1, 0.12, FX, 0, Z + k * 8, 0x8e9294);
+            this._box(4.2, 0.07, 0.07, FX - 2.1, 1.7, Z + k * 8.15, 0x8e9294); this._box(4.2, 0.07, 0.07, FX - 2.1, 0.3, Z + k * 8.15, 0x8e9294);
+        }
+        Railway._sign.call(Railway, FX + 0.2, 2.6, Z - 10.5, -Math.PI / 2, 'SCHOLES FIELD \u00b7 NO ADMITTANCE', '#f2ecdc', '#8a1a16', 6.4, 0.7);
+        this._box(0.1, 2.3, 0.1, FX + 0.1, 0, Z - 13.6, 0x8e9294); this._box(0.1, 2.3, 0.1, FX + 0.1, 0, Z - 7.4, 0x8e9294);
+        /* the drive in, and the apron before the hangar */
+        this._box(84, 0.07, 7, -1610 - 42, 0.02, Z, 0x8a8270, { solid: false, cast: false, surface: 'gravel' });
+        this._box(14, 0.07, 26, X - 18, 0.02, Z, 0x8e8a80, { solid: false, cast: false, surface: 'concrete' });
+        /* the hangar: a quonset, its open end to the field, the office against its lane end */
+        var hg = new THREE.CylinderGeometry(8, 8, 22, 14, 1, true, -Math.PI / 2, Math.PI); hg.rotateX(-Math.PI / 2);
+        City._staticMesh(hg, City._mat(0x9ca2a6), X, 0, Z, 1, 1, 1, 0, Math.PI / 2, 0, 'metal');
+        World.colliders.push({ box: new THREE.Box3(new THREE.Vector3(X - 11, 0, Z - 8), new THREE.Vector3(X + 11, 8, Z - 7.4)), tall: true });
+        World.colliders.push({ box: new THREE.Box3(new THREE.Vector3(X - 11, 0, Z + 7.4), new THREE.Vector3(X + 11, 8, Z + 8)), tall: true });
+        var ew = new THREE.CircleGeometry(8, 16, 0, Math.PI);
+        City._staticMesh(ew, new THREE.MeshLambertMaterial({ color: 0x80868a, side: THREE.DoubleSide }), X + 11, 0, Z, 1, 1, 1, 0, Math.PI / 2, 0, 'metal');
+        World.colliders.push({ box: new THREE.Box3(new THREE.Vector3(X + 10.8, 0, Z - 8), new THREE.Vector3(X + 11.2, 7, Z + 8)), tall: true });
+        this._box(0.2, 6.4, 12.4, X - 11.05, 0, Z, 0x3a3430);
+        this._box(0.25, 6.6, 0.25, X - 11.1, 0, Z, 0x5a5650);
+        World.addBox(10, 3.6, 12, X + 16.2, 0, Z, City._mat(cream), { surface: 'plaster' });
+        this._box(11, 0.35, 13, X + 16.2, 3.6, Z, 0x7a6a56);
+        this._box(0.1, 1.2, 8, X + 21.25, 1.3, Z - 1, 0x2b3a44);
+        this._box(0.12, 2.2, 1.1, X + 21.26, 0, Z + 4.2, 0x5a3a26);
+        Railway._sign.call(Railway, X + 21.4, 4.6, Z, -Math.PI / 2, 'GULF AERO SERVICE', '#1e3a7a', '#f4ecd4', 9, 1.3);
+        Railway._sign.call(Railway, X + 21.4, 3.15, Z - 1, -Math.PI / 2, 'FLIGHT INSTRUCTION \u00b7 CHARTER \u00b7 SIGHTSEEING', '#f4ecd4', '#1e3a7a', 8, 0.5);
+        /* fuel: a pump on its island by the apron */
+        this._box(2.4, 0.2, 1.4, X - 15, 0, Z + 11, 0x9a968c, { surface: 'concrete' });
+        World.addBox(0.7, 1.7, 0.5, X - 15, 0.2, Z + 11, City._mat(0xb81c18), { surface: 'metal' });
+        this._box(0.74, 0.4, 0.54, X - 15, 1.9, Z + 11, 0xece6d6);
+        /* the windsock, and a bench for the people who come to watch them land */
+        World.addBox(0.16, 6, 0.16, X - 26, 0, Z - 20, City._mat(0xe8e4da), { solid: false });
+        this._box(0.5, 0.5, 2.4, X - 26, 5.8, Z - 18.8, 0xe86a2a);
+        this._box(2.4, 0.45, 0.6, X + 24, 0, Z + 9, 0x6a5a44);
+        if (typeof Landmarks !== 'undefined' && Landmarks.group) {
+            Landmarks.group(X - 16, Z - 4, 3, 1.4, [7, 18], 'talk');
+            Landmarks.group(X + 24, Z + 9.6, 2, 0.8, [9, 19], 'stand');
+        }
+    },
+    /* the planes tied down on the grass, noses to the lane */
+    _fboPlanes: function () {
+        var X = this.FBO[0], Z = this.FBO[1], C = [0xe8c040, 0xd8d4c8, 0x2a5a9a, 0xc84a2a, 0xe8c040], k;
+        for (k = 0; k < C.length; k++) {
+            var pz = Z - 62 + k * 15; if (Math.abs(pz - Z) < 12) { pz += 26; }
+            this._parked(this._cub(C[k]), X - 44 - (k % 2) * 3, pz, 0, Math.PI / 2);
+        }
+        this._parked(this._cub(0xd8d4c8), X - 18, Z + 2, 0, Math.PI / 2 + 0.2);
+    },
     /* ------------------------------------------------------------ live */
     init: function (ctx) {
         this.scene = ctx.scene;
@@ -34908,9 +34977,10 @@ var Airport = {
         this.beaconMats = [bm1, bm2];
         this.scene.add(this.beacon);
         /* the planes on the ramp, and the airliner that flies */
-        this._parked(this._cub(0xe8c040), -1735, -205, 2.2);
-        this._parked(this._cub(0xc84a2a), -1728, -212, 2.4);
+        this._parked(this._cub(0xe8c040), -1735, -205, 1.3);
+        this._parked(this._cub(0xc84a2a), -1728, -212, 1.3);
         this._parked(this._dc3(), -1812, -222, 1.1);
+        this._fboPlanes();   /* v316 */
         this.liner = this._dc3();
         this.scene.add(this.liner);
         this.fl = { state: 'gate', t: 30, s: 0 };
@@ -34964,20 +35034,50 @@ var Airport = {
     _cub: function (hex) {
         var g = new THREE.Group(), M = this._mats(), c = new THREE.MeshLambertMaterial({ color: hex }), inner = new THREE.Group();
         g.add(inner);
-        this._add(inner, new THREE.BoxGeometry(0.8, 0.9, 5.2), c, 0, 0, 0);
-        this._add(inner, new THREE.BoxGeometry(10.6, 0.14, 1.6), c, 0, 0.6, 0.6);
-        this._add(inner, new THREE.BoxGeometry(3, 0.1, 0.9), c, 0, 0.1, -2.5);
-        this._add(inner, new THREE.BoxGeometry(0.1, 1, 0.9), c, 0, 0.5, -2.6);
-        this._add(inner, new THREE.BoxGeometry(0.7, 0.5, 0.9), M.glass, 0, 0.4, 1.1);
-        this._add(inner, new THREE.CylinderGeometry(0.9, 0.9, 0.04, 12), M.dark, 0, 0, 2.7, Math.PI / 2);
-        this._add(inner, new THREE.BoxGeometry(1.6, 0.9, 0.12), M.dark, 0, -0.8, 1.2);
+        /* v316: a J-3, not a box */
+        var k, rod = function (p, q, r, m) { var dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2], L = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            var cg = new THREE.CylinderGeometry(r, r, L, 5); var mm = new THREE.Mesh(cg, m); mm.position.set((p[0] + q[0]) / 2, (p[1] + q[1]) / 2, (p[2] + q[2]) / 2);
+            mm.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / L, dy / L, dz / L)); inner.add(mm); return mm; };
+        this._add(inner, new THREE.BoxGeometry(0.82, 1.1, 2.4), c, 0, 0, 0.6);                       /* cabin */
+        this._add(inner, new THREE.BoxGeometry(0.78, 0.86, 0.8), c, 0, -0.06, 2.2);                  /* cowling */
+        var aft = new THREE.CylinderGeometry(0.1, 0.62, 3.8, 4); aft.rotateY(Math.PI / 4); aft.rotateX(-Math.PI / 2); aft.scale(0.92, 1.25, 1);
+        this._add(inner, aft, c, 0, 0.06, -2.5);                                                      /* tapering to the tail */
+        this._add(inner, new THREE.BoxGeometry(0.86, 0.46, 1.3), M.glass, 0, 0.24, 0.75);             /* side windows */
+        this._add(inner, new THREE.BoxGeometry(0.7, 0.4, 0.06), M.glass, 0, 0.3, 1.82, -0.5);          /* windscreen */
+        this._add(inner, new THREE.BoxGeometry(0.84, 0.09, 3.6), M.dark, 0, -0.05, 0.2);              /* the stripe */
+        this._add(inner, new THREE.BoxGeometry(10.6, 0.13, 1.6), c, 0, 0.6, 0.65);                    /* the wing */
+        for (k = -1; k <= 1; k += 2) {
+            rod([k * 0.4, -0.5, 1.15], [k * 2.6, 0.55, 1.05], 0.04, M.dark); rod([k * 0.4, -0.5, 0.35], [k * 2.6, 0.55, 0.3], 0.04, M.dark);
+            rod([k * 0.3, -0.52, 1.6], [k * 0.86, -1.02, 1.3], 0.045, M.dark); rod([k * 0.3, -0.52, 0.8], [k * 0.86, -1.02, 1.3], 0.045, M.dark);
+            this._add(inner, new THREE.CylinderGeometry(0.34, 0.34, 0.15, 14), M.dark, k * 0.92, -1.02, 1.3, 0, 0, Math.PI / 2);
+        }
+        rod([-0.86, -1.02, 1.3], [0.86, -1.02, 1.3], 0.035, M.dark);
+        this._add(inner, new THREE.BoxGeometry(2.9, 0.07, 0.8), c, 0, 0.1, -4.05);                   /* tailplane */
+        this._add(inner, new THREE.BoxGeometry(0.07, 0.95, 0.85), c, 0, 0.55, -4.1);                  /* fin */
+        rod([0, -0.28, -4.1], [0, -0.5, -4.25], 0.03, M.dark);
+        this._add(inner, new THREE.CylinderGeometry(0.11, 0.11, 0.06, 10), M.dark, 0, -0.55, -4.27, 0, 0, Math.PI / 2);
+        this._add(inner, new THREE.CylinderGeometry(0.1, 0.16, 0.22, 10), M.dark, 0, -0.05, 2.68, Math.PI / 2);   /* spinner */
+        var bl = this._add(inner, new THREE.BoxGeometry(0.12, 1.85, 0.04), M.dark, 0, -0.05, 2.74); bl.rotation.z = 0.5;   /* the prop, stopped */
         g.userData.inner = inner;
         return g;
     },
-    _parked: function (g, x, z, h) {
-        g.position.set(x, h, z);
-        g.rotation.set(-0.12, Math.PI * 0.75, 0);
+    _parked: function (g, x, z, h, yaw) {
+        g.rotation.order = 'YXZ';
+        g.rotation.set(-0.12, yaw === undefined ? Math.PI * 0.75 : yaw, 0);
+        g.position.set(x, 0, z);
+        g.position.y = -this._low(g);   /* v316: on its wheels, whatever h said */
         this.scene.add(g);
+    },
+    /* v316: the lowest point of a plane as posed, relative to its origin */
+    _low: function (g) {
+        var px = g.position.x, py = g.position.y, pz = g.position.z; g.position.set(0, 0, 0); g.updateMatrixWorld(true);
+        var m = 1e9, v = new THREE.Vector3();
+        g.traverse(function (o) { if (!o.isMesh || !o.geometry.attributes.position) { return; } var p = o.geometry.attributes.position, i; for (i = 0; i < p.count; i++) { v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld); if (v.y < m) { m = v.y; } } });
+        g.position.set(px, py, pz); return m;
+    },
+    _gy: function () {
+        if (this._gyV === undefined) { var g = this._dc3(); g.rotation.order = 'YXZ'; g.rotation.set(-0.12, 0, 0); this._gyV = -this._low(g); }
+        return this._gyV;
     },
 
     /* the flight: out to the runway, the roll, a circuit over the island,
@@ -34987,7 +35087,7 @@ var Airport = {
         this.circuit = [
             [b[0] + ux * 200, 160, b[1] + uz * 200], [b[0] + ux * 900, 260, b[1] + uz * 400],
             [-600, 280, 150], [100, 260, 220], [300, 240, -300], [-900, 220, -600],
-            [a[0] - ux * 900, 160, a[1] - uz * 900], [a[0] - ux * 450, 70, a[1] - uz * 450], [a[0] - ux * 60, 12, a[1] - uz * 60], [a[0] + ux * 60, 2.2, a[1] + uz * 60]
+            [a[0] - ux * 900, 160, a[1] - uz * 900], [a[0] - ux * 450, 70, a[1] - uz * 450], [a[0] - ux * 60, 12, a[1] - uz * 60], [a[0] + ux * 60, this._gy() + 0.1, a[1] + uz * 60]
         ];
     },
     _pose: function (g, x, y, z, yaw, pitch, roll) {
@@ -35008,7 +35108,7 @@ var Airport = {
         var spin = F.state === 'gate' ? 0 : 1;
         for (i = 0; i < pr.length; i++) { pr[i].visible = true; pr[i].material.opacity = spin ? 0.35 : 0.9; }
         if (F.state === 'gate') {
-            this._pose(L, -1790, 1.1, -240, Math.PI * 0.5, 0.12, 0);
+            this._pose(L, -1790, this._gy(), -240, Math.PI * 0.5, 0.12, 0);
             if (F.t <= 0) { F.state = 'taxi'; F.s = 0; F.i = 0; }
         } else if (F.state === 'taxi' || F.state === 'taxiin') {
             var W = F.state === 'taxi' ? this.taxi : this.taxi.slice().reverse();
@@ -35017,12 +35117,12 @@ var Airport = {
             F.s += dt * 9;
             if (F.s >= dL) { F.s = 0; F.i++; if (F.i >= W.length - 1) { F.state = F.state === 'taxi' ? 'roll' : 'gate'; F.s = 0; F.v = 0; F.t = 90; return; } }
             var k = F.s / dL;
-            this._pose(L, p0[0] + dx * k, 1.1, p0[1] + dz * k, Math.atan2(dx, dz), 0.12, 0);
+            this._pose(L, p0[0] + dx * k, this._gy(), p0[1] + dz * k, Math.atan2(dx, dz), 0.12, 0);
         } else if (F.state === 'roll') {
             F.v = Math.min(44, F.v + dt * 4.2);
             F.s += F.v * dt;
             var lift = Math.max(0, F.s - 380);
-            this._pose(L, r.a[0] + r.ux * (20 + F.s), 1.1 + lift * lift * 0.0022, r.a[1] + r.uz * (20 + F.s), r.yaw, F.v > 30 ? 0.18 : 0.12 - F.v * 0.004, 0);
+            this._pose(L, r.a[0] + r.ux * (20 + F.s), this._gy() + lift * lift * 0.0022, r.a[1] + r.uz * (20 + F.s), r.yaw, F.v > 30 ? 0.18 : 0.12 - F.v * 0.004, 0);
             if (F.s > 700) { F.state = 'fly'; F.i = 0; F.s = 0; F.from = [L.position.x, L.position.y, L.position.z]; if (typeof Sfx !== 'undefined' && Sfx.plane) { try { Sfx.plane(); } catch (e) {} } }
         } else if (F.state === 'fly') {
             var C = this.circuit, P0 = F.i === 0 ? F.from : C[F.i - 1], P1 = C[F.i];
@@ -35036,7 +35136,7 @@ var Airport = {
         } else if (F.state === 'land') {
             F.v = Math.max(9, F.v - dt * 5);
             F.s += F.v * dt;
-            this._pose(L, r.a[0] + r.ux * F.s, 1.1, r.a[1] + r.uz * F.s, r.yaw, F.v > 25 ? 0.05 : 0.12, 0);
+            this._pose(L, r.a[0] + r.ux * F.s, this._gy(), r.a[1] + r.uz * F.s, r.yaw, F.v > 25 ? 0.05 : 0.12, 0);
             if (F.v <= 9.2) {
                 /* turn off onto the taxiway: jump the taxi walk to its runway end */
                 F.state = 'taxiin'; F.i = 0; F.s = 0;
