@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v342';
+SV.BUILDNO = 'v343';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -38625,16 +38625,42 @@ var Landmarks = {
         for (sd = -1; sd <= 1; sd += 2) { var dw = F.p(sd * 16, 11.5); this.box(F.nz ? 7 : 6, 0.05, F.nz ? 6 : 7, dw[0], 0.012, dw[1], 0x4c4c4e, { solid: false, surface: 'concrete' }); }
         F.b(6, 3.4, 7, 0, 0, -4, CRM, { surface: 'plaster' });
         F.d(6.1, 1.0, 7.1, 0, 0, -4, CHR);
-        F.d(6.12, 1.5, 7.12, 0, 1.15, -4, 0x5a7a88);
+        var diG = new THREE.MeshLambertMaterial({ color: 0x4a5a62, emissive: 0xffc890, emissiveIntensity: 0 }); this._diGlow = diG;   /* v343 */
+        var gb = new THREE.BoxGeometry(6.12, 1.5, 7.12), gq = F.p(0, -4); City._staticMesh(gb, diG, gq[0], 1.9, gq[1], 1, 1, 1, 0, F.yaw, 0, 'glass', false);
         for (sd = -1; sd <= 1; sd += 2) {
             var ep = F.p(sd * 3, -4);
             this.cyl(3.5, 1.0, ep[0], 0, ep[1], CHR, 24, 'metal', true);
-            this.cyl(3.52, 1.5, ep[0], 1.15, ep[1], 0x5a7a88, 24, 'glass', false);
+            City._staticMesh(new THREE.CylinderGeometry(3.52, 3.52, 1.5, 24), diG, ep[0], 1.9, ep[1], 1, 1, 1, 0, 0, 0, 'glass', false);
+            for (var ma = -80; ma <= 80; ma += 20) { var mr = ma * Math.PI / 180, mq = F.p(sd * (3 + 3.56 * Math.cos(mr)), -4 + 3.56 * Math.sin(mr)); this.deco(0.07, 1.5, 0.07, mq[0], 1.15, mq[1], CHR); }
+            this.cyl(3.54, 0.14, ep[0], 2.72, ep[1], RED, 24, 'paint', false); this.cyl(3.55, 0.08, ep[0], 3.3, ep[1], CHR, 24, 'metal', false); this.cyl(3.53, 0.12, ep[0], 0, ep[1], RED, 24, 'paint', false);
             this.cyl(3.5, 0.75, ep[0], 2.65, ep[1], CRM, 24, 'plaster', false);
         }
         /* the walk-up window, its sill and the order board over it */
         F.d(3.2, 0.12, 0.5, 0, 1.0, -0.25, CHR);
-        F.d(3.6, 0.9, 0.1, 0, 2.55, -0.42, 0x1c1c1e);
+        F.d(6.14, 0.14, 7.14, 0, 2.72, -4, RED); F.d(6.15, 0.08, 7.15, 0, 3.3, -4, CHR); F.d(6.13, 0.12, 7.13, 0, 0, -4, RED);
+        for (var mu = -1.5; mu <= 1.5; mu += 1.5) { F.d(0.07, 1.5, 0.08, mu, 1.15, -0.47, CHR); }
+        var kp = F.p(0, -0.43);
+        this.sign([' '], { x: kp[0], y: 1.9, z: kp[1], yaw: F.yaw, w: 6.0, h: 1.48, fg: '#ffe8b0', bg: '#6a6458', day: 0.3, noBack: true, draw: function (g, W2, H) {
+            var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#8a846c'); gr.addColorStop(0.6, '#6a6252'); gr.addColorStop(1, '#4a4238'); g.fillStyle = gr; g.fillRect(0, 0, W2, H);
+            var cw = W2 / 9; for (var c = 0; c < 8; c++) { g.fillStyle = c % 2 ? '#d8cca8' : '#c8bc98'; g.fillRect(cw * 0.55 + c * cw, H * 0.08, cw * 0.82, H * 0.16); g.fillStyle = '#a83028'; g.fillRect(cw * 0.55 + c * cw, H * 0.08, cw * 0.82, H * 0.035); }
+            g.fillStyle = '#7a7e80'; g.fillRect(W2 * 0.05, H * 0.4, W2 * 0.36, H * 0.22); g.fillStyle = '#2a2a2a'; g.fillRect(W2 * 0.06, H * 0.56, W2 * 0.34, H * 0.04);
+            g.fillStyle = '#5a3a22'; for (var p = 0; p < 6; p++) { g.beginPath(); g.ellipse(W2 * (0.09 + p * 0.055), H * 0.555, W2 * 0.018, H * 0.02, 0, 0, 6.283); g.fill(); }
+            g.fillStyle = 'rgba(230,230,220,0.25)'; g.fillRect(W2 * 0.1, H * 0.3, W2 * 0.06, H * 0.1); g.fillRect(W2 * 0.25, H * 0.28, W2 * 0.05, H * 0.12);
+            var man = function (x, s, coat, hat) { g.fillStyle = '#c89a78'; g.beginPath(); g.arc(x, H * 0.36, H * 0.06 * s, 0, 6.283); g.fill(); g.fillStyle = coat; g.fillRect(x - H * 0.08 * s, H * 0.42, H * 0.16 * s, H * 0.3); if (hat) { g.fillStyle = '#f4f0e8'; g.fillRect(x - H * 0.05, H * 0.27, H * 0.1, H * 0.05); } };
+            man(W2 * 0.3, 1, '#ece8e0', true); man(W2 * 0.62, 1, '#c8342a', false); g.fillStyle = '#f4ecd8'; g.fillRect(W2 * 0.62 - H * 0.05, H * 0.28, H * 0.1, H * 0.04);
+            for (var m = 0; m < 3; m++) { var mx = W2 * (0.76 + m * 0.06); g.fillStyle = '#3a8c78'; g.fillRect(mx, H * 0.38, W2 * 0.03, H * 0.2); g.fillStyle = '#b8bcc0'; g.fillRect(mx + W2 * 0.004, H * 0.58, W2 * 0.022, H * 0.08); }
+            g.fillStyle = '#9a9ea0'; g.fillRect(W2 * 0.46, H * 0.36, W2 * 0.07, H * 0.28); g.fillStyle = '#5a5e60'; g.fillRect(W2 * 0.48, H * 0.5, W2 * 0.03, H * 0.04);
+            g.fillStyle = '#b8bcc0'; g.fillRect(0, H * 0.72, W2, H * 0.05); g.fillStyle = '#a83028'; g.fillRect(0, H * 0.77, W2, H * 0.23); g.fillStyle = '#f4ecd8'; g.fillRect(0, H * 0.84, W2, H * 0.03);
+            g.fillStyle = '#f4ecd8'; for (var b = 0; b < 4; b++) { g.fillRect(W2 * (0.12 + b * 0.05), H * 0.66, W2 * 0.035, H * 0.06); }
+            g.fillStyle = '#1c1c1e'; for (var v = 1; v < 4; v++) { g.fillRect(W2 * v / 4 - 3, 0, 6, H * 0.72); }
+        } });
+        this.sign([' '], { x: kp[0], y: 3.0, z: kp[1] + F.nz * 0.04, yaw: F.yaw, w: 3.6, h: 0.9, fg: '#f4ecd8', bg: '#1c1c1e', day: 0.2, noBack: true, draw: function (g, W2, H) {
+            g.fillStyle = '#a89c80'; g.fillRect(0, 0, W2, H); g.fillStyle = '#a02a22'; g.fillRect(0, 0, W2, H * 0.3); g.fillStyle = '#3ab4b0'; g.fillRect(0, H * 0.3, W2, H * 0.04); g.fillRect(0, H - 6, W2, 6);
+            g.fillStyle = '#fff2c8'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = 'italic bold ' + Math.round(H * 0.22) + 'px Georgia, serif'; g.fillText('Order Here', W2 / 2, H * 0.155);
+            var items = [['HAMBURGER', '25\u00a2'], ['CHEESEBURGER', '30\u00a2'], ['HOT DOG', '20\u00a2'], ['FRENCH FRIES', '15\u00a2'], ['MALTS & SHAKES', '15\u00a2'], ['ROOT BEER', '10\u00a2']];
+            g.font = 'bold ' + Math.round(H * 0.1) + 'px Arial, sans-serif';
+            items.forEach(function (it, i) { var col = i % 2, row = (i / 2) | 0, x0 = W2 * (0.05 + col * 0.5), y0 = H * (0.47 + row * 0.16); g.fillStyle = '#1a1414'; g.textAlign = 'left'; g.fillText(it[0], x0, y0); g.fillStyle = '#8a1e18'; g.textAlign = 'right'; g.fillText(it[1], x0 + W2 * 0.42, y0); });
+        } });
         /* the roof and the canopy wings over the stalls, a band of colour along the edge */
         F.d(14, 0.35, 10, 0, 3.4, -4, CRM);
         for (sd = -1; sd <= 1; sd += 2) {
@@ -40560,6 +40586,7 @@ var Landmarks = {
         if (this._hotelGlow) { this._hotelGlow.emissiveIntensity = 0.05 + n * 0.9; }   /* v339 */
         if (this._majGlow) { this._majGlow.emissiveIntensity = 0.05 + n * 0.45; }   /* v341 */
         if (this._marGlow) { this._marGlow.emissiveIntensity = 0.05 + n * 0.9; }   /* v341 */
+        if (this._diGlow) { this._diGlow.emissiveIntensity = 0.03 + n * 0.42; }   /* v343 */
         if (this._magGlow) { this._magGlow[0].emissiveIntensity = 0.1 + n * 0.9; this._magGlow[1].emissiveIntensity = 0.15 + n * 0.85; }   /* v329 */
         this._animate(dt, h, n);
         this._crowd(dt, h, wd);
