@@ -30948,6 +30948,139 @@ SV.registerModule('interiors', Interiors);
     };
 })();
 
+/* ===== 29g_chandlery.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the ship chandlery on Harbor Boulevard (v280)
+   Hansen Chandlery & Hardware: a wall of nail drawers with a rolling ladder,
+   coils of manila and cotton line, anchors on the floor, lanterns hung from
+   the beams, a pyramid of paint, galvanized buckets, a pegboard of saws and
+   hammers, a ship's bell by the counter with the brass scale and the
+   register, and the pot-bellied stove where two old men sit and talk.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.chandlery = { name: 'HANSEN CHANDLERY & HARDWARE', paper: 0x9a8a6a, floor: 0x7a6448, sign: 0x1e3a5a, awn: [0x1e3a5a, 0xd8d0b8] };
+    S.chandlery = { till: [-0.15, 0.5], text: 'ROPE, TAPE AND A TARP', cost: 3, nerve: 20 };
+    Interiors.WANT.push({ kind: 'chandlery', road: 'HARBOR BOULEVARD', t: -110, side: 1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var oak = 0x3a2412, dark = 0x1c1c20, brass = 0xb89a4a, iron = 0x2e2e32, galv = 0x9aa0a4, manila = 0xb89a5a;
+
+    Interiors._chandlery = function (F, W, D) {
+        var cu = -0.15 * W, cv = D * 0.5 + 0.6;
+        this._box(F, cu, cv, 5.0, 0.95, 0.75, 0, 0x4a3018, { surface: 'wood' });
+        this._box(F, cu, cv, 5.1, 0.05, 0.8, 0.95, 0x3a2410);
+        this._solid(F, 1.1, 0.6, 1.1, 3.2, 0, 5.0);
+        room(F, function (Kt, W, D, H) {
+            var k, j, sd;
+            var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+            /* beams across the ceiling, lanterns hung from them */
+            for (k = 0; k < 4; k++) { Kt.box(W - 0.8, 0.22, 0.18, 0, H - 0.2, 2.5 + k * 3.6, 0x3a2410); }
+            for (k = 0; k < 6; k++) {
+                var lu = -4.5 + (k % 3) * 4.5, lv = 2.5 + Math.floor(k / 3) * 7.2;
+                Kt.rod([lu, H - 0.31, lv], [lu, H - 0.8, lv], 0.006, iron);
+                Kt.cyl(0.08, 0.1, 0.06, lu, H - 0.83, lv, k % 2 ? 0x8a2a22 : 0x2a4a3a, 0, 0, 10);
+                Kt.cyl(0.07, 0.07, 0.18, lu, H - 0.95, lv, 0xe8d8a8, 0, 0, 10);
+                Kt.cyl(0.1, 0.09, 0.05, lu, H - 1.07, lv, k % 2 ? 0x8a2a22 : 0x2a4a3a, 0, 0, 10);
+                Kt.ring(0.09, 0.008, lu, H - 0.76, lv, iron, 0, 0);
+            }
+            /* the drawer wall on the left: rows of little oak drawers, brass pulls, white cards */
+            var du = -W / 2 + 0.55;
+            Kt.box(0.5, 3.3, 9.6, du, 1.65, 8.0, oak);
+            for (j = 0; j < 12; j++) {
+                for (k = 0; k < 20; k++) {
+                    var dv = 3.45 + k * 0.48, dy = 0.3 + j * 0.27;
+                    Kt.box(0.02, 0.23, 0.44, du + 0.26, dy, dv, 0x7a5430);
+                    Kt.box(0.025, 0.05, 0.1, du + 0.27, dy + 0.05, dv, 0xf0ece0);
+                    Kt.cyl(0.012, 0.012, 0.03, du + 0.29, dy - 0.05, dv, brass, 0, Math.PI / 2, 6);
+                }
+            }
+            /* the rolling ladder on its rail */
+            Kt.rod([du + 0.4, 3.55, 3.2], [du + 0.4, 3.55, 12.8], 0.02, brass);
+            Kt.rod([du + 0.45, 3.5, 7.0], [du + 1.25, 0.0, 7.2], 0.025, 0x6a4a28); Kt.rod([du + 0.45, 3.5, 7.6], [du + 1.25, 0.0, 7.8], 0.025, 0x6a4a28);
+            for (k = 0; k < 11; k++) { var f = k / 11; Kt.box(0.04, 0.03, 0.6, du + 0.45 + f * 0.8 + 0.08, 3.5 - f * 3.5 - 0.3, 7.3 + f * 0.2, 0x6a4a28); }
+            /* rope: coils of manila stacked on the floor and on pegs on the right wall */
+            for (k = 0; k < 7; k++) {
+                var ru = 1.6 + (k % 3) * 0.75, rv = 2.2 + Math.floor(k / 3) * 0.75, ry = k >= 6 ? 0.36 : 0.12;
+                if (k === 6) { ru = 2.35; rv = 2.55; }
+                for (j = 0; j < 3; j++) { Kt.ring(0.24 - j * 0.05, 0.05, ru, ry + j * 0.05, rv, k % 2 ? manila : 0xe0d8c0, Math.PI / 2, 0); }
+            }
+            var pu = W / 2 - 0.5;
+            for (k = 0; k < 6; k++) {
+                var pv = 2.5 + k * 1.5;
+                Kt.rod([pu + 0.1, 2.3, pv], [pu - 0.1, 2.3, pv], 0.025, oak);
+                for (j = 0; j < 4; j++) { Kt.ring(0.3, 0.035, pu - 0.06 + j * 0.01, 2.0, pv, k % 3 ? manila : 0xe0d8c0, 0, Math.PI / 2); }
+            }
+            /* anchors on the floor: shank, stock, flukes */
+            for (k = 0; k < 2; k++) {
+                var au = 3.2, av = 4.6 + k * 0.8;
+                Kt.box(0.06, 0.9, 0.06, au, 0.45, av, iron, 0, 0, 0.25 - k * 0.5);
+                Kt.box(0.7, 0.05, 0.05, au, 0.84, av, iron, 0, Math.PI / 2, 0);
+                Kt.ring(0.28, 0.04, au, 0.3, av, iron, Math.PI, 0, Math.PI);
+                Kt.ring(0.06, 0.015, au, 0.95, av, iron, 0, Math.PI / 2);
+            }
+            /* paint: a pyramid of cans, the colour card behind */
+            var cc = [0xe8e4da, 0xc8342a, 0x2a4a7a, 0x3a6a3a, 0xe8c84a, 0x6a6a6a];
+            for (j = 0; j < 4; j++) { for (k = 0; k < 4 - j; k++) { Kt.cyl(0.1, 0.1, 0.18, 4.6 + k * 0.22 + j * 0.11, 0.09 + j * 0.18, 9.6, galv, 0, 0, 12); Kt.cyl(0.1, 0.1, 0.1, 4.6 + k * 0.22 + j * 0.11, 0.09 + j * 0.18, 9.6, cc[(k + j * 2) % cc.length], 0, 0, 12); } }
+            Kt.box(0.03, 0.9, 1.4, W / 2 - 0.42, 1.6, 9.6, 0xf0ece0);
+            for (k = 0; k < 18; k++) { Kt.box(0.035, 0.18, 0.2, W / 2 - 0.43, 1.25 + Math.floor(k / 6) * 0.25, 9.05 + (k % 6) * 0.22, cc[k % cc.length]); }
+            /* galvanized buckets nested in stacks, a washtub, a wheelbarrow */
+            for (k = 0; k < 3; k++) { for (j = 0; j < 4; j++) { Kt.cyl(0.17, 0.13, 0.3, 4.2 + k * 0.45, 0.15 + j * 0.06, 11.2, galv, 0, 0, 12); } Kt.ring(0.16, 0.006, 4.2 + k * 0.45, 0.48, 11.2, iron, 0, 0, Math.PI); }
+            Kt.cyl(0.45, 0.38, 0.35, 5.6, 0.175, 12.2, galv, 0, 0, 16);
+            Kt.box(0.6, 0.25, 0.9, 3.8, 0.45, 12.6, 0x4a6a4a, 0.15, 0, 0); Kt.cyl(0.18, 0.18, 0.06, 3.8, 0.18, 12.0, dark, 0, Math.PI / 2, 12);
+            Kt.rod([3.6, 0.45, 13.0], [3.5, 0.6, 13.6], 0.02, oak); Kt.rod([4.0, 0.45, 13.0], [4.1, 0.6, 13.6], 0.02, oak);
+            /* the pegboard of tools behind the counter */
+            Kt.box(4.6, 1.4, 0.02, -1.4, 2.1, D - 0.37, 0xb89a6a);
+            for (k = 0; k < 6; k++) { var tx = -3.4 + k * 0.8; Kt.box(0.04, 0.3, 0.025, tx, 2.35, D - 0.39, 0x6a4a28); Kt.box(0.16, 0.06, 0.03, tx, 2.52, D - 0.39, iron); }
+            for (k = 0; k < 3; k++) { Kt.box(0.65, 0.16, 0.012, -3.1 + k * 0.9, 1.75, D - 0.39, galv, 0, 0, 0.05); Kt.box(0.14, 0.12, 0.03, -3.45 + k * 0.9, 1.75, D - 0.39, 0x6a4a28); }
+            for (k = 0; k < 5; k++) { Kt.box(0.03, 0.25, 0.02, 0.2 + k * 0.12, 1.75, D - 0.39, [0xc8342a, 0xe8c84a, 0x2a4a7a][k % 3]); }
+            /* shelves of tins and boxes along the back, a brass bell on a bracket */
+            for (j = 0; j < 3; j++) {
+                Kt.box(4.0, 0.03, 0.4, 3.6, 0.9 + j * 0.6, D - 0.55, oak);
+                for (k = 0; k < 14; k++) { if (hsh(k + j * 20) > 0.85) { continue; } var b = hsh(k * 7 + j) > 0.5; if (b) { Kt.box(0.2, 0.2, 0.25, 1.85 + k * 0.27, 1.02 + j * 0.6, D - 0.55, [0xc8a050, 0x8a2a22, 0x2a4a3a, 0xe8e0c8][k % 4]); } else { Kt.cyl(0.08, 0.08, 0.2, 1.85 + k * 0.27, 1.02 + j * 0.6, D - 0.55, [galv, 0xc8342a, 0x2a4a7a][k % 3], 0, 0, 10); } }
+            }
+            var bu = cu + 2.9;
+            Kt.rod([bu, 1.6, cv + 0.2], [bu, 2.0, cv + 0.2], 0.02, iron); Kt.rod([bu, 2.0, cv + 0.2], [bu - 0.25, 2.0, cv + 0.2], 0.02, iron);
+            Kt.cyl(0.07, 0.15, 0.22, bu - 0.25, 1.85, cv + 0.2, brass, 0, 0, 14); Kt.cyl(0.03, 0.03, 0.04, bu - 0.25, 1.98, cv + 0.2, brass, 0, 0, 8);
+            /* on the counter: the brass scale, the register, a ball of twine, a spool of chain */
+            Kt.box(0.42, 0.28, 0.4, cu + 1.8, 1.11, cv + 0.05, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, cu + 1.8, 1.31, cv + 0.12, 0x6a6a6e, -0.4, 0, 0);
+            Kt.box(0.3, 0.12, 0.22, cu - 1.4, 1.03, cv, brass); Kt.cyl(0.14, 0.12, 0.04, cu - 1.4, 1.12, cv, brass, 0, 0, 14); Kt.box(0.04, 0.3, 0.04, cu - 1.25, 1.22, cv, brass); Kt.add(new THREE.CircleGeometry(0.09, 14), 0xf0ece0, cu - 1.25, 1.3, cv - 0.03, 0, Math.PI, 0);
+            Kt.add(new THREE.SphereGeometry(0.08, 10, 8), 0xd8c890, cu - 0.6, 1.05, cv - 0.1);
+            Kt.cyl(0.14, 0.14, 0.2, cu + 0.6, 1.07, cv, oak, Math.PI / 2, 0, 12); Kt.cyl(0.11, 0.11, 0.18, cu + 0.6, 1.07, cv, 0x6a6a6e, Math.PI / 2, 0, 12);
+            /* the pot-bellied stove and its pipe, two chairs, a checkerboard on a barrel */
+            var su = -2.6, sv2 = 3.0;
+            Kt.cyl(0.3, 0.22, 0.2, su, 0.1, sv2, iron, 0, 0, 14);
+            Kt.add(new THREE.SphereGeometry(0.34, 16, 12), iron, su, 0.5, sv2);
+            Kt.cyl(0.24, 0.3, 0.3, su, 0.85, sv2, iron, 0, 0, 14);
+            Kt.cyl(0.07, 0.07, H - 1.0, su, 1.0 + (H - 1.0) / 2, sv2, iron, 0, 0, 10);
+            Kt.box(0.14, 0.1, 0.02, su, 0.55, sv2 - 0.34, 0xc84a1a);
+            Kt.box(1.0, 0.02, 1.0, su, 0.005, sv2, 0x4a4a4e);
+            for (sd = -1; sd <= 1; sd += 2) {
+                var chu = su + sd * 1.0;
+                Kt.box(0.42, 0.04, 0.42, chu, 0.45, sv2 + 0.3, oak); Kt.box(0.42, 0.5, 0.04, chu + sd * 0.2, 0.72, sv2 + 0.3, oak, 0, Math.PI / 2, 0);
+                for (k = 0; k < 4; k++) { Kt.rod([chu + (k % 2 ? 0.18 : -0.18), 0.44, sv2 + 0.3 + (k < 2 ? 0.18 : -0.18)], [chu + (k % 2 ? 0.19 : -0.19), 0, sv2 + 0.3 + (k < 2 ? 0.19 : -0.19)], 0.016, oak); }
+            }
+            Kt.cyl(0.25, 0.25, 0.7, su, 0.35, sv2 + 1.1, 0x7a5430, 0, 0, 14);
+            for (k = 0; k < 16; k++) { Kt.box(0.06, 0.005, 0.06, su - 0.18 + (k % 4) * 0.06 + 0.03, 0.705, sv2 + 1.1 - 0.12 + Math.floor(k / 4) * 0.06, (k + Math.floor(k / 4)) % 2 ? 0x8a2a22 : dark); }
+            for (k = 0; k < 4; k++) { Kt.cyl(0.02, 0.02, 0.01, su - 0.1 + k * 0.07, 0.715, sv2 + 1.0, k % 2 ? 0xc8342a : dark, 0, 0, 8); }
+            /* a ship's wheel and a life ring over the door, oars and a boathook by it */
+            Kt.ring(0.42, 0.03, W / 2 - 0.45, 3.1, 6.5, 0x6a4a28, 0, Math.PI / 2);
+            for (k = 0; k < 8; k++) { var a = k * Math.PI / 4; Kt.rod([W / 2 - 0.45, 3.1, 6.5], [W / 2 - 0.45, 3.1 + Math.sin(a) * 0.55, 6.5 + Math.cos(a) * 0.55], 0.018, 0x6a4a28); }
+            for (k = 0; k < 3; k++) { Kt.rod([W / 2 - 0.5 - k * 0.05, 0.0, 13.2 + k * 0.15], [W / 2 - 0.45, 2.6, 13.4 + k * 0.1], 0.025, k === 2 ? 0x6a4a28 : 0xb8946a); }
+        });
+        this._fig(F, cu, cv + 0.95, 0, 'stand', { coat: 0xb8a878, shirt: 0xe8e4da, tie: 0x1e3a5a, trousers: 0x3a3a30, noHat: true, skin: 0xd8a882, hair: 0xd8d0c0 }, 0);
+        this._fig(F, -3.6, 3.3, -Math.PI / 2, 'seated', { coat: 0x2a3a4a, shirt: 0xd8d0b8, trousers: 0x2a2a30, hat: 0x2a3a4a, skin: 0xc8966e }, 0.18);
+        this._fig(F, -1.6, 3.3, Math.PI / 2, 'seated', { coat: 0x6a5a3a, shirt: 0xd8d0b8, trousers: 0x3a3a30, hat: 0x8a7a5a, skin: 0x8a5a3a }, 0.18);
+        this._fig(F, 4.6, 9.0, Math.PI / 2, 'stand', { coat: 0x3a4a3a, shirt: 0xd8d0b8, trousers: 0x2a2a30, hat: 0x3a3a3e, skin: 0xd0a07c }, 0);
+    };
+})();
+
 /* ===== 29a_wardrobe.js ===== */
 /* ==========================================================================
    SALT AND VELVET - clothes (v265)
