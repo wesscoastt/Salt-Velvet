@@ -12611,7 +12611,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v297';
+SV.BUILDNO = 'v298';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -44896,6 +44896,20 @@ var Vehicles = {
             this._spawnDefs.push({ spec: 'ambulance', x: amb.x, z: amb.z, yaw: amb.yaw });
             var av = new Vehicle(this.list.length, AS, new THREE.Vector3(amb.x, 0, amb.z), amb.yaw, this.scene, this.quality);
             this.list.push(av); Combat.registerActor(av.id, av); Combat._dirty = true;
+            /* v298: a white car is not an ambulance until it wears the cross */
+            if (av.root && av.bodyMesh) {
+                var bg = av.bodyMesh.geometry; bg.computeBoundingBox(); var bb = bg.boundingBox;
+                var red = new THREE.MeshLambertMaterial({ color: 0xb01818 }), lamp = new THREE.MeshLambertMaterial({ color: 0xff3020, emissive: 0xc01010, emissiveIntensity: 0.9 });
+                var xs = bb.max.x + 0.012, L = bb.max.z - bb.min.z, zc = (bb.max.z + bb.min.z) / 2, put = function (w, h, d, x, y, z, m) { var me = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); me.position.set(x, y, z); av.root.add(me); return me; };
+                var sd;
+                for (sd = -1; sd <= 1; sd += 2) {
+                    put(0.02, 0.07, L * 0.54, sd * (xs - 0.075), 0.8, zc, red);
+                    put(0.02, 0.34, 0.11, sd * (xs - 0.04), 0.56, zc, red);
+                    put(0.02, 0.11, 0.34, sd * (xs - 0.04), 0.56, zc, red);
+                }
+                put(0.5, 0.06, 0.22, 0, bb.max.y + 0.03, zc, new THREE.MeshLambertMaterial({ color: 0xd8d4cc }));
+                av._ambLamp = put(0.16, 0.14, 0.16, 0, bb.max.y + 0.13, zc, lamp);
+            }
         }
         };
         this._addAmb();
