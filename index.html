@@ -12559,6 +12559,18 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
+SV.BUILDNO = 'v288';
+/* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
+   it is marked so the first frame it is shown again brings its children up to date */
+SV.lazyHidden = function (o) {
+    if (!o || o._lazyHidden) { return; }
+    o._lazyHidden = true;
+    o.updateMatrixWorld = function (force) {
+        if (!this.visible) { this.matrixWorldNeedsUpdate = true; return; }
+        THREE.Object3D.prototype.updateMatrixWorld.call(this, force);
+    };
+};
+SV.setVisDeep = function (o, v) { if (!o) { return; } if (o.isObject3D) { o.visible = v; return; } for (var k in o) { if (o.hasOwnProperty(k) && o[k] && typeof o[k] === 'object') { SV.setVisDeep(o[k], v); } } };
 
 /* ---------------------------------------------------------------- EventBus */
 function EventBus() {
@@ -15233,6 +15245,11 @@ var World = {
                             });
                         }
                         for (j = 0; j < vv._lodSmall.length; j++) { if (vv._lodSmall[j].visible) { vv._lodSmall[j].visible = false; H.push(vv._lodSmall[j]); } }
+                        /* v288: past 70m a car throws no shadow */
+                        if (d2 > 4900 * far * far) {
+                            if (!vv._casters) { vv._casters = []; r.traverse(function (o) { if (o.isMesh && o.castShadow) { vv._casters.push(o); } }); }
+                            for (j = 0; j < vv._casters.length; j++) { if (vv._casters[j].castShadow) { vv._casters[j].castShadow = false; this._nc.push(vv._casters[j]); } }
+                        }
                     }
                 }
             }
@@ -15259,11 +15276,13 @@ var World = {
             }
         }
     },
-    _hid: [],
+    _hid: [], _nc: [],
     dropAfterRender: function () {
         var L = this._lifted, i;
         for (i = 0; i < this._hid.length; i++) { this._hid[i].visible = true; }
         this._hid.length = 0;
+        for (i = 0; i < this._nc.length; i++) { this._nc[i].castShadow = true; }
+        this._nc.length = 0;
         for (i = 0; i < L.length; i += 2) { L[i].position.y -= L[i + 1]; }
         L.length = 0;
     },
@@ -25233,6 +25252,7 @@ var Actor = {
         gun.add(muzzle);
 
         root.scale.setScalar(this.RIG_SCALE);
+        SV.lazyHidden(root);
 
         /* mats kept as a shim for code that still recolours by name */
         var mats = { coat: this._shim(pal, 'coat'), trousers: this._shim(pal, 'trousers'),
@@ -25654,6 +25674,7 @@ var Actor = {
         E(rig.head.rotation, 'x', hPt - rig._flinch * 0.35 + (cr * 0.05), kp);
 
         /* ---- arms ---- */
+        rig._aiming = !!opts.aiming; rig._aimPitch = opts.pitch || 0;
         var R = rig.armR, L = rig.armL;
         if (rig._long && rig.gun && (opts.aiming || opts.drawn)) { Actor._longArms(rig, opts, lean, k, kp, E); }
         else if (opts.aiming) {
@@ -28059,10 +28080,12 @@ var Countryside = {
         var moved = false;
         for (i = 0; i < this.cows.length; i++) {
             var c = this.cows[i], cx = c.x - cam.x, cz = c.z - cam.z;
+            if (cx * cx + cz * cz < 160000) { nearAny = true; }
             if (cx * cx + cz * cz > 260 * 260) { continue; }
             this._cowTick(c, dt, P.x, P.z, threat);
             this._pose(c, i); moved = true;
         }
+        var nearAny; if (this._near !== !!nearAny) { this._near = !!nearAny; SV.setVisDeep(this.M, this._near); }
         if (moved) { this._flush(); }
         /* now and then, somebody in the herd lows */
         for (i = 0; i < this.herds.length; i++) {
@@ -28365,10 +28388,12 @@ var Birds = {
         for (i = 0; i < this.list.length; i++) {
             b = this.list[i];
             var cx = b.x - cam.x, cz = b.z - cam.z;
+            if (cx * cx + cz * cz < 160000) { nearAny = true; }
             if (cx * cx + cz * cz > 340 * 340) { continue; }
             this._tick(b, dt, P, threat);
             this._pose(b); moved = true;
         }
+        var nearAny; if (this._near !== !!nearAny) { this._near = !!nearAny; SV.setVisDeep(this.M, this._near); }
         if (moved) { this._flush(); }
     },
     serialize: function () { return {}; },
@@ -31819,6 +31844,124 @@ SV.registerModule('interiors', Interiors);
         this._fig(F, -4.45, 3.2 + 0.65, 0, 'seated', { coat: 0xe8c84a, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xb07a50, hair: 0x2a1c14 }, 0.18);
         this._fig(F, 2.15, 6.4 - 0.65, Math.PI, 'seated', { coat: 0x3a4a3a, shirt: 0xd8d0b8, trousers: 0x2a2a30, hat: 0x3a3a3e, skin: 0xd0a07c }, 0.18);
         this._fig(F, -3.0, D - 3.3, Math.PI, 'seated', { coat: 0x8a6a4a, shirt: 0xe8e4da, trousers: 0x3a3a30, hat: 0xd8c8a0, skin: 0x9a6a40 }, 0.38);
+    };
+})();
+
+/* ===== 29o_toys.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the toy store on Silk Row (v288)
+   Galveston Toyland: a model railroad on a big green table with a loop of
+   track, a station, a tunnel mountain and a little town; a rack of hula
+   hoops (the craze of last summer), bicycles on stands, a rocking horse,
+   shelves of tin robots, rockets, dolls and teddy bears, cap pistols and
+   cowboy hats on a wall, kites hung from the ceiling, and kids everywhere.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.toys = { name: 'GALVESTON TOYLAND', paper: 0xc8d8e8, floor: 0x9a7a5a, sign: 0xc8342a, awn: [0xc8342a, 0xe8c84a] };
+    S.toys = { till: [0.3, 0.5], text: 'A HULA HOOP', cost: 1, nerve: 15 };
+    Interiors.WANT.push({ kind: 'toys', road: 'SILK ROW', t: 20, side: -1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var wood = 0x3a2412, chrome = 0x9a9ea2, dark = 0x1c1c20, tin = 0x8a9098;
+    var TOY = [0xa81a1a, 0x1a4a8a, 0xb8941a, 0x1a6a3a, 0xa84a1a, 0x6a2a6a, 0xd8d4cc];
+    var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+
+    var robot = function (Kt, u, y, v, k) {
+        var c = [tin, 0x8a2a1a, 0x2a4a6a][k % 3];
+        Kt.box(0.08, 0.1, 0.06, u, y + 0.09, v, c); Kt.box(0.06, 0.05, 0.05, u, y + 0.165, v, c);
+        Kt.box(0.04, 0.012, 0.002, u, y + 0.17, v - 0.026, 0xe8c84a); Kt.rod([u, y + 0.19, v], [u, y + 0.23, v], 0.003, chrome);
+        Kt.box(0.025, 0.04, 0.03, u - 0.02, y + 0.02, v, dark); Kt.box(0.025, 0.04, 0.03, u + 0.02, y + 0.02, v, dark);
+        Kt.box(0.015, 0.07, 0.02, u - 0.05, y + 0.09, v, c); Kt.box(0.015, 0.07, 0.02, u + 0.05, y + 0.09, v, c);
+    };
+    var bear = function (Kt, u, y, v, k) {
+        var c = [0x8a5a2a, 0xb8945a, 0x6a4a2a][k % 3];
+        Kt.add(new THREE.SphereGeometry(0.07, 8, 6), c, u, y + 0.07, v); Kt.add(new THREE.SphereGeometry(0.05, 8, 6), c, u, y + 0.16, v);
+        Kt.add(new THREE.SphereGeometry(0.018, 6, 4), c, u - 0.035, y + 0.2, v); Kt.add(new THREE.SphereGeometry(0.018, 6, 4), c, u + 0.035, y + 0.2, v);
+        Kt.box(0.07, 0.015, 0.01, u, y + 0.115, v - 0.06, [0xa81a1a, 0x1a4a8a][k % 2]);
+    };
+    var rocket = function (Kt, u, y, v, k) {
+        Kt.cyl(0.03, 0.03, 0.2, u, y + 0.1, v, k % 2 ? 0xd8d4cc : 0xa81a1a, 0, 0, 10);
+        Kt.add(new THREE.ConeGeometry(0.03, 0.08, 10), k % 2 ? 0xa81a1a : 0xd8d4cc, u, y + 0.24, v);
+        for (var f = 0; f < 3; f++) { var a = f * 2.09; Kt.box(0.04, 0.05, 0.004, u + Math.cos(a) * 0.035, y + 0.03, v + Math.sin(a) * 0.035, 0x1a4a8a, 0, -a, 0); }
+    };
+
+    Interiors._toys = function (F, W, D) {
+        var cu = 0.3 * W, cv = D * 0.5 + 0.6;
+        this._box(F, cu, cv, 1.8, 0.95, 0.7, 0, wood, { surface: 'wood' });
+        this._box(F, cu, cv, 1.9, 0.04, 0.75, 0.95, 0x2a1a0e);
+        this._solid(F, 3.4, 0.9, 2.4, -1.8, 0, 6.6);
+        room(F, function (Kt, W, D, H) {
+            var k, j, sd;
+            /* the model railroad: a green table, an oval of track, a train, a station, a tunnel hill, houses, trees */
+            var ru = -1.8, rv = 6.6;
+            Kt.box(3.4, 0.85, 2.4, ru, 0.425, rv, wood); Kt.box(3.4, 0.03, 2.4, ru, 0.86, rv, 0x2e5a26);
+            var oval = function (a) { return [ru + Math.cos(a) * 1.3, rv + Math.sin(a) * 0.8]; };
+            for (k = 0; k < 48; k++) { var a0 = k / 48 * Math.PI * 2, p = oval(a0), q = oval(a0 + Math.PI * 2 / 48); Kt.rod([p[0], 0.885, p[1]], [q[0], 0.885, q[1]], 0.01, 0x6a6a6e); if (k % 2 === 0) { Kt.box(0.03, 0.01, 0.12, p[0], 0.879, p[1], 0x4a2e1a, 0, -a0, 0); } }
+            for (k = 0; k < 5; k++) { var at = 0.5 + k * 0.16, tp = oval(at); Kt.box(0.14, k === 0 ? 0.1 : 0.08, 0.07, tp[0], 0.93, tp[1], k === 0 ? dark : TOY[k], 0, -at - Math.PI / 2, 0); if (k === 0) { Kt.cyl(0.02, 0.025, 0.06, tp[0], 1.0, tp[1], dark, 0, 0, 8); } }
+            Kt.box(0.6, 0.2, 0.25, ru - 0.2, 0.97, rv - 0.25, 0x8a5a3a); Kt.box(0.7, 0.03, 0.35, ru - 0.2, 1.085, rv - 0.25, 0x6a2a1a);
+            Kt.add(new THREE.SphereGeometry(0.55, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), 0x5a6a3a, ru + 1.3, 0.87, rv);
+            Kt.cyl(0.12, 0.12, 0.3, ru + 1.3, 0.95, rv, dark, Math.PI / 2, 0, 10);
+            for (k = 0; k < 4; k++) { Kt.box(0.16, 0.12, 0.14, ru - 0.9 + k * 0.32, 0.93, rv + 0.25, TOY[(k + 2) % 7]); Kt.box(0.17, 0.02, 0.15, ru - 0.9 + k * 0.32, 1.0, rv + 0.25, 0x5a2a1a, 0.3, 0, 0); }
+            for (k = 0; k < 7; k++) { Kt.add(new THREE.ConeGeometry(0.06, 0.18, 6), 0x1e4a22, ru - 1.4 + hsh(k) * 2.8, 0.96, rv + (k % 2 ? 1.0 : -1.0) * (0.9 + hsh(k * 3) * 0.1)); }
+            /* the hula hoop rack by the door */
+            var hu = W / 2 - 1.0, hv = 1.8;
+            Kt.rod([hu - 0.5, 1.6, hv], [hu + 0.5, 1.6, hv], 0.015, chrome); Kt.rod([hu - 0.5, 0, hv], [hu - 0.5, 1.6, hv], 0.015, chrome); Kt.rod([hu + 0.5, 0, hv], [hu + 0.5, 1.6, hv], 0.015, chrome);
+            for (k = 0; k < 8; k++) { Kt.ring(0.48, 0.012, hu - 0.3 + k * 0.08, 1.15, hv, [0xa81a1a, 0xb8941a, 0x1a6a3a, 0x1a4a8a, 0xa84a1a, 0x6a2a6a, 0xa81a1a, 0x1a6a3a][k], 0, Math.PI / 2); }
+            /* bicycles on stands along the right wall */
+            for (k = 0; k < 3; k++) {
+                var bu = W / 2 - 0.8, bv = 4.6 + k * 1.9, bc = [0xa81a1a, 0x1a4a8a, 0x1a6a3a][k];
+                Kt.ring(0.32, 0.025, bu, 0.34, bv - 0.5, dark, 0, Math.PI / 2); Kt.ring(0.32, 0.025, bu, 0.34, bv + 0.5, dark, 0, Math.PI / 2);
+                Kt.rod([bu, 0.34, bv - 0.5], [bu, 0.75, bv - 0.1], 0.02, bc); Kt.rod([bu, 0.75, bv - 0.1], [bu, 0.8, bv + 0.4], 0.02, bc); Kt.rod([bu, 0.34, bv + 0.5], [bu, 0.8, bv + 0.4], 0.02, bc);
+                Kt.rod([bu, 0.34, bv - 0.5], [bu, 0.38, bv + 0.05], 0.02, bc); Kt.rod([bu, 0.38, bv + 0.05], [bu, 0.75, bv - 0.1], 0.02, bc);
+                Kt.box(0.08, 0.04, 0.2, bu, 0.8, bv - 0.15, dark); Kt.rod([bu, 0.8, bv + 0.4], [bu, 0.95, bv + 0.45], 0.012, chrome); Kt.rod([bu - 0.22, 0.95, bv + 0.45], [bu + 0.22, 0.95, bv + 0.45], 0.012, chrome);
+                Kt.box(0.08, 0.06, 0.06, bu, 0.5, bv + 0.62, chrome);
+            }
+            /* the rocking horse and a red wagon */
+            var xu = 2.4, xv = 3.0;
+            Kt.ring(0.55, 0.03, xu, 0.55, xv, 0x6a2a1a, 0, Math.PI / 2, Math.PI); Kt.ring(0.55, 0.03, xu + 0.25, 0.55, xv, 0x6a2a1a, 0, Math.PI / 2, Math.PI);
+            Kt.box(0.25, 0.25, 0.7, xu + 0.125, 0.55, xv, 0xe8e0d0); Kt.box(0.2, 0.3, 0.18, xu + 0.125, 0.75, xv - 0.4, 0xe8e0d0, 0.4, 0, 0); Kt.box(0.18, 0.14, 0.24, xu + 0.125, 0.9, xv - 0.55, 0xe8e0d0);
+            Kt.box(0.04, 0.2, 0.3, xu + 0.125, 0.8, xv - 0.35, dark, 0.4, 0, 0); for (k = 0; k < 4; k++) { Kt.rod([xu + (k % 2 ? 0.2 : 0.05), 0.45, xv + (k < 2 ? 0.25 : -0.25)], [xu + (k % 2 ? 0.25 : 0), 0.1, xv + (k < 2 ? 0.3 : -0.3)], 0.02, 0xe8e0d0); }
+            Kt.box(0.27, 0.04, 0.3, xu + 0.125, 0.69, xv, 0xa81a1a);
+            Kt.box(0.5, 0.2, 0.9, 3.8, 0.25, 6.2, 0xa81a1a); for (k = 0; k < 4; k++) { Kt.cyl(0.1, 0.1, 0.04, 3.8 + (k % 2 ? 0.27 : -0.27), 0.1, 5.9 + Math.floor(k / 2) * 0.6, dark, 0, 0, 12, 0, Math.PI * 2); }
+            Kt.rod([3.8, 0.3, 5.75], [3.8, 0.7, 5.3], 0.012, dark);
+            /* the left wall: shelves of robots, rockets, bears and dolls; a cowboy wall above */
+            var su = -W / 2 + 0.55;
+            for (j = 0; j < 4; j++) {
+                Kt.box(0.5, 0.03, 9.0, su, 0.5 + j * 0.5, 7.0, wood);
+                for (k = 0; k < 28; k++) {
+                    var sv = 2.8 + k * 0.31, sy = 0.515 + j * 0.5, t = (k + j * 2) % 5;
+                    if (t === 0) { robot(Kt, su, sy, sv, k); } else if (t === 1) { rocket(Kt, su, sy, sv, k); } else if (t === 2) { bear(Kt, su, sy, sv, k); }
+                    else if (t === 3) { Kt.box(0.2, 0.25, 0.12, su, sy + 0.125, sv, TOY[(k + j) % 7]); Kt.box(0.205, 0.12, 0.1, su - 0.005, sy + 0.14, sv, 0xe8d8c0); Kt.add(new THREE.SphereGeometry(0.03, 6, 4), 0xe8c8a8, su - 0.08, sy + 0.17, sv); }
+                    else { Kt.box(0.22, 0.14, 0.2, su, sy + 0.07, sv, TOY[(k * 3 + j) % 7]); Kt.box(0.225, 0.05, 0.21, su, sy + 0.1, sv, 0xe8e4da); }
+                }
+            }
+            for (k = 0; k < 6; k++) {
+                var gv = 3.2 + k * 1.3;
+                Kt.box(0.03, 0.08, 0.22, -W / 2 + 0.4, 2.75, gv, 0x8a8e94); Kt.box(0.03, 0.12, 0.05, -W / 2 + 0.4, 2.68, gv + 0.08, 0xd8d4cc);
+                Kt.cyl(0.18, 0.18, 0.02, -W / 2 + 0.42, 3.25, gv, [0x2a1a10, 0xd8c8a0, 0x6a4a2a][k % 3], 0, 0, 14); Kt.cyl(0.09, 0.1, 0.1, -W / 2 + 0.42, 3.3, gv, [0x2a1a10, 0xd8c8a0, 0x6a4a2a][k % 3], 0, 0, 12);
+            }
+            /* kites hung from the ceiling */
+            for (k = 0; k < 5; k++) { var ku = -3.0 + k * 1.6, kv = 3.0 + (k % 3) * 2.5; Kt.rod([ku, H - 0.05, kv], [ku, H - 0.6, kv], 0.003, 0xe8e4da); Kt.box(0.5, 0.7, 0.008, ku, H - 0.95, kv, TOY[k], 0, 0.5 * k, Math.PI / 4); Kt.rod([ku, H - 1.3, kv], [ku + 0.1, H - 1.9, kv], 0.004, TOY[(k + 3) % 7]); }
+            /* back wall: stacked board games and a sign */
+            for (k = 0; k < 24; k++) { Kt.box(0.5, 0.06, 0.35, -2.0 + Math.floor(k / 8) * 0.6, 0.06 + (k % 8) * 0.065, D - 0.6, TOY[(k * 5) % 7]); }
+            Kt.box(3.0, 0.4, 0.03, 0.4, 3.0, D - 0.38, 0xa81a1a); Kt.box(2.8, 0.25, 0.02, 0.4, 3.0, D - 0.39, 0xe8c84a);
+            /* the till: register, a jar of marbles, yo-yos on a card */
+            Kt.box(0.42, 0.28, 0.4, cu + 0.3, 1.11, cv + 0.1, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, cu + 0.3, 1.31, cv + 0.17, 0x6a6a6e, -0.4, 0, 0);
+            Kt.cyl(0.1, 0.1, 0.2, cu - 0.4, 1.06, cv, 0xd8e8f0, 0, 0, 12); for (k = 0; k < 12; k++) { Kt.add(new THREE.SphereGeometry(0.018, 6, 4), TOY[k % 7], cu - 0.4 + (hsh(k) - 0.5) * 0.12, 1.0 + hsh(k * 3) * 0.14, cv + (hsh(k * 5) - 0.5) * 0.12); }
+            Kt.box(0.4, 0.5, 0.02, cu - 0.9, 1.2, cv + 0.2, 0xe8e4da, -0.2, 0, 0); for (k = 0; k < 6; k++) { Kt.cyl(0.04, 0.04, 0.025, cu - 1.0 + (k % 2) * 0.2, 1.05 + Math.floor(k / 2) * 0.14, cv + 0.18 - Math.floor(k / 2) * 0.03, TOY[k], Math.PI / 2 - 0.2, 0, 12); }
+        });
+        this._fig(F, cu, cv + 0.9, 0, 'stand', { coat: 0x8a2a22, shirt: 0xe8e4da, tie: 0x1a4a8a, trousers: 0x3a3a40, noHat: true, skin: 0xd8a882, hair: 0x8a8a8a }, 0);
+        this._fig(F, -1.8, 5.0, Math.PI, 'stand', { coat: 0x2a4a8a, shirt: 0xe8e4da, trousers: 0x3a3a40, noHat: true, skin: 0xd8a882, hair: 0x8a5a2c }, 0);
+        this._fig(F, -0.6, 7.2, -Math.PI / 2, 'stand', { coat: 0xb8941a, shirt: 0xe8e4da, trousers: 0x3a3a40, noHat: true, skin: 0x8a5a3a, hair: 0x1c1410 }, 0);
+        this._fig(F, W / 2 - 1.0, 2.6, Math.PI, 'stand', { coat: 0xd88a9a, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xe0b08a, hair: 0xc89a5a }, 0);
+        this._fig(F, 3.6, 7.4, Math.PI / 2, 'stand', { coat: 0x6a8a6a, shirt: 0xe8e4da, trousers: 0x2a2a30, hat: 0x3a3a3e, skin: 0xd0a07c }, 0);
     };
 })();
 
@@ -40539,6 +40682,7 @@ var KyndPeople = {
         var K = rig._kynd, av;
         try { av = new this.KA.KyndAvatar(K.look, 'adult'); } catch (e) { if (window.console) { console.warn('kynd avatar', e); } return; }
         av.root.scale.setScalar(this.SCALE);
+        if (typeof SV !== 'undefined' && SV.lazyHidden) { SV.lazyHidden(av.root); }
         av.shL.rotation.order = 'YXZ'; av.shR.rotation.order = 'YXZ';
         av.root.traverse(function (o) {
             if (!o.isMesh) { return; }
@@ -40604,6 +40748,65 @@ var KyndPeople = {
 
     /* two-bone IK on the body's right-side bones (the rig's left arm): the elbow bends on its
        own hinge to the right reach, then the shoulder swings the wrist onto the target */
+    _ik: function (sh, el, wr, T) {
+        var V = this._ikv || (this._ikv = { S: new THREE.Vector3(), E: new THREE.Vector3(), W: new THREE.Vector3(), a: new THREE.Vector3(), b: new THREE.Vector3(), n: new THREE.Vector3(), q: new THREE.Quaternion(), bw: new THREE.Quaternion(), pw: new THREE.Quaternion() });
+        var turn = function (bone, q) {
+            bone.getWorldQuaternion(V.bw); bone.parent.getWorldQuaternion(V.pw);
+            bone.quaternion.copy(V.pw.invert().multiply(q.multiply(V.bw)));
+            bone.updateWorldMatrix(false, true);
+        };
+        for (var it = 0; it < 2; it++) {
+            sh.getWorldPosition(V.S); el.getWorldPosition(V.E); wr.getWorldPosition(V.W);
+            var la = V.E.distanceTo(V.S), lb = V.W.distanceTo(V.E);
+            var c = Math.min(la + lb - 0.002, Math.max(Math.abs(la - lb) + 0.002, T.distanceTo(V.S)));
+            var want = Math.acos(Math.max(-1, Math.min(1, (la * la + lb * lb - c * c) / (2 * la * lb))));
+            V.a.subVectors(V.S, V.E).normalize(); V.b.subVectors(V.W, V.E).normalize();
+            var cur = Math.acos(Math.max(-1, Math.min(1, V.a.dot(V.b))));
+            V.n.crossVectors(V.b, V.a);
+            if (V.n.lengthSq() > 1e-10) { V.n.normalize(); turn(el, V.q.setFromAxisAngle(V.n, cur - want)); }
+            wr.getWorldPosition(V.W);
+            V.a.subVectors(V.W, V.S).normalize(); V.b.subVectors(T, V.S).normalize();
+            turn(sh, V.q.setFromUnitVectors(V.a, V.b));
+        }
+        return turn;
+    },
+    /* v288: both arms out to the gun, the gun along the aim the light figure was given */
+    _pistolAim: function (rig, av, w) {
+        var V = this._pav || (this._pav = { A: new THREE.Vector3(), C: new THREE.Vector3(), Sg: new THREE.Vector3(), Ss: new THREE.Vector3(), E: new THREE.Vector3(), W: new THREE.Vector3(), T: new THREE.Vector3(), lat: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0),
+                                              qa: new THREE.Quaternion(), qg: new THREE.Quaternion(), fk: [], ikq: [] });
+        var B = this.BI, bo = av.bones, wrG = bo[B.wrL], wrS = bo[B.wrR], gun = rig.gun, i;
+        if (!wrG || !wrS || !gun) { return false; }
+        var bones = [av.shL, av.elL, wrG, av.shR, av.elR, wrS];
+        for (i = 0; i < 6; i++) { (V.fk[i] || (V.fk[i] = new THREE.Quaternion())).copy(bones[i].quaternion); }
+        /* along the facing, at the aim's pitch (the light figure's gun basis is in its torso's frame,
+           and the torso is twisted into the stance - that was the 19 degrees) */
+        rig.root.getWorldDirection(V.A); V.A.y = 0; V.A.normalize();
+        var p = rig._aimPitch || 0, cp = Math.cos(p);
+        V.A.multiplyScalar(cp); V.A.y = -Math.sin(p); V.A.normalize();
+        /* the gun's own frame: its -y down the barrel, its z as near up as that allows */
+        var gy = V.Sg.copy(V.A).negate(), gz = V.Ss.copy(V.up).addScaledVector(gy, -gy.y).normalize(), gx = V.E.crossVectors(gy, gz);
+        V.qa.setFromRotationMatrix((this._pam || (this._pam = new THREE.Matrix4())).makeBasis(gx, gy, gz));
+        av.root.updateWorldMatrix(true, true);
+        av.shL.getWorldPosition(V.Sg); av.shR.getWorldPosition(V.Ss);
+        av.elL.getWorldPosition(V.E); wrG.getWorldPosition(V.W);
+        var L = V.E.distanceTo(V.Sg) + V.W.distanceTo(V.E);
+        V.lat.subVectors(V.Sg, V.Ss); V.lat.y = 0; V.lat.normalize();
+        V.C.addVectors(V.Sg, V.Ss).multiplyScalar(0.5).addScaledVector(V.up, -0.07).addScaledVector(V.lat, 0.025);
+        var off = V.C.distanceTo(V.Sg), d = Math.sqrt(Math.max(0.01, 0.95 * 0.95 * L * L - off * off));
+        V.T.copy(V.C).addScaledVector(V.A, d);
+        var turn = this._ik(av.shL, av.elL, wrG, V.T);
+        /* the gun hand turns so the gun lies along the aim */
+        gun.getWorldQuaternion(V.qg);
+        turn(wrG, V.qg.invert().premultiply(V.qa));
+        /* the off hand wraps the grip from the other side */
+        gun.getWorldPosition(V.T);
+        V.T.addScaledVector(V.lat, -0.075).addScaledVector(V.up, -0.045).addScaledVector(V.A, -0.02);
+        this._ik(av.shR, av.elR, wrS, V.T);
+        if (w < 0.999) {
+            for (i = 0; i < 6; i++) { (V.ikq[i] || (V.ikq[i] = new THREE.Quaternion())).copy(bones[i].quaternion); bones[i].quaternion.copy(V.fk[i]).slerp(V.ikq[i], w); }
+        }
+        return true;
+    },
     _foreGrip: function (rig, av) {
         var H = typeof Actor !== 'undefined' && Actor.HOLD ? Actor.HOLD[rig._gunKind] : null;
         if (!H) { return false; }
@@ -40689,6 +40892,10 @@ var KyndPeople = {
             /* a long gun: the arms were solved on the light figure, whose arms are longer, so
                the left hand is put on the fore-end here, on this body's own bones */
             var fored = holding && rig._long && this._foreGrip(rig, av);
+            /* v288: a pistol is aimed on this body's own arms - the light figure's angles, put on narrower
+               shoulders, crossed the forearms over the chest and turned the gun 19 degrees off the aim */
+            rig._aimW = (rig._aimW || 0) + ((holding && !rig._long && rig._aiming ? 1 : 0) - (rig._aimW || 0)) * Math.min(1, (dt || 0.016) * 12);
+            if (rig._aimW > 0.01 && holding && !rig._long) { this._pistolAim(rig, av, rig._aimW); }
             this._hand(av, 1, holding ? 0.8 : 0.12);
             this._hand(av, -1, rig._kynd.carry ? 0.22 : fored ? 0.7 : holding && rig.armL.pivot.rotation.x < -1.0 ? 0.55 : 0.12);
             /* the face lives on its own: blinks, glances, a mood; laid out flat (dead, or knocked
@@ -40772,6 +40979,8 @@ var KyndPeople = {
             /* the palette is the person: the same character gets the same face in every mission */
             if (!r._kynd) { this.dress(r, this.lookFor(r.palette, JSON.stringify(r.palette || {}))); }
             if (r._kynd && r._kynd.av && !r._kynd.on && (mayOn || r.ownerId === 'cast' || (r._crowd && r._kyndD2 > 900))) { this._show(r, true); }
+            /* v288: shadows only close up */
+            if (r._kynd && r._kynd.av) { var wc = r._kyndD2 < 1600; if (r._kynd.castOn !== wc) { r._kynd.castOn = wc; r._kynd.av.root.traverse(function (o) { if (o.isMesh && o.name !== 'eye' && o.name !== 'metal') { o.castShadow = wc; } }); } }
             /* v181b: an extra whose body is still baking waits unseen; the cast keeps the light figure till theirs comes */
             var wait = r.ownerId !== 'cast' && !(r._kynd && r._kynd.on);
             if (wait && !r._crowd) { r._crowd = true; r.hips.visible = false; }
@@ -51157,7 +51366,7 @@ var UI = {
 
     buildPause: function () {
         if (!this.el.mapSvg) { return; }
-        this.el.pauseVer.textContent = 'BUILD ' + SV.VERSION;
+        this.el.pauseVer.textContent = 'BUILD ' + SV.VERSION + ' ' + SV.BUILDNO;
         if (!this._pauseWired) { this._wirePause(); }
         this.drawWhen();
         this.drawCard();
@@ -52423,7 +52632,7 @@ var Missions = {
                    'Little Trapani. Quietly.',
             pay: 250,
             quietBar: true,
-            barLiftStep: 9,        /* 6 tutorial + drive + door + Ratline leg */
+            barLiftStep: 5,        /* v288: 2 tutorial + drive + door + Ratline leg */
 
             /* CUTSCENE 1 - THE DOOR. Vinny talks himself into it outside. */
             /* Chapter One opens at home in Bayou Row now, not outside the
@@ -52477,23 +52686,7 @@ var Missions = {
                 },
                 {
                     type: 'teach', checker: 'sprint',
-                    text: 'SPRINT'
-                },
-                {
-                    type: 'teach', checker: 'aim',
-                    text: 'AIM'
-                },
-                {
-                    type: 'teach', checker: 'fire',
-                    text: 'FIRE'
-                },
-                {
-                    type: 'teach', checker: 'cover',
-                    text: 'TAKE COVER'
-                },
-                {
-                    type: 'teach', checker: 'melee',
-                    text: 'THROW A PUNCH',
+                    text: 'SPRINT',
                     onEnter: function () {
                         if (typeof Police !== 'undefined') {
                             Police.setActive(true);
@@ -52852,9 +53045,53 @@ var Missions = {
 
             steps: [
                 {
+                    type: 'reach',
+                    text: "OUT BACK - THE DON'S YARD",
+                    sub: 'Go out back to {the yard} behind the house.',
+                    at: [288, -38], radius: 4,
+                    onEnter: function () {
+                        if (typeof Missions !== 'undefined') { Missions._yardRange(); }
+                        if (typeof Police !== 'undefined') { Police.setActive(false); }
+                    },
+                    scene: {
+                        letterbox: true,
+                        shots: [
+                            { from: [293, 2.3, -43], to: [291.5, 2.2, -41],
+                              look: [288, 1.0, -22], hold: 4.6,
+                              who: 'DON SALVATORE',
+                              line: 'Your father shot cans off that plank ' +
+                                    'when you were in short pants.' },
+                            { from: [284.5, 1.8, -35], to: [285.3, 1.75, -36],
+                              look: [288.5, 1.45, -39], hold: 4.4,
+                              who: 'DON SALVATORE',
+                              line: 'Six years is a long time. Show me the ' +
+                                    'hands still remember. Then go.' }
+                        ]
+                    }
+                },
+                {
+                    type: 'teach', checker: 'aim',
+                    text: 'AIM AT THE CANS'
+                },
+                {
+                    type: 'teach', checker: 'cans',
+                    text: 'SHOOT THREE CANS OFF THE PLANK'
+                },
+                {
+                    type: 'teach', checker: 'cover',
+                    text: 'GET DOWN BEHIND THE CRATES'
+                },
+                {
+                    type: 'teach', checker: 'melee',
+                    text: 'HIT THE HEAVY BAG'
+                },
+                {
                     type: 'drive',
                     text: 'GET TO THE RATLINE',
-                    at: [420, 30], radius: 34
+                    at: [420, 30], radius: 34,
+                    onEnter: function () {
+                        if (typeof Police !== 'undefined') { Police.setActive(true); }
+                    }
                 },
                 {
                     type: 'reach',
@@ -56246,6 +56483,67 @@ var Missions = {
        ---------------------------------------------------------------------- */
     _teachStart: null,
 
+    /* v288: the Don's back yard - a plank on two trestles with five cans on it, crates to get
+       down behind, a heavy bag on a post. Built the first time M03 goes out there. */
+    _cansDown: 0,
+    _yardRange: function () {
+        if (this._yard) { return; }
+        var sc = World.scene, self = this, X = 288, gy = function (x, z) { return World.groundY ? (World.groundY(x, z) || 0) : 0; };
+        var M = function (hex) { return new THREE.MeshLambertMaterial({ color: hex }); };
+        var add = function (geo, mat, x, y, z, hit, solidH) {
+            var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; m.updateMatrixWorld(true);
+            sc.add(m);
+            if (hit) { m.userData.material = hit; World.hitMeshes.push(m); }
+            if (solidH) { geo.computeBoundingBox(); var b = geo.boundingBox.clone(); b.min.add(m.position); b.max.add(m.position); World.colliders.push({ box: b, tall: false }); }
+            return m;
+        };
+        var wood = M(0x4a3220), dark = M(0x2a1c10), crate = M(0x5a4024), canvas = M(0x5a5040), z0 = -22, g0 = gy(X, z0);
+        /* the plank and its trestles */
+        add(new THREE.BoxGeometry(2.6, 0.05, 0.26), wood, X, g0 + 0.92, z0, 'wood');
+        [-1.05, 1.05].forEach(function (dx) {
+            add(new THREE.BoxGeometry(0.08, 0.9, 0.5), dark, X + dx, g0 + 0.45, z0, 'wood', 0.9);
+        });
+        /* a board fence across the back of the yard: the backstop, and the street the other side of it */
+        var fz = -18.2, fence = M(0x3e2a18);
+        for (var fx = 274; fx <= 302.01; fx += 2.0) { add(new THREE.BoxGeometry(0.1, 2.15, 0.1), dark, fx, gy(fx, fz) + 1.07, fz + 0.06, null); }
+        add(new THREE.BoxGeometry(28, 1.95, 0.05), fence, 288, gy(288, fz) + 1.0, fz, 'wood', 1.95);
+        add(new THREE.BoxGeometry(28, 0.08, 0.07), dark, 288, gy(288, fz) + 1.9, fz + 0.05, null);
+        add(new THREE.BoxGeometry(28, 0.08, 0.07), dark, 288, gy(288, fz) + 0.35, fz + 0.05, null);
+        /* five cans */
+        self._cans = [];
+        var labels = [0x8a2018, 0x2a5a2a, 0x8a6a1a, 0x2a3a6a, 0x8a2018];
+        for (var i = 0; i < 5; i++) {
+            var c = add(new THREE.CylinderGeometry(0.037, 0.037, 0.12, 12), M(labels[i]), X - 1.0 + i * 0.5, g0 + 1.005, z0, 'metal');
+            self._cans.push({ m: c, down: false, home: c.position.clone() });
+        }
+        /* crates to get down behind */
+        var cz = -32.5, g1 = gy(X, cz);
+        add(new THREE.BoxGeometry(0.95, 0.9, 0.9), crate, X - 0.5, g1 + 0.45, cz, 'wood', 0.9);
+        add(new THREE.BoxGeometry(0.95, 0.9, 0.9), crate, X + 0.44, g1 + 0.45, cz + 0.05, 'wood', 0.9);
+        add(new THREE.BoxGeometry(0.9, 0.04, 0.9), dark, X - 0.5, g1 + 0.91, cz, null);
+        /* a heavy bag on a post and arm */
+        var bx = 282.5, bz = -37.5, g2 = gy(bx, bz);
+        add(new THREE.BoxGeometry(0.14, 2.6, 0.14), dark, bx - 0.9, g2 + 1.3, bz, 'wood', 2.6);
+        add(new THREE.BoxGeometry(1.0, 0.1, 0.1), dark, bx - 0.45, g2 + 2.55, bz, null);
+        add(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 4), dark, bx, g2 + 2.25, bz, null);
+        self._bag = add(new THREE.CylinderGeometry(0.2, 0.18, 0.95, 14), canvas, bx, g2 + 1.5, bz, 'cloth');
+        if (typeof Combat !== 'undefined') { Combat._dirty = true; }
+        /* a round that lands on a can knocks it off the plank */
+        SV.bus.on('combat:impact', function (d) {
+            if (!d || !d.point || !self._cans) { return; }
+            self._cans.forEach(function (c) {
+                if (c.down || c.m.position.distanceTo(d.point) > 0.16) { return; }
+                c.down = true; self._cansDown++;
+                c.m.position.set(c.home.x + (Math.random() - 0.5) * 0.6, gy(c.home.x, c.home.z + 0.8) + 0.037, c.home.z + 0.6 + Math.random() * 0.6);
+                c.m.rotation.set(Math.PI / 2, 0, Math.random() * 6.28); c.m.updateMatrixWorld(true);
+                var k = World.hitMeshes.indexOf(c.m); if (k >= 0) { World.hitMeshes.splice(k, 1); }
+                if (typeof Combat !== 'undefined') { Combat._dirty = true; }
+                if (typeof SFX !== 'undefined' && SFX.play) { try { SFX.play('ricochet'); } catch (e) { } }
+            });
+        });
+        this._yard = true;
+    },
+
     _updateTeach: function (s, dt) {
         if (!this._teachStart) {
             this._teachStart = Player.pos.clone();
@@ -56259,6 +56557,9 @@ var Missions = {
             done = Player.aiming === true;
         } else if (s.checker === 'fire') {
             done = this._taughtFire === true;
+        } else if (s.checker === 'cans') {
+            this._yardRange();
+            done = this._cansDown >= 3;
         } else if (s.checker === 'cover') {
             done = Player.state === 'cover';
         } else if (s.checker === 'melee') {
@@ -61415,6 +61716,7 @@ var Game = {
            screens at arm's length. 'high' (desktop, or ?q=high) keeps 2x. */
         var maxDpr = (this.quality === 'high') ? 1.5 : 1;
         this._baseDpr = Math.min(window.devicePixelRatio || 1, maxDpr);
+        if (!/[?&]debug/.test(location.search)) { this.renderer.debug.checkShaderErrors = false; }
         this.renderer.setPixelRatio(this._baseDpr);
         this.renderer.setSize(window.innerWidth, window.innerHeight);
         this.renderer.outputEncoding = THREE.sRGBEncoding;
