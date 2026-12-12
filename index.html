@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v344';
+SV.BUILDNO = 'v345';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -35794,7 +35794,7 @@ var Landmarks = {
         mesh.rotation.y = o.yaw || 0;
         mesh.userData.part = 'world';
         World.scene.add(mesh);
-        var rec = { mat: mat, open: o.open || null, day: o.day || 0.12, blink: o.blink || 0, mesh: mesh, back: null };
+        var rec = { mat: mat, open: o.open || null, day: o.day || 0.12, blink: o.blink || 0, mesh: mesh, back: null, paint: !!o.paint };   /* v345: paint = unlit, dims after dark */
         this.signs.push(rec);
         /* a back, so it is not a sheet of paper from behind */
         if (!o.noBack) {
@@ -39449,12 +39449,49 @@ var Landmarks = {
 
         /* MALDERA IMPORT COMPANY: a long warehouse, its name on the roof for the harbour to read */
         S = this.SITES.maldera; F = this.frame(S, this.face(S[0], S[1]));
-        this.bldg(S[2] - 2, 10, S[3] - 2, S[0], S[1], 0x8a7a64, 0x3a3228, 0, 'brick');
+        this.bldg(S[2] - 2, 10, S[3] - 2, S[0], S[1], 0x8a7a64, 0x3a3228, 0, 'brick', true);
         var rx = S[0], rz = S[1] - S[3] / 2 + 3;
+        (function (L) {   /* v345 */
+            var W = F.wide - 2, fr = F.half - 1, P = { solid: false, surface: 'paint' }, q, DW = W * 0.7, DK = 1.1, GR = 0x3e5a46;
+            F.b(DW, DK, 2.2, 0, 0, fr + 1.1, 0x7a7468, { surface: 'poured' }); F.b(DW + 0.1, 0.12, 2.3, 0, DK - 0.06, fr + 1.12, 0x8a8478, P);
+            for (q = 0; q < 9; q++) { F.b(0.35, 0.5, 0.2, -DW / 2 + 1.5 + q * (DW - 3) / 8, 0.45, fr + 2.28, 0x1c1c1c, P); }
+            for (q = 0; q < 4; q++) { F.b(1.1, 0.2, 0.4, -DW / 2 - 0.55, q * 0.275, fr + 0.4 + q * 0.4, 0x7a7468, P); }
+            var slats = function (g, W2, H) { g.fillStyle = '#3a5040'; g.fillRect(0, 0, W2, H); for (var y = 0; y < H; y += 9) { g.fillStyle = '#2e4234'; g.fillRect(0, y, W2, 3); g.fillStyle = '#4a6250'; g.fillRect(0, y + 3, W2, 2); }
+                g.fillStyle = 'rgba(90,60,40,0.35)'; g.fillRect(0, H * 0.85, W2, H * 0.15); g.fillStyle = '#1e1e1e'; g.fillRect(W2 / 2 - 14, H - 14, 28, 8); };
+            var inside = function (g, W2, H) { var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#1a1814'); gr.addColorStop(1, '#3a3228'); g.fillStyle = gr; g.fillRect(0, 0, W2, H);
+                g.fillStyle = 'rgba(255,220,150,0.25)'; g.beginPath(); g.arc(W2 * 0.55, H * 0.12, 30, 0, 6.283); g.fill(); g.fillStyle = '#ffe8b0'; g.beginPath(); g.arc(W2 * 0.55, H * 0.12, 5, 0, 6.283); g.fill();
+                for (var c = 0; c < 7; c++) { var cx = W2 * (0.04 + (c % 4) * 0.12), cy = H * (0.78 - ((c / 4) | 0) * 0.2); g.fillStyle = c % 2 ? '#8a6a42' : '#7a5c38'; g.fillRect(cx, cy, W2 * 0.11, H * 0.19); g.strokeStyle = '#4a3820'; g.lineWidth = 3; g.strokeRect(cx, cy, W2 * 0.11, H * 0.19); g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + W2 * 0.11, cy + H * 0.19); g.stroke(); }
+                for (var b = 0; b < 9; b++) { var bx = W2 * (0.6 + (b % 3) * 0.12), by = H * (0.86 - ((b / 3) | 0) * 0.13); g.fillStyle = b % 2 ? '#8a7a5a' : '#7a6a4e'; g.beginPath(); g.ellipse(bx, by, W2 * 0.065, H * 0.07, 0, 0, 6.283); g.fill(); g.fillStyle = '#5a3a22'; g.font = 'bold ' + Math.round(H * 0.035) + 'px Arial'; g.textAlign = 'center'; g.fillText('CAFE', bx, by + 4); }
+                g.fillStyle = '#2a2a2a'; g.fillRect(W2 * 0.5, H * 0.5, 4, H * 0.5); g.fillRect(W2 * 0.5, H * 0.95, W2 * 0.06, 4); };
+            [-9, 0, 9].forEach(function (u) { var dp = F.p(u, fr + 0.06); F.b(4.2, 0.3, 0.2, u, DK + 3.7, fr + 0.1, 0x5a5048, P); F.b(0.25, 3.7, 0.2, u - 2.0, DK, fr + 0.1, 0x5a5048, P); F.b(0.25, 3.7, 0.2, u + 2.0, DK, fr + 0.1, 0x5a5048, P);
+                if (u === 0) { L.sign([' '], { x: dp[0], y: DK + 1.85, z: dp[1], yaw: F.yaw, w: 3.75, h: 3.7, fg: '#ffe8b0', bg: '#2a2418', day: 0.18, noBack: true, draw: inside }); F.b(3.75, 0.6, 0.3, u, DK + 3.1, fr + 0.15, GR, P); }
+                else { L.sign([' '], { x: dp[0], y: DK + 1.85, z: dp[1], yaw: F.yaw, w: 3.75, h: 3.7, fg: '#ffffff', bg: '#3a5040', noBack: true, day: 0.3, paint: true, draw: slats }); } });
+            F.b(DW + 0.6, 0.22, 2.8, 0, DK + 4.3, fr + 1.4, 0x4a4a44, P); F.b(DW + 0.7, 0.3, 0.12, 0, DK + 4.15, fr + 2.82, GR, P);
+            var g = new THREE.Group(), K = City._kit(g), a0, a1;
+            for (q = -2; q <= 2; q++) { if (q === 0) { continue; } a0 = F.p(q * DW / 5, fr + 0.1); a1 = F.p(q * DW / 5, fr + 2.7); K.rod([a0[0], DK + 6.2, a0[1]], [a1[0], DK + 4.42, a1[1]], 0.04, 0x2a2a28); }
+            var cr = [[-13, 0, 0], [-12.2, 0, 1], [-13, 1, 0], [5.0, 0, 0], [5.9, 0, 0], [5.4, 1, 1], [-5.5, 0, 0]];
+            cr.forEach(function (c, i) { var p = F.p(c[0], fr + 1.0 + c[2] * 0.2), sz = 0.85; K.box(sz, sz, sz, p[0], DK + sz / 2 + c[1] * sz, p[1], i % 2 ? 0x8a6a42 : 0x7a5c38); });
+            for (q = 0; q < 6; q++) { var sp = F.p(-4.2 + (q % 3) * 0.7, fr + 1.1 + ((q / 3) | 0) * 0.65); var m = new THREE.SphereGeometry(0.42, 8, 5); m.scale(1, 0.5, 0.7); K.add(m, q % 2 ? 0xb8a47e : 0xa8946e, sp[0], DK + 0.22 + (q > 4 ? 0.36 : 0), sp[1]); }
+            var ht = F.p(2.6, fr + 1.4); K.rod([ht[0], DK, ht[1]], [ht[0], DK + 1.3, ht[1]], 0.03, 0xc8342a); a0 = F.p(3.0, fr + 1.4); K.rod([a0[0], DK, a0[1]], [a0[0], DK + 1.3, a0[1]], 0.03, 0xc8342a); K.box(0.5, 0.04, 0.3, (ht[0] + a0[0]) / 2, DK + 0.05, (ht[1] + a0[1]) / 2, 0x3a3a38);
+            var lamps = [];
+            [-9, 0, 9].forEach(function (u) { var lb = F.p(u, fr + 0.1), lt = F.p(u, fr + 0.75); K.rod([lb[0], DK + 4.0, lb[1]], [lb[0], DK + 4.12, lb[1]], 0.04, GR); K.rod([lb[0], DK + 4.12, lb[1]], [lt[0], DK + 4.05, lt[1]], 0.035, GR); K.add(new THREE.ConeGeometry(0.28, 0.2, 10, 1, true), GR, lt[0], DK + 3.95, lt[1]); lamps.push(lt); });
+            SV.util.mergeGroup(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); World.scene.add(g);
+            var mg = new THREE.MeshLambertMaterial({ color: 0xfff0c8, emissive: 0xffd890, emissiveIntensity: 0 }); L._mlGlow = mg;
+            lamps.forEach(function (lt) { City._staticMesh(new THREE.SphereGeometry(0.11, 8, 5), mg, lt[0], DK + 3.86, lt[1], 1, 1, 1, 0, 0, 0, 'glass', false); });
+            var ou = W / 2 - 3.2, op = F.p(ou, fr + 0.08);
+            F.b(1.6, 2.7, 0.12, ou, 0, fr + 0.06, 0x2a2420, P); F.b(1.2, 2.3, 0.08, ou, 0.05, fr + 0.12, 0x4a3a2a, P); F.b(0.8, 0.9, 0.04, ou, 1.2, fr + 0.17, 0x26303a, { solid: false, surface: 'glass' });
+            for (q = 0; q < 2; q++) { F.b(2.0, 0.18, 0.4 + q * 0.4, ou, q * 0.18, fr + 0.2 + (1 - q) * 0.2, 0x8a8478, P); }
+            L.sign(['OFFICE'], { x: op[0], y: 3.0, z: op[1], yaw: F.yaw, w: 1.6, h: 0.42, fg: '#f0ece0', bg: '#2a3a4a', noBack: true, day: 0.7 });
+            var gp = F.p(-2, fr + 0.03);
+            L.sign([' '], { x: gp[0], y: 8.2, z: gp[1], yaw: F.yaw, w: 22, h: 3.2, fg: '#f0ece0', bg: '#4a3a2e', noBack: true, day: 0.35, paint: true, draw: function (g2, W2, H) {
+                g2.clearRect(0, 0, W2, H); g2.fillStyle = 'rgba(52,44,36,0.8)'; g2.fillRect(0, 0, W2, H); g2.fillStyle = 'rgba(232,224,200,0.78)'; g2.textAlign = 'center'; g2.textBaseline = 'middle';
+                g2.font = 'bold ' + Math.round(Math.min(H * 0.42, W2 / 14)) + 'px Georgia, serif'; g2.fillText('MALDERA IMPORT CO.', W2 / 2, H * 0.36); g2.fillStyle = 'rgba(216,170,90,0.75)'; g2.font = 'bold ' + Math.round(Math.min(H * 0.17, W2 / 34)) + 'px Georgia, serif'; g2.fillText('COFFEE  \u00b7  BANANAS  \u00b7  OLIVE OIL  \u00b7  EST. 1922', W2 / 2, H * 0.78);
+                g2.fillStyle = 'rgba(138,122,100,0.35)'; for (var k = 0; k < 40; k++) { g2.fillRect((k * 97) % W2, (k * 53) % H, 18 + (k % 5) * 9, 4); } } });
+        })(this);
         this.deco(0.3, 5, 0.3, rx - 12, 10.9, rz, 0x3a3228); this.deco(0.3, 5, 0.3, rx + 12, 10.9, rz, 0x3a3228);
         this.sign(['MALDERA IMPORT CO.', 'COFFEE · FRUIT · OLIVE OIL'], { x: rx, y: 14.2, z: rz - 0.2, yaw: Math.PI, w: 26, h: 5.8, fg: '#f0ece0', fg2: '#e8b45c', bg: '#2a3a4a', day: 0.6 });
         var ld = F.p(0, F.half + 1.5);
-        for (k = -1; k <= 1; k += 2) { this._parkAt(ld[0] + F.rx * k * 5 + F.nx * 2, ld[1] + F.rz * k * 5 + F.nz * 2, 'titan', 0x3a3a3e); }
+        for (k = -1; k <= 1; k += 2) { this._parkAt(ld[0] + F.rx * k * 17 + F.nx * 3, ld[1] + F.rz * k * 17 + F.nz * 3, 'titan', 0x3a3a3e); }   /* v345: backed in at the ends */
         this.group(ld[0], ld[1], 4, 1.2, [7, 17], 'stand');
         /* after dark it is not coffee: men on the door, a car idling */
         this.spot(ld[0] + F.rx * 2, ld[1] + F.rz * 2, F.yaw, [20, 4], 'door'); this.spot(ld[0] - F.rx * 2, ld[1] - F.rz * 2, F.yaw, [20, 4], 'door');
@@ -39609,7 +39646,7 @@ var Landmarks = {
             F.b(6.8, 0.9, 1.3, gu, 3.5, fv + 0.3, CON, P); F.b(7.2, 0.18, 1.45, gu, 4.4, fv + 0.3, OLD, P);
             F.d(3.8, 3.5, 0.05, gu, 0, fv + 0.02, 0x161614);
             var lp = F.p(gu, fv + 0.97);
-            L.sign(['FORT HALCYON', 'ERECTED 1898'], { x: lp[0], y: 3.95, z: lp[1], yaw: F.yaw, w: 5.4, h: 0.78, fg: '#34342e', fg2: '#3e3e38', bg: '#86867a', noBack: true, day: 0.42 });
+            L.sign(['FORT HALCYON', 'ERECTED 1898'], { x: lp[0], y: 3.95, z: lp[1], yaw: F.yaw, w: 5.4, h: 0.78, fg: '#34342e', fg2: '#3e3e38', bg: '#86867a', noBack: true, day: 0.42, paint: true });
             var g = new THREE.Group(), K = City._kit(g), gv = fv + 0.5, a0, a1;
             for (u = -1.8; u <= 1.81; u += 0.2) { a0 = F.p(gu + u, gv); K.rod([a0[0], 0.05, a0[1]], [a0[0], 3.45, a0[1]], 0.022, RU); }
             [0.25, 1.7, 3.2].forEach(function (y) { a0 = F.p(gu - 1.85, gv); a1 = F.p(gu + 1.85, gv); K.rod([a0[0], y, a0[1]], [a1[0], y, a1[1]], 0.04, 0x4a2418); });
@@ -39620,8 +39657,8 @@ var Landmarks = {
             for (q = 0; q < 5; q++) { var su = -hw + 3 + q * 7.3; if (Math.abs(su - gu) < 4) { continue; } var sh = F.p(su, fv + 0.55), sh2 = F.p(su + 0.55, fv + 0.45); K.add(new THREE.SphereGeometry(0.62, 9, 6), 0x34481f, sh[0], 0.4, sh[1]); K.add(new THREE.SphereGeometry(0.45, 8, 5), 0x3e5626, sh2[0], 0.35, sh2[1]); }
             SV.util.mergeGroup(g, new THREE.MeshLambertMaterial({ vertexColors: true })); World.scene.add(g);
             var tp = F.p(gu + 1.0, gv + 0.06);
-            L.sign(['U.S. PROPERTY', 'NO TRESPASSING'], { x: tp[0], y: 2.25, z: tp[1], yaw: F.yaw, w: 0.95, h: 0.55, fg: '#1a1a1a', fg2: '#8a1e1a', bg: '#c8c0a8', edge: '#5a2a1e', noBack: true, day: 0.85 });
-            L.sign([' '], { x: mk[0], y: 1.62, z: mk[1], yaw: F.yaw, w: 1.0, h: 0.85, fg: '#d8dcd0', bg: '#2a3430', day: 0.85, draw: function (g2, W2, H) {
+            L.sign(['U.S. PROPERTY', 'NO TRESPASSING'], { x: tp[0], y: 2.25, z: tp[1], yaw: F.yaw, w: 0.95, h: 0.55, fg: '#1a1a1a', fg2: '#8a1e1a', bg: '#c8c0a8', edge: '#5a2a1e', noBack: true, day: 0.6, paint: true });
+            L.sign([' '], { x: mk[0], y: 1.62, z: mk[1], yaw: F.yaw, w: 1.0, h: 0.85, fg: '#d8dcd0', bg: '#2a3430', day: 0.7, paint: true, draw: function (g2, W2, H) {
                 g2.fillStyle = '#2e3a34'; g2.fillRect(0, 0, W2, H); g2.strokeStyle = '#b8bcb0'; g2.lineWidth = 6; g2.strokeRect(8, 8, W2 - 16, H - 16);
                 g2.fillStyle = '#d8dcd0'; g2.textAlign = 'center'; g2.font = 'bold ' + Math.round(H * 0.13) + 'px Georgia, serif'; g2.fillText('FORT HALCYON', W2 / 2, H * 0.22);
                 g2.font = 'bold ' + Math.round(H * 0.078) + 'px Georgia, serif';
@@ -40586,7 +40623,7 @@ var Landmarks = {
         for (i = 0; i < this.signs.length; i++) {
             s = this.signs[i];
             var open = !s.open || this.inHours(h, s.open[0], s.open[1]);
-            var lit = open ? Math.max(s.day, n) : 0;
+            var lit = open ? (s.paint ? s.day * (1 - n * 0.8) : Math.max(s.day, n)) : 0;
             if (s.blink && Math.floor(this._t * 1.3) % 2) { lit *= 0.15; }
             s.mat.emissive.setScalar(lit * 1.1 * (s.gain || 1));
         }
@@ -40621,6 +40658,7 @@ var Landmarks = {
         if (this._majGlow) { this._majGlow.emissiveIntensity = 0.05 + n * 0.45; }   /* v341 */
         if (this._marGlow) { this._marGlow.emissiveIntensity = 0.05 + n * 0.9; }   /* v341 */
         if (this._diGlow) { this._diGlow.emissiveIntensity = 0.03 + n * 0.42; }   /* v343 */
+        if (this._mlGlow) { this._mlGlow.emissiveIntensity = 0.05 + n * 0.9; }   /* v345 */
         if (this._magGlow) { this._magGlow[0].emissiveIntensity = 0.1 + n * 0.9; this._magGlow[1].emissiveIntensity = 0.15 + n * 0.85; }   /* v329 */
         this._animate(dt, h, n);
         this._crowd(dt, h, wd);
