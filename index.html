@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v311';
+SV.BUILDNO = 'v312';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -21902,6 +21902,7 @@ var City = {
         else if (d.style === 'commercial') { wall = this._commWall(cx, cz, wall); }
         else if (d.style === 'resort') { wall = this._resortWall(cx, cz, wall); lsurf = 'plaster'; }
         var roof = this._mat(Districts.roofOf(d));
+        if ((d.style === 'house' || d.style === 'mansion') && !(d.style === 'mansion' && this._hh(cx, cz, 7) < 0.3)) { wall = this._houseLook(cx, cz, wall, roof, d.style === 'mansion').wall; }   /* v312: not one paint down the whole frontage */
         if (!this._bxw(w, h, dp, cx, 0, cz, wall, { surface: lsurf })) { return false; }
         this._bx(w + 0.7, 0.6, dp + 0.7, cx, h, cz, roof, { solid: false });
         /* the ground floor (shopfront or door) is drawn by _windows, which
