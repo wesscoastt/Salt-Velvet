@@ -30580,6 +30580,137 @@ SV.registerModule('interiors', Interiors);
     };
 })();
 
+/* ===== 29d_poolhall.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the pool hall on Ratline Street (v277)
+   Eight Ball Billiards: four tables in green felt under pairs of green
+   shades, the balls racked or mid-game, cue racks and bead scoreboards on
+   wires, a bar at the back with the tap and the bottles, a spectators'
+   bench, the cigarette machine, spittoons, a chalkboard of who owes what.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.poolhall = { name: 'EIGHT BALL BILLIARDS', paper: 0x6a5a48, floor: 0x7a6048, sign: 0x2a6a3a, awn: [0x2a6a3a, 0x1c1c20] };
+    S.poolhall = { till: [0.28, 0.78], text: 'A GAME OF EIGHT-BALL', cost: 1, nerve: 25 };
+    Interiors.WANT.push({ kind: 'poolhall', road: 'RATLINE STREET', t: -60, side: 1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var felt = 0x0c4422, rail = 0x2e1a0e, brass = 0xb89a4a, dark = 0x1c1c20, chrome = 0xc4c8cc;
+    var BALLS = [0xe8c83a, 0x2a4a9a, 0xc8342a, 0x5a2a7a, 0xe8782a, 0x2a7a3a, 0x7a2a22, 0x141414];
+    var TABLES = [[-4.4, 3.3], [-1.0, 3.3], [-4.4, 7.9], [-1.0, 7.9]];
+
+    Interiors._poolhall = function (F, W, D) {
+        var cu = 0.28 * W, cv = 0.78 * D + 0.6, k;
+        this._box(F, cu, cv, 5.0, 1.05, 0.7, 0, 0x3a2418, { surface: 'wood' });
+        this._box(F, cu, cv, 5.1, 0.05, 0.8, 1.05, 0x2a1a10);
+        for (k = 0; k < TABLES.length; k++) { this._solid(F, 1.5, 0.8, 2.7, TABLES[k][0], 0, TABLES[k][1]); }
+        room(F, function (Kt, W, D, H) {
+            var k, j, t, sd;
+            var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+            /* dark panelling to the dado on every wall */
+            for (sd = -1; sd <= 1; sd += 2) {
+                Kt.box(0.03, 1.3, D - 0.8, sd * (W / 2 - 0.38), 0.65, D / 2, 0x3a2418);
+                Kt.box(0.08, 0.05, D - 0.8, sd * (W / 2 - 0.42), 1.32, D / 2, 0x2a1a10);
+            }
+            Kt.box(W - 0.8, 1.3, 0.03, 0, 0.65, D - 0.38, 0x3a2418);
+            /* the tables: legs, apron, rails, felt, pockets, balls, a cue across one */
+            for (t = 0; t < TABLES.length; t++) {
+                var tu = TABLES[t][0], tv = TABLES[t][1];
+                for (k = 0; k < 4; k++) { Kt.box(0.16, 0.62, 0.16, tu + (k % 2 ? 0.55 : -0.55), 0.31, tv + (k < 2 ? 1.1 : -1.1), rail); Kt.box(0.22, 0.06, 0.22, tu + (k % 2 ? 0.55 : -0.55), 0.03, tv + (k < 2 ? 1.1 : -1.1), dark); }
+                Kt.box(1.4, 0.18, 2.6, tu, 0.68, tv, rail);
+                Kt.box(1.24, 0.03, 2.44, tu, 0.78, tv, felt);
+                for (sd = -1; sd <= 1; sd += 2) {
+                    Kt.box(0.1, 0.07, 2.6, tu + sd * 0.67, 0.81, tv, rail);
+                    Kt.box(1.44, 0.07, 0.1, tu, 0.81, tv + sd * 1.27, rail);
+                    for (j = 0; j < 3; j++) { Kt.box(0.03, 0.012, 0.015, tu + sd * 0.68, 0.85, tv - 0.65 + j * 0.65, 0xe8e0c8); }
+                }
+                for (k = 0; k < 6; k++) { Kt.cyl(0.06, 0.05, 0.05, tu + (k % 2 ? 0.6 : -0.6), 0.8, tv + [-1.2, -1.2, 0, 0, 1.2, 1.2][k], dark, 0, 0, 10); }
+                if (t % 2 === 0) {
+                    /* racked at the foot spot, the cue ball at the head */
+                    var n = 0;
+                    for (j = 0; j < 5; j++) { for (k = 0; k <= j; k++) { Kt.add(new THREE.SphereGeometry(0.029, 10, 8), j === 2 && k === 1 ? 0x141414 : BALLS[n++ % 7], tu - j * 0.029 + k * 0.058, 0.825, tv + 0.6 + j * 0.05); } }
+                    Kt.box(0.34, 0.012, 0.3, tu, 0.8, tv + 0.7, 0x2a1a10);
+                    Kt.add(new THREE.SphereGeometry(0.029, 10, 8), 0xf4f0e4, tu + 0.05, 0.825, tv - 0.6);
+                } else {
+                    /* a game on */
+                    for (k = 0; k < 9; k++) { Kt.add(new THREE.SphereGeometry(0.029, 10, 8), k === 8 ? 0xf4f0e4 : BALLS[k % 8], tu - 0.45 + hsh(k + t * 9) * 0.9, 0.825, tv - 1.0 + hsh(k * 3 + t) * 2.0); }
+                }
+                /* two green shades over each table on chains */
+                for (j = -1; j <= 1; j += 2) {
+                    Kt.rod([tu, H - 0.05, tv + j * 0.6], [tu, 1.95, tv + j * 0.6], 0.008, 0x3a3a3c);
+                    Kt.add(new THREE.ConeGeometry(0.3, 0.22, 16, 1, true), 0x1e5a32, tu, 1.85, tv + j * 0.6);
+                    Kt.cyl(0.07, 0.07, 0.05, tu, 1.96, tv + j * 0.6, brass, 0, 0, 10);
+                    Kt.add(new THREE.CircleGeometry(0.26, 16), 0xfff0c0, tu, 1.745, tv + j * 0.6, Math.PI / 2, 0, 0);
+                }
+                /* the bead scoreboard on a wire over the table */
+                Kt.rod([tu - 0.8, 2.6, tv + 1.4], [tu + 0.8, 2.6, tv + 1.4], 0.005, 0x3a3a3c);
+                for (k = 0; k < 14; k++) { Kt.add(new THREE.SphereGeometry(0.03, 8, 6), k % 5 === 4 ? 0xe8e0c8 : 0x3a2418, tu - 0.7 + k * 0.06 + (k > 6 ? 0.5 : 0), 2.6, tv + 1.4); }
+            }
+            /* a cue laid across the second table, another leaning on its rail */
+            Kt.rod([-1.6, 0.86, 7.2], [-0.4, 0.86, 8.9], 0.012, 0xc8a878);
+            Kt.rod([0.0, 0.05, 2.0], [-0.3, 1.45, 2.3], 0.013, 0xc8a878);
+            /* cue racks on the left wall, a chalk cup on each */
+            for (k = 0; k < 3; k++) {
+                var rv = 2.5 + k * 3.4, ru = -W / 2 + 0.43;
+                Kt.box(0.06, 1.5, 0.9, ru, 1.65, rv, 0x5a3418);
+                Kt.box(0.12, 0.08, 0.9, ru + 0.05, 0.62, rv, 0x5a3418);
+                for (j = 0; j < 8; j++) { Kt.rod([ru + 0.09, 0.66, rv - 0.38 + j * 0.11], [ru + 0.08, 2.3, rv - 0.38 + j * 0.11], 0.011, j % 3 ? 0xc8a878 : 0x8a5a38); }
+                Kt.box(0.1, 0.08, 0.12, ru + 0.06, 2.48, rv, 0x2a4a8a);
+            }
+            /* the bar at the back: the tap, bottles on the back bar, a radio, the register */
+            var bb = D - 0.75;
+            Kt.box(5.2, 1.0, 0.55, cu, 0.5, bb, 0x3a2418);
+            for (k = 0; k < 2; k++) { Kt.box(5.2, 0.03, 0.2, cu, 1.4 + k * 0.45, D - 0.5, 0x5a3418); }
+            for (k = 0; k < 26; k++) {
+                var bu2 = cu - 2.4 + k * 0.19, sh = k % 2;
+                Kt.cyl(0.04, 0.04, 0.24, bu2, 1.54 + sh * 0.45, D - 0.5, [0x5a3a1a, 0x2a5a2a, 0xa8742a, 0xd8d0b8, 0x6a1a1a][k % 5], 0, 0, 8);
+                Kt.cyl(0.015, 0.02, 0.08, bu2, 1.7 + sh * 0.45, D - 0.5, 0x2a2a2a, 0, 0, 6);
+            }
+            Kt.box(1.0, 0.04, 0.06, cu, 2.55, D - 0.36, 0x2a1a10);
+            Kt.box(0.9, 0.3, 0.03, cu, 2.75, D - 0.37, 0xc8342a); Kt.box(0.7, 0.06, 0.035, cu, 2.78, D - 0.38, 0xf0e8c8);
+            Kt.cyl(0.03, 0.03, 0.4, cu - 1.0, 1.25, cv, chrome, 0, 0, 8); Kt.box(0.06, 0.16, 0.06, cu - 1.0, 1.5, cv - 0.06, dark);
+            Kt.cyl(0.03, 0.03, 0.4, cu - 0.8, 1.25, cv, chrome, 0, 0, 8); Kt.box(0.06, 0.16, 0.06, cu - 0.8, 1.5, cv - 0.06, 0xe8e0c8);
+            Kt.box(0.42, 0.28, 0.4, cu + 1.7, 1.22, cv + 0.05, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, cu + 1.7, 1.42, cv + 0.12, 0x6a6a6e, -0.4, 0, 0);
+            Kt.box(0.5, 0.3, 0.22, cu + 1.9, 1.15, bb, 0x6a4a2a); Kt.add(new THREE.CircleGeometry(0.08, 12), 0xd8c890, cu + 1.75, 1.15, bb - 0.115, 0, Math.PI, 0);
+            for (k = 0; k < 3; k++) { Kt.cyl(0.035, 0.03, 0.12, cu - 0.2 + k * 0.4, 1.14, cv - 0.1, 0xd8b048, 0, 0, 8); }
+            /* stools at the bar, a spittoon at each end */
+            for (k = 0; k < 5; k++) {
+                var su = cu - 2.0 + k * 1.0;
+                if (Math.abs(su - cu) < 0.6) { continue; }
+                Kt.cyl(0.05, 0.05, 0.72, su, 0.36, cv - 0.75, chrome, 0, 0, 8);
+                Kt.cyl(0.2, 0.2, 0.08, su, 0.76, cv - 0.75, 0x6a1a1a, 0, 0, 14);
+                Kt.cyl(0.18, 0.22, 0.03, su, 0.015, cv - 0.75, chrome, 0, 0, 12);
+            }
+            for (sd = -1; sd <= 1; sd += 2) { Kt.cyl(0.14, 0.18, 0.22, cu + sd * 2.9, 0.11, cv - 0.6, brass, 0, 0, 12); Kt.cyl(0.08, 0.14, 0.04, cu + sd * 2.9, 0.24, cv - 0.6, brass, 0, 0, 12); }
+            /* the spectators' bench along the back left, the cigarette machine, the owe-board */
+            Kt.box(4.2, 0.08, 0.5, -3.8, 0.48, D - 0.8, 0x5a3418);
+            Kt.box(4.2, 0.6, 0.08, -3.8, 0.8, D - 0.52, 0x5a3418);
+            for (k = 0; k < 4; k++) { Kt.box(0.08, 0.46, 0.45, -5.7 + k * 1.27, 0.23, D - 0.8, 0x3a2418); }
+            Kt.box(0.8, 1.7, 0.5, -1.0, 0.85, D - 0.7, 0x8a2a22);
+            Kt.box(0.7, 0.6, 0.02, -1.0, 1.25, D - 0.96, 0xd8d0b8);
+            for (k = 0; k < 8; k++) { Kt.box(0.12, 0.2, 0.025, -1.27 + (k % 4) * 0.18, 1.4 - Math.floor(k / 4) * 0.3, D - 0.965, [0xe8e0c8, 0xc8342a, 0x2a4a8a, 0xd8b048][k % 4]); }
+            for (k = 0; k < 6; k++) { Kt.box(0.06, 0.08, 0.025, -1.27 + k * 0.11, 0.65, D - 0.96, chrome); }
+            Kt.box(1.6, 1.0, 0.04, -3.8, 2.4, D - 0.34, 0x2a2e2a); Kt.box(1.7, 1.1, 0.03, -3.8, 2.4, D - 0.33, 0x5a3418);
+            for (k = 0; k < 6; k++) { Kt.box(0.6, 0.04, 0.045, -4.2, 2.75 - k * 0.13, D - 0.36, 0xe8e4da); Kt.box(0.25, 0.04, 0.045, -3.25, 2.75 - k * 0.13, D - 0.36, 0xe8e4da); }
+            /* house rules on the right wall, a calendar girl, a pay phone */
+            Kt.box(0.03, 0.9, 0.7, W / 2 - 0.4, 2.0, 3.0, 0xf0ece0); for (k = 0; k < 7; k++) { Kt.box(0.035, 0.035, 0.5, W / 2 - 0.41, 2.3 - k * 0.09, 3.0, dark); }
+            Kt.box(0.03, 0.6, 0.45, W / 2 - 0.4, 2.0, 5.6, 0xe8b898); Kt.box(0.035, 0.2, 0.45, W / 2 - 0.41, 1.65, 5.6, 0xf0ece0);
+            Kt.box(0.18, 0.5, 0.3, W / 2 - 0.5, 1.6, 9.2, 0x2a2a2e); Kt.box(0.06, 0.2, 0.06, W / 2 - 0.62, 1.7, 9.08, dark);
+        });
+        this._fig(F, cu, cv + 1.0, 0, 'stand', { coat: 0xe8e4da, shirt: 0xe8e4da, tie: 0x1c1c20, trousers: 0x2a2a2e, noHat: true, skin: 0xb8865e, hair: 0x2a2018 }, 0);
+        this._fig(F, 0.0, 2.25, -Math.PI / 2, 'stand', { coat: 0x3a3a3e, shirt: 0xd8d0b8, trousers: 0x2a2a2e, hat: 0x2f3438, skin: 0xd0a07c }, 0);
+        this._fig(F, -1.9, 7.2, Math.PI / 2, 'stand', { coat: 0x6a4a2a, shirt: 0xe8e4da, tie: 0x8a2a22, trousers: 0x3a3028, hat: 0x5a4a3a, skin: 0x8a5a3a }, 0);
+        this._fig(F, -4.2, D - 0.85, 0, 'seated', { coat: 0x2a3a4a, shirt: 0xe8e4da, trousers: 0x2a2a2e, hat: 0x2a2a2e, skin: 0xc09872 }, 0.2);
+        this._fig(F, cu - 1.0, cv - 0.75, Math.PI, 'seated', { coat: 0x5a5a4a, shirt: 0xd8d0b8, trousers: 0x3a3a30, hat: 0x6a5a40, skin: 0xd0a07c }, 0.3);
+    };
+})();
+
 /* ===== 29a_wardrobe.js ===== */
 /* ==========================================================================
    SALT AND VELVET - clothes (v265)
