@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v310';
+SV.BUILDNO = 'v311';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -38662,13 +38662,13 @@ var Landmarks = {
         var stone = 0xc8bca4, dark = 0x5a5e62;
         F.b(14, 16, F.half * 2 - 8, 0, 0, -4, stone, { surface: 'stone' });
         F.b(7, 21, 6, 0, 0, F.half - 4, stone, { surface: 'stone' });
-        F.d(8, 0.6, 6.6, 0, 21, F.half - 4, 0xb3aa98);
+        F.d(8, 0.6, 6.6, 0, 21, F.half - 4, 0xb4ab97);   /* v311: not the window trim's hex */
         var along = Math.abs(F.nz) > 0.5;
         cx = S[0]; cz = S[1];
         var p1 = F.p(-6.5, F.half - 4), p2 = F.p(6.5, F.half - 4);
         [p1, p2].forEach(function (p) {
             Landmarks.box(6, 30, 6, p[0], 0, p[1], stone, { surface: 'stone' });
-            Landmarks.deco(6.6, 0.6, 6.6, p[0], 30, p[1], 0xb3aa98);
+            Landmarks.deco(6.6, 0.6, 6.6, p[0], 30, p[1], 0xb4ab97);
             Landmarks.cone(3.4, 12, p[0], 30.6, p[1], dark, 4);
             Landmarks.deco(0.2, 2.4, 0.2, p[0], 42.4, p[1], 0xd8c890);
         });
@@ -38741,6 +38741,13 @@ var Landmarks = {
                 }
             }
         }
+        /* v311: the east end - a triple lancet (the tall one in the middle) over a sill course, not a blank gable */
+        F.d(11, 0.35, 0.5, 0, 3.6, -F.half - 0.2, pale);
+        [[-3.2, 4.4, 6.4], [0, 4.2, 9.2], [3.2, 4.4, 6.4]].forEach(function (L) {
+            F.d(2.1, L[2], 0.16, L[0], L[1], -F.half - 0.08, pale);
+            F.d(1.45, L[2] - 0.6, 0.06, L[0], L[1] + 0.3, -F.half - 0.18, glassB);
+            F.d(2.3, 0.35, 0.3, L[0], L[1] + L[2], -F.half - 0.15, pale);
+        });
         var steps = F.p(0, F.half + 1);
         this.group(steps[0], steps[1], 9, 3.2, [8, 12], 'talk', [6]);
         this.group(steps[0], steps[1], 3, 2, [7, 9], 'stand');
@@ -38851,8 +38858,8 @@ var Landmarks = {
         this.box(0.4, 1.8, S[3], S[0] + hw, 0, S[1], 0xb4ab97, { surface: 'stone' });
         var gate = F.p(0, F.half);
         this.deco(Math.abs(F.nz) > 0.5 ? 5 : 0.6, 0.02, Math.abs(F.nz) > 0.5 ? 0.6 : 5, gate[0], 0, gate[1], 0x6a6a6a);
-        this.deco(0.6, 4, 0.6, gate[0] + F.rx * 2.8, 0, gate[1] + F.rz * 2.8, 0xb3aa98);
-        this.deco(0.6, 4, 0.6, gate[0] - F.rx * 2.8, 0, gate[1] - F.rz * 2.8, 0xb3aa98);
+        this.deco(0.6, 4, 0.6, gate[0] + F.rx * 2.8, 0, gate[1] + F.rz * 2.8, 0xb4ab97);
+        this.deco(0.6, 4, 0.6, gate[0] - F.rx * 2.8, 0, gate[1] - F.rz * 2.8, 0xb4ab97);
         for (k = 0; k < 60; k++) {
             var gx = S[0] - hw + 4 + (k % 12) * (S[2] - 8) / 11, gz = S[1] - hd + 5 + Math.floor(k / 12) * (S[3] - 10) / 4;
             if (Math.abs(gx - S[0]) < 3) { continue; }
