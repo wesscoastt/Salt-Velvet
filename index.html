@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v314';
+SV.BUILDNO = 'v315';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -45008,7 +45008,7 @@ var Vehicles = {
             { spec: 'brenner', x: 9442, z: 9400, yaw: 0, police: true, unit: true },
             { spec: 'corwin', x: 9456, z: 9400, yaw: 0, police: true, unit: true }
         ];
-        var PK = ['marchetti', 'brenner', 'corwin', 'bantam', 'halstead', 'woody', 'corwin_ragtop', 'marchetti', 'brenner', 'corwin', 'halstead', 'bantam', 'woody', 'marchetti', 'corwin', 'brenner'], pk;   /* v314: 16, the lots and lanes take some */
+        var PK = ['marchetti', 'brenner', 'corwin', 'bantam', 'halstead', 'woody', 'corwin_ragtop', 'marchetti', 'brenner', 'corwin', 'halstead', 'bantam', 'woody', 'marchetti', 'corwin', 'brenner', 'halstead', 'corwin', 'marchetti', 'bantam', 'brenner', 'woody', 'corwin_ragtop', 'halstead'], pk;   /* v314: 16, v315: 24 - the lots and lanes take some */
         for (pk = 0; pk < PK.length; pk++) { if (this.SPECS[PK[pk]]) { this._spawnDefs.push({ spec: PK[pk], x: 9300 + pk * 14, z: 9300, yaw: 0, park: true }); } }
         this.spawnAll();
         /* v294: the hospital's car, white, at the emergency door */
@@ -45519,7 +45519,7 @@ var Vehicles = {
         (City._bays || []).forEach(function (b) {
             var fx = Math.sin(b[2]), fz = Math.cos(b[2]), ok = true, k;
             for (k = -1; k <= 1 && ok; k++) { if (World.pointBlocked(b[0] + fx * k * 1.9, b[1] + fz * k * 1.9, 1.05, 1.2)) { ok = false; } }
-            if (ok) { out.push([b[0], b[1], b[2]]); }
+            if (ok) { out.push([b[0], b[1], b[2], b[3] ? 1 : 0]); }
         });
         this._slots = out;
         return out;
@@ -45570,6 +45570,8 @@ var Vehicles = {
             if (q2 > 30 * 30 && q2 < 95 * 95 && !(cam && this._inView(all[i][0], all[i][1], cam, fw, 120))) { slots.push(all[i]); }
         }
         if (!slots.length) { return; }
+        var lots = this._pkLots || (this._pkLots = []); lots.length = 0;
+        for (i = 0; i < slots.length; i++) { if (slots[i][3]) { lots.push(slots[i]); } }
         for (i = 0; i < this.list.length; i++) {
             v = this.list[i];
             if (!v.parkPool) { continue; }
@@ -45583,10 +45585,21 @@ var Vehicles = {
             var tries = 14, s = null;
             while (tries-- > 0) {
                 var c = slots[Math.floor(Math.random() * slots.length)];
+                if (lots.length && Math.random() < 0.6) {   /* v315: a bay, beside a parked car if there is one */
+                    var lb = null, ln = 0, lt;
+                    for (lt = 0; lt < 10; lt++) {
+                        var lc = lots[Math.floor(Math.random() * lots.length)], nb = 0, lj;
+                        for (lj = 0; lj < this.list.length; lj++) { var lo = this.list[lj]; if (lo === v || lo.dormant) { continue; } var ld = (lo.pos.x - lc[0]) * (lo.pos.x - lc[0]) + (lo.pos.z - lc[1]) * (lo.pos.z - lc[1]); if (ld < 2.4 * 2.4) { nb = -1; break; } if (ld < 6.5 * 6.5) { nb++; } }
+                        if (nb < 0) { continue; }
+                        if (!lb || nb > ln) { lb = lc; ln = nb; }
+                        if (ln > 0) { break; }
+                    }
+                    if (lb) { c = lb; }
+                }
                 var taken = false;
                 for (j = 0; j < this.list.length && !taken; j++) {
                     var o = this.list[j]; if (o === v || o.dormant) { continue; }
-                    if ((o.pos.x - c[0]) * (o.pos.x - c[0]) + (o.pos.z - c[1]) * (o.pos.z - c[1]) < 7 * 7) { taken = true; }
+                    if ((o.pos.x - c[0]) * (o.pos.x - c[0]) + (o.pos.z - c[1]) * (o.pos.z - c[1]) < (c[3] ? 2.4 * 2.4 : 7 * 7)) { taken = true; }   /* v315: bays sit 2.9m apart */
                 }
                 if (taken || (typeof Water !== 'undefined' && Water.isWater && Water.isWater(c[0], c[1]))) { continue; }
                 s = c; break;
