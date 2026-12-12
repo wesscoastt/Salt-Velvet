@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v334';
+SV.BUILDNO = 'v335';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -39769,7 +39769,31 @@ var Landmarks = {
 
         /* CHANNEL 6: a small studio, a big antenna */
         S = this.SITES.channel6; F = this.frame(S, this.face(S[0], S[1]));
-        F.b(F.wide - 4, 7, F.half * 2 - 4, 0, 0, 0, 0xd8dcd8, { surface: 'stucco', win: true });
+        F.b(F.wide - 4, 7, F.half * 2 - 4, 0, 0, 0, 0xd8dcd8, { surface: 'stucco' });
+        (function (L) {   /* v335 */
+            var W = F.wide - 4, fr = F.half - 2, P = { solid: false, surface: 'paint' }, GL = { solid: false, surface: 'glass' }, q, lu = -W / 2 + 5.2;
+            F.b(W + 0.1, 0.55, 0.12, 0, 5.9, fr + 0.06, 0x2a4a8a, P); F.b(W + 0.4, 0.3, 0.5, 0, 6.85, fr + 0.15, 0xc8ccc8, P);
+            var lp = F.p(lu, fr + 0.05);
+            L.sign([' '], { x: lp[0], y: 0.25, z: lp[1], yaw: F.yaw, w: 9.4, h: 5.0, fg: '#ffffff', bg: '#c8d0d0', day: 0.35, noBack: true, draw: function (g, W2, H) {
+                var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#8a846c'); gr.addColorStop(0.62, '#5e5a4a'); gr.addColorStop(0.63, '#3a3026'); gr.addColorStop(1, '#241e18'); g.fillStyle = gr; g.fillRect(0, 0, W2, H);
+                g.fillStyle = 'rgba(255,250,220,0.8)'; for (var cl = 0; cl < 5; cl++) { g.fillRect(30 + cl * (W2 - 60) / 4 - 20, 8, 40, 4); }
+                g.fillStyle = '#2a4a8a'; g.beginPath(); g.arc(W2 * 0.3, H * 0.33, H * 0.2, 0, 6.283); g.fill(); g.fillStyle = '#f0ece0'; g.font = 'bold ' + Math.round(H * 0.3) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('6', W2 * 0.3, H * 0.35);
+                g.fillStyle = '#2a2622'; g.beginPath(); g.arc(W2 * 0.3, H * 0.58, 9, 0, 6.283); g.fill(); g.fillRect(W2 * 0.3 - 11, H * 0.6, 22, 18);
+                g.fillStyle = '#2a4a8a'; g.fillRect(W2 * 0.12, H * 0.62, W2 * 0.34, H * 0.3); g.fillStyle = '#d8d0c0'; g.fillRect(W2 * 0.12, H * 0.6, W2 * 0.34, 4);
+                var tx = W2 * 0.68, ty = H * 0.46; g.fillStyle = '#5a3a24'; g.fillRect(tx - 34, ty - 30, 68, 50); g.fillStyle = '#2a2a2a'; g.fillRect(tx - 8, ty + 20, 4, 30); g.fillRect(tx + 4, ty + 20, 4, 30);
+                g.fillStyle = '#c8c8c0'; g.fillRect(tx - 26, ty - 24, 46, 36); var bars = ['#e8e8e8', '#e8e050', '#50d8e0', '#50d050', '#d850d0', '#d84040', '#4050d0'];
+                for (var b = 0; b < 7; b++) { g.fillStyle = bars[b]; g.fillRect(tx - 24 + b * 6, ty - 22, 6, 24); } g.fillStyle = '#202020'; g.fillRect(tx - 24, ty + 2, 42, 8);
+                g.fillStyle = '#2e5a2a'; g.beginPath(); g.arc(W2 * 0.92, H * 0.7, 14, 0, 6.283); g.fill(); g.fillStyle = '#6a4a2a'; g.fillRect(W2 * 0.92 - 6, H * 0.76, 12, H * 0.24);
+                g.fillStyle = '#9aa4a8'; for (var m = 0; m <= 8; m++) { g.fillRect(m * (W2 - 4) / 8, 0, 4, H); } g.fillRect(0, 0, W2, 4); g.fillRect(0, H - 4, W2, 4); } });
+            F.b(10.4, 0.25, 3.2, lu, 3.4, fr + 1.6, 0xf0f0ec, P); F.b(10.5, 0.3, 0.08, lu, 3.35, fr + 3.2, 0x2a4a8a, P);
+            for (q = -1; q <= 1; q += 2) { var pc = F.p(lu + q * 4.4, fr + 2.9); L.cyl(0.08, 3.4, pc[0], 0, pc[1], 0xd8dce0, 8, 'paint', false); }
+            var pu = W / 2 - 2.5; F.b(1.0, 11.5, 3.2, pu, 0, fr + 1.0, 0xf0f0ec, { surface: 'paint' });
+            for (q = -1; q <= 1; q += 2) { var sp = F.p(pu + q * 0.52, fr + 1.0); L.sign([' '], { x: sp[0], y: 7.4, z: sp[1], yaw: F.yaw - q * Math.PI / 2, w: 3.0, h: 3.0, fg: '#ffffff', bg: '#2a4a8a', noBack: true, draw: function (g, W2, H) { g.clearRect(0, 0, W2, H); g.fillStyle = '#f0f0ec'; g.fillRect(0, 0, W2, H); g.fillStyle = '#2a4a8a'; g.beginPath(); g.arc(W2 / 2, H / 2, H * 0.46, 0, 6.283); g.fill(); g.fillStyle = '#ffffff'; g.font = 'bold ' + Math.round(H * 0.7) + 'px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('6', W2 / 2, H / 2 + 4); } }); }
+            var du = W / 2 - 6.5; F.b(2.4, 3.0, 0.1, du, 0, fr + 0.05, 0x3a3e44, P); F.b(2.8, 0.25, 0.2, du, 3.0, fr + 0.1, 0xc8ccc8, P);
+            var dp = F.p(du, fr + 0.12); L.sign(['STUDIO A'], { x: dp[0], y: 3.5, z: dp[1], yaw: F.yaw, w: 2.2, h: 0.5, fg: '#f0f0ec', bg: '#2a4a8a', noBack: true });
+            var rl = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.12), new THREE.MeshBasicMaterial({ color: 0xff2a2a })); var rp = F.p(du, fr + 0.2); rl.position.set(rp[0], 4.15, rp[1]); rl.rotation.y = F.yaw; World.scene.add(rl);
+            var vp = F.p(1.2, F.half + 3.4); L._parkAt(vp[0], vp[1], 'ferro', 0x2a4a8a);
+        })(this);
         var ap = F.p(0, -F.half + 4);
         (function () {
             var g = new THREE.Group(), K = City._kit(g), k, H = 30, legs = [], L = function (i, y) { var a = i / 3 * Math.PI * 2 + 0.5, r = 1.4 - (y / H) * 1.15; return [Math.cos(a) * r, y, Math.sin(a) * r]; };
