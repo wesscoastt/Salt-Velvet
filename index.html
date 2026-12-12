@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v332';
+SV.BUILDNO = 'v333';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -38999,7 +38999,26 @@ var Landmarks = {
         var cp = F.p(0, F.half - 0.95);
         this.sign(['THE HALCYON CHRONICLE'], { x: cp[0], y: 15.6, z: cp[1], yaw: F.yaw, w: 16, h: 2, fg: '#f0ece0', edge: '#f0ece0', font: 'Georgia, serif' });
         /* the press floor, lit all night behind the big windows */
-        this.sign(['PRESS ROOM'], { x: F.p(0, F.half - 0.92)[0], y: 2.6, z: F.p(0, F.half - 0.92)[1], yaw: F.yaw, w: F.wide - 6, h: 3, fg: '#fff4c8', bg: '#3a3428', open: [21, 6], day: 0.05, noBack: true });
+        (function (L) {   /* v333 */
+            var fr = F.half - 0.92, ww = (F.wide - 6) / 2 - 2.2, P = { solid: false, surface: 'paint' }, q;
+            var press = function (g, W, H) {
+                var gr = g.createLinearGradient(0, 0, 0, H); gr.addColorStop(0, '#e8d8a8'); gr.addColorStop(1, '#a89060'); g.fillStyle = gr; g.fillRect(0, 0, W, H);
+                g.fillStyle = 'rgba(255,250,220,0.5)'; for (var l = 0; l < 4; l++) { g.beginPath(); g.ellipse(W * (l + 0.5) / 4, 6, 30, 5, 0, 0, 6.283); g.fill(); }
+                for (var p = 0; p < 3; p++) { var x0 = 18 + p * W / 3;
+                    g.fillStyle = '#2a2622'; g.fillRect(x0, H * 0.42, W / 3 - 36, H * 0.58);
+                    g.fillStyle = '#3a342c'; for (var r = 0; r < 4; r++) { g.beginPath(); g.arc(x0 + 16 + r * (W / 3 - 68) / 3, H * 0.4, 11, 0, 6.283); g.fill(); }
+                    g.strokeStyle = '#f4f0e4'; g.lineWidth = 5; g.beginPath(); g.moveTo(x0 + 4, H * 0.32); g.lineTo(x0 + W / 3 - 40, H * 0.28); g.stroke();
+                    g.fillStyle = '#8a8478'; g.fillRect(x0 + 6, H * 0.6, W / 3 - 48, 4); }
+                g.fillStyle = '#1e1c1a'; for (var m = 0; m <= 6; m++) { g.fillRect(m * (W - 6) / 6, 0, 6, H); } g.fillRect(0, 0, W, 6); g.fillRect(0, H - 6, W, 6); g.fillRect(0, H * 0.3, W, 4);
+            };
+            for (q = -1; q <= 1; q += 2) { var wp = F.p(q * (ww / 2 + 2.4), fr); L.sign([' '], { x: wp[0], y: 2.4, z: wp[1], yaw: F.yaw, w: ww, h: 3.2, fg: '#fff4c8', bg: '#3a3428', day: 0.45, noBack: true, draw: press }); F.b(ww + 0.4, 0.2, 0.3, q * (ww / 2 + 2.4), 0.6, fr + 0.1, 0xc8bca4, P); }
+            F.b(4.2, 4.4, 0.36, 0, 0, fr + 0.12, 0xc8bca4, P); F.b(4.6, 0.4, 0.5, 0, 4.4, fr + 0.15, 0xb8ac94, P);
+            F.b(2.2, 2.8, 0.1, 0, 0, fr + 0.32, 0x26343c, { solid: false, surface: 'glass' }); F.b(0.08, 2.8, 0.14, 0, 0, fr + 0.34, 0x3a3a38, P);
+            var dp = F.p(0, fr + 0.33); L.sign(['CIRCULATION'], { x: dp[0], y: 3.2, z: dp[1], yaw: F.yaw, w: 3.2, h: 0.6, fg: '#f0ece0', bg: '#2a2622', noBack: true, font: 'Georgia, serif' });
+            var boxes = [0x2a5a3a, 0x8a2a22, 0x2a3a6a];
+            for (q = 0; q < 3; q++) { var bp = F.p(2.7 + q * 0.75, F.half + 0.5); World.addBox(0.6, 1.0, 0.5, bp[0], 0, bp[1], L._m(boxes[q]), { surface: 'paint' }); World.addBox(0.5, 0.3, 0.06, bp[0] + F.nx * 0.26, 0.6, bp[1] + F.nz * 0.26, L._m(0xd8dce0), { solid: false, surface: 'glass' }); }
+            for (q = 0; q < 5; q++) { var np = F.p(5.4 + (q % 3) * 0.55, F.half + 0.9 + Math.floor(q / 3) * 0.6); World.addBox(0.48, 0.3, 0.34, np[0], (q > 2 ? 0 : 0) + 0, np[1], L._m(0xe8e2d0), { solid: false, surface: 'paint' }); World.addBox(0.5, 0.03, 0.04, np[0], 0.31, np[1], L._m(0x8a6a3a), { solid: false, surface: 'paint' }); }
+        })(this);
         for (k = -1; k <= 1; k += 2) {
             var tp = F.p(k * 6, F.half + 3.5);
             this._parkAt(tp[0], tp[1], 'ferro', 0x2a4a3a);
