@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v307';
+SV.BUILDNO = 'v308';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -41702,6 +41702,8 @@ var KyndPeople = {
         if (typeof QHeads !== 'undefined') { QHeads.warm(); }
         var pals = [], k, self = this;
         if (typeof Intro !== 'undefined' && Intro.PAL) { for (k in Intro.PAL) { if (Intro.PAL.hasOwnProperty(k)) { pals.push(Intro.PAL[k]); } } }
+        /* v308: the passers-by's wardrobe (civPalettePool) - every street needs it, so straight after the intro's people */
+        if (typeof civPalettePool === 'function' && typeof CIV_POOL !== 'undefined') { for (k = 0; k < CIV_POOL; k++) { pals.push(civPalettePool(k)); } }
         if (typeof Missions !== 'undefined' && Missions.CAST) { for (k in Missions.CAST) { if (Missions.CAST.hasOwnProperty(k) && Missions.CAST[k].pal) { pals.push(Missions.CAST[k].pal); } } }
         if (typeof Tableau !== 'undefined') { Tableau.live.forEach(function (L) { if (L.rig.palette) { pals.push(L.rig.palette); } }); }   /* v180: the tableau too */
         var looks = pals.map(function (p) { return self.lookFor(p, JSON.stringify(p)); });
@@ -41905,7 +41907,7 @@ var KyndPeople = {
        about 0.3ms of CPU and four draw calls (the face is 32k of its 62k triangles) */
     /* v124: PC-first - out to 45m and sixteen at once. At 20m/8 everyone across the street was
        the light figure; measured on desktop, a body is ~0.1ms of CPU to pose and a few ms once to dress */
-    NEAR: 110, FAR: 120, MAX: 44,   /* v181b: 40 */   /* v180: 80m and 28 at once - the old figure only past where a person is a few pixels */
+    NEAR: 110, FAR: 120, MAX: 60,   /* v308: 44 */   /* v181b: 40 */   /* v180: 80m and 28 at once - the old figure only past where a person is a few pixels */
     _show: function (rig, on) {
         var K = rig._kynd, i;
         if (!K || !K.av || K.on === on) { return; }
@@ -41947,7 +41949,7 @@ var KyndPeople = {
             if (!(d2 < n2 && r.root.visible) && !(r._kynd && r._kynd.on) && !r._crowd) { r._crowd = true; r.hips.visible = false; }   /* v294: the cast too - never the old figure */
         }
         /* v146: the story's people first - a street full of extras nearer the camera kept Lena out of the sixteen for eight seconds */
-        var rank = function (r) { return r.ownerId === 'cast' ? -1e9 : (r.ownerId === 'tableau-live' ? -5e8 : 0); };   /* v180: then the tableau - unbodied they are not drawn at all */
+        var rank = function (r) { return r.ownerId === 'cast' ? -1e9 : ((r.ownerId === 'tableau-live' && r._kyndD2 < 1225) ? -5e8 : 0); };   /* v308: the standing figures go first only within 35m - past that the street's walkers had none of the slots */   /* v180: then the tableau - unbodied they are not drawn at all */
         near.sort(function (a, b) { return rank(a) + a._kyndD2 - (rank(b) + b._kyndD2); });
         for (i = 0; i < near.length; i++) {
             r = near[i];
@@ -47948,7 +47950,32 @@ function civRig(palette, ownerId, quality, scale) {
 var CIV_SKIN = [0xe0b894, 0xd4a57c, 0xc09872, 0xb98d67, 0xa87c56, 0x8d6a4a, 0x70523a, 0x5a4030];
 var CIV_HAIR = [0x1a1410, 0x2e2118, 0x4a3522, 0x6b4a2c, 0x8a6a42, 0xb5956a, 0x8c8c88, 0x3a2a1c];
 var CIV_TIES = [0x5b2330, 0x2a3a5a, 0x3a4a2a, 0x6a4a1a, 0x2a2a2e, 0x7a3a2a];
-function civPalette(n) {
+/* v308: a wardrobe, not a mint. Every passer-by drew a one-off outfit, so each
+   needed a body of their own built in the background (about a second each):
+   110 on the street and more with every respawn, and a street Vinny walked onto
+   stayed empty till the worker caught up. Now there are two cuts of each of the
+   31 outfits (skin, hair, tie, shoes, hat, glasses fixed per cut): 62 bodies,
+   baked from the main menu on and shared by everyone who wears them. The old
+   draws still happen (civPaletteRnd) so the rest of the random sequence is as it was. */
+var CIV_POOL = CIV_PALETTES.length * 2;
+function civPalettePool(slot) {
+    slot = ((slot % CIV_POOL) + CIV_POOL) % CIV_POOL;
+    var base = CIV_PALETTES[slot % CIV_PALETTES.length], p = {}, k, st = (Math.imul(slot + 1, 2654435761) ^ 0x5bd1e995) >>> 0;
+    var rnd = function () { st = (st + 0x6D2B79F5) >>> 0; var t = st; t = Math.imul(t ^ (t >>> 15), t | 1); t = (t ^ (t + Math.imul(t ^ (t >>> 7), t | 61))) >>> 0; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+    for (k in base) { if (base.hasOwnProperty(k)) { p[k] = base[k]; } }
+    var r = function (a) { return a[Math.floor(rnd() * a.length * 0.9999)]; };
+    p.skin = r(CIV_SKIN); p.hair = r(CIV_HAIR); p.tie = r(CIV_TIES);
+    p.shoes = rnd() < 0.5 ? 0x2a221c : 0x4a3222;
+    if (p.dress) { p.shoes = r([0x2a221c, 0x7a2a2a, 0xd8d0c0, 0x3a3a44]); }
+    if (!p.kit && rnd() < (p.dress ? 0.55 : 0.2)) { p.noHat = true; }
+    var sh = 0.85 + rnd() * 0.27;
+    p.coat = Actor._shade(p.coat, Math.min(sh, 255 / Math.max(1, ((p.coat >> 16) & 255), ((p.coat >> 8) & 255), p.coat & 255)));
+    p.kit = (p.kit || '') + (rnd() < 0.12 ? ' glasses' : '');
+    p.civSlot = slot;
+    return p;
+}
+function civPalette(n) { civPaletteRnd(n); return civPalettePool(n); }
+function civPaletteRnd(n) {
     var base = CIV_PALETTES[n % CIV_PALETTES.length], p = {}, k;
     for (k in base) { if (base.hasOwnProperty(k)) { p[k] = base[k]; } }
     var r = function (a) { return a[Math.floor(SV.util.rand(0, a.length - 0.01))]; };
