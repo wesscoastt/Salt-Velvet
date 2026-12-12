@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v340';
+SV.BUILDNO = 'v341';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -35714,10 +35714,10 @@ var Landmarks = {
     box: function (w, h, d, x, y, z, hex, o) { return World.addBox(w, h, d, x, y, z, this._m(hex), o || {}); },
     deco: function (w, h, d, x, y, z, hex) { return World.addBox(w, h, d, x, y, z, this._m(hex), { solid: false }); },
     /* a building: walls, windows, cornice, flat roof */
-    bldg: function (w, h, d, x, z, wall, trim, y, surf) {
+    bldg: function (w, h, d, x, z, wall, trim, y, surf, up) {
         y = y || 0;
         this.box(w, h, d, x, y, z, wall, { surface: surf || 'brick' });
-        City._winJob(w, h, d, x, y, z);
+        City._winJob(w, h, d, x, y, z, undefined, !!up);   /* v341: up = no shopfronts */
         this.deco(w + 0.6, 0.5, d + 0.6, x, y + h, z, trim);
         this.deco(w - 1, 0.9, d - 1, x, y + h + 0.5, z, wall);
     },
@@ -39029,7 +39029,30 @@ var Landmarks = {
 
         /* THE MAJESTIC: a movie palace, a marquee in bulbs, a blade sign */
         S = this.SITES.majestic; F = this.frame(S, this.face(S[0], S[1]));
-        this.bldg(S[2] - 2, 15, S[3] - 2, S[0], S[1], 0xb89a70, 0x6a3a2a, 0, 'stucco');
+        this.bldg(S[2] - 2, 15, S[3] - 2, S[0], S[1], 0xb89a70, 0x6a3a2a, 0, 'stucco', true);
+        (function (L) {   /* v341 */
+            var W = F.wide - 2, fr = F.half - 0.7, P = { solid: false, surface: 'paint' }, GL = { solid: false, surface: 'glass' }, CH = 0xd8dce0, q, i;
+            F.b(W + 0.1, 4.1, 0.55, 0, 0, fr - 0.155, 0x141418, P); F.b(W + 0.1, 0.08, 0.18, 0, 0.9, fr + 0.12, CH, P); F.b(W + 0.1, 0.1, 0.2, 0, 4.0, fr + 0.12, 0xc8a032, P);
+            for (q = -1; q <= 1; q += 2) { for (i = 0; i < 2; i++) { var du = q * (1.9 + i * 2.0);
+                F.b(1.9, 2.9, 0.1, du, 0, fr + 0.14, CH, P); F.b(0.8, 2.6, 0.06, du - 0.43, 0.1, fr + 0.2, 0x26303a, GL); F.b(0.8, 2.6, 0.06, du + 0.43, 0.1, fr + 0.2, 0x26303a, GL);
+                F.b(0.05, 0.9, 0.05, du - 0.1, 0.9, fr + 0.25, CH, P); F.b(0.05, 0.9, 0.05, du + 0.1, 0.9, fr + 0.25, CH, P); } }
+            var titles = [['THE MIDNIGHT TIDE', '#2a3a6a', '#ffd24a'], ['SAVAGE HARBOR', '#7a1e1e', '#f0ece0'], ['BLONDE FURY', '#1e1e22', '#ff5a8a'], ['GULF STREAM', '#1e5a5a', '#ffe8b0']];
+            var pi = 0;
+            for (q = -1; q <= 1; q += 2) { for (i = 0; i < 2; i++) { var pu = q * (W / 2 - 1.6 - i * 2.0), pp = F.p(pu, fr + 0.16), T = titles[pi++];
+                F.b(1.6, 2.4, 0.14, pu, 0.7, fr + 0.15, 0xc8a032, P);
+                L.sign([' '], { x: pp[0], y: 1.9, z: pp[1], yaw: F.yaw, w: 1.35, h: 2.1, fg: '#ffffff', bg: T[1], day: 0.6, noBack: true, draw: (function (T) { return function (g, W2, H) {
+                    g.fillStyle = T[1]; g.fillRect(0, 0, W2, H); var gr = g.createRadialGradient(W2 / 2, H * 0.42, 4, W2 / 2, H * 0.42, W2 * 0.6); gr.addColorStop(0, 'rgba(255,240,200,0.55)'); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(0, 0, W2, H);
+                    g.fillStyle = 'rgba(10,10,14,0.85)'; g.beginPath(); g.arc(W2 * 0.42, H * 0.3, W2 * 0.11, 0, 6.283); g.fill(); g.fillRect(W2 * 0.31, H * 0.36, W2 * 0.22, H * 0.32); g.beginPath(); g.arc(W2 * 0.62, H * 0.36, W2 * 0.09, 0, 6.283); g.fill(); g.fillRect(W2 * 0.53, H * 0.42, W2 * 0.18, H * 0.26);
+                    g.fillStyle = T[2]; g.font = 'bold ' + Math.round(W2 * 0.12) + 'px Georgia, serif'; g.textAlign = 'center'; var wds = T[0].split(' '); for (var k = 0; k < wds.length; k++) { g.fillText(wds[k], W2 / 2, H * 0.76 + k * W2 * 0.13); }
+                    g.strokeStyle = T[2]; g.lineWidth = 4; g.strokeRect(6, 6, W2 - 12, H - 12); }; })(T) }); } }
+            var bo = F.p(0, F.half + 0.4);
+            L.cyl(0.95, 1.1, bo[0], 0, bo[1], 0x7a1e22, 12, 'paint', true); L.cyl(1.0, 0.08, bo[0], 1.1, bo[1], 0xc8a032, 12, 'paint', false);
+            City._staticMesh(new THREE.CylinderGeometry(0.92, 0.92, 1.2, 12, 1, true), L._m(0x3a4650), bo[0], 1.78, bo[1], 1, 1, 1, 0, 0, 0, 'glass', false);
+            L.cyl(1.05, 0.12, bo[0], 2.38, bo[1], CH, 12, 'paint', false); L.cone(1.0, 0.5, bo[0], 2.5, bo[1], CH, 12);
+            var bs = F.p(0, F.half + 1.4); L.sign(['TICKETS'], { x: bs[0], y: 2.15, z: bs[1], yaw: F.yaw, w: 1.0, h: 0.26, fg: '#ffcc55', bg: '#1a1612', noBack: true });
+            var sg = new THREE.MeshLambertMaterial({ color: 0x8a7a5a, emissive: 0xffd890, emissiveIntensity: 0 }); L._majGlow = sg;
+            var so = F.p(0, F.half + 0.6); World.addBox(Math.abs(F.nz) > 0.5 ? F.wide - 6.4 : 2.8, 0.04, Math.abs(F.nz) > 0.5 ? 2.8 : F.wide - 6.4, so[0], 4.16, so[1], sg, { solid: false, surface: 'paint' });
+        })(this);
         var mq = F.p(0, F.half + 0.8);
         F.d(F.wide - 6, 1.6, 3, 0, 4.2, F.half + 0.6, 0x2a2420);
         this.sign(['NOW SHOWING', 'VERTIGO · TOUCH OF EVIL'], { x: F.p(0, F.half + 2.15)[0], y: 5, z: F.p(0, F.half + 2.15)[1], yaw: F.yaw, w: F.wide - 7, h: 1.5, fg: '#fff2c8', fg2: '#ff5a5a', bg: '#1a1612', edge: '#ffcc55' });
@@ -39046,7 +39069,19 @@ var Landmarks = {
 
         /* THE GRAND MARINER: an 1890s hotel, corner turrets, a flag */
         S = this.SITES.mariner; F = this.frame(S, this.face(S[0], S[1]));
-        this.bldg(S[2] - 4, 22, S[3] - 4, S[0], S[1], 0xa8604a, 0xe8dcc0, 0, 'brick');
+        this.bldg(S[2] - 4, 22, S[3] - 4, S[0], S[1], 0xa8604a, 0xe8dcc0, 0, 'brick', true);
+        (function (L) {   /* v341: the Mariner's door */
+            var fr = F.half - 2, P = { solid: false, surface: 'paint' }, q, BR = 0xc8a032;
+            F.b(7.0, 3.5, 0.25, 0, 0, fr + 0.12, 0xe8dcc0, { solid: false, surface: 'stone' });
+            var rp = F.p(0, fr + 0.55);
+            City._staticMesh(new THREE.CylinderGeometry(1.1, 1.1, 2.5, 16, 1, true), L._m(0x3a4650), rp[0], 1.25, rp[1], 1, 1, 1, 0, 0, 0, 'glass', false);
+            L.cyl(1.18, 0.2, rp[0], 2.5, rp[1], BR, 16, 'paint', false); L.cyl(1.18, 0.08, rp[0], 0, rp[1], BR, 16, 'paint', false); L.cyl(0.06, 2.5, rp[0], 0, rp[1], BR, 6, 'paint', false);
+            World.addBox(2.1, 2.3, 0.05, rp[0], 0.1, rp[1], L._m(0x5a6670), { solid: false, surface: 'glass' }); World.addBox(0.05, 2.3, 2.1, rp[0], 0.1, rp[1], L._m(0x5a6670), { solid: false, surface: 'glass' });
+            for (q = -1; q <= 1; q += 2) { F.b(1.3, 2.5, 0.08, q * 2.3, 0.05, fr + 0.3, 0x26303a, { solid: false, surface: 'glass' }); F.b(1.5, 2.7, 0.06, q * 2.3, 0, fr + 0.26, BR, P); }
+            var mg = new THREE.MeshLambertMaterial({ color: 0xfff0c8, emissive: 0xffd890, emissiveIntensity: 0 }); L._marGlow = mg;
+            for (q = -1; q <= 1; q += 2) { var lp = F.p(q * 3.15, fr + 0.4); World.addBox(0.3, 0.45, 0.3, lp[0], 2.5, lp[1], mg, { solid: false, surface: 'paint' }); World.addBox(0.38, 0.08, 0.38, lp[0], 2.95, lp[1], L._m(BR), { solid: false, surface: 'paint' }); World.addBox(0.06, 0.5, 0.06, lp[0], 2.0, lp[1], L._m(BR), { solid: false, surface: 'paint' }); }
+            F.b(6, 0.14, 1.2, 0, 0, fr + 0.9, 0xc8bca4, P);
+        })(this);
         var cx2, cz2;
         for (k = 0; k < 4; k++) {
             cx2 = S[0] + (k % 2 ? 1 : -1) * (S[2] / 2 - 3); cz2 = S[1] + (k < 2 ? 1 : -1) * (S[3] / 2 - 3);
@@ -40491,6 +40526,8 @@ var Landmarks = {
         if (this._mktGlow) { this._mktGlow.emissiveIntensity = n * 1.1; }   /* v336 */
         if (this._palmsGlow) { this._palmsGlow.emissiveIntensity = n * 0.85; }   /* v337 */
         if (this._hotelGlow) { this._hotelGlow.emissiveIntensity = 0.05 + n * 0.9; }   /* v339 */
+        if (this._majGlow) { this._majGlow.emissiveIntensity = 0.05 + n * 0.45; }   /* v341 */
+        if (this._marGlow) { this._marGlow.emissiveIntensity = 0.05 + n * 0.9; }   /* v341 */
         if (this._magGlow) { this._magGlow[0].emissiveIntensity = 0.1 + n * 0.9; this._magGlow[1].emissiveIntensity = 0.15 + n * 0.85; }   /* v329 */
         this._animate(dt, h, n);
         this._crowd(dt, h, wd);
