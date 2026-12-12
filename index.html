@@ -21771,6 +21771,7 @@ var City = {
             len = p[1] - p[0];
             if (len < 2) { continue; }
             mid = (p[0] + p[1]) / 2;
+            (this._laneRects = this._laneRects || []).push(alongX ? [p[0], p[1], cz - d / 2, cz + d / 2] : [cx - w / 2, cx + w / 2, p[0], p[1]]);
             World.addBox(alongX ? len : w, 0.06, alongX ? d : len,
                          alongX ? mid : cx, 0.06, alongX ? cz : mid,
                          this._mat(hex),
@@ -30117,6 +30118,7 @@ var Interiors = {
                 var ww = v ? this.D : this.W, dd = v ? this.W : this.D;
                 if (!City._free(ww + 1, dd + 1, cx, cz)) { continue; }
                 if (!City._onLand(cx - ww / 2, cz - dd / 2) || !City._onLand(cx + ww / 2, cz + dd / 2)) { continue; }
+                if (i >= 5 && (City._laneRects || []).some(function (q) { return q[0] < cx + ww / 2 && q[1] > cx - ww / 2 && q[2] < cz + dd / 2 && q[3] > cz - dd / 2; })) { continue; }
                 break;
             }
             if (k >= 40) { continue; }
@@ -31608,6 +31610,114 @@ SV.registerModule('interiors', Interiors);
         this._fig(F, W / 2 - 1.6, D - 3.2, 0, 'seated', { coat: 0x3a3a3e, shirt: 0xe8e4da, tie: 0x2a2a4a, trousers: 0x2a2a2e, noHat: true, skin: 0xd0a07c, hair: 0xd8d0c0 }, 0.38);
         this._fig(F, -4.9, 2.4, Math.PI / 2, 'stand', { coat: 0x2a4a6a, female: true, noHat: true, trousers: 0x2a2a2a, skin: 0xe0b08a, hair: 0x1c1410 }, 0);
         this._fig(F, -4.5, 3.6, Math.PI / 2 + 0.6, 'stand', { coat: 0x2a2a30, shirt: 0xe8e4da, tie: 0x8a2a22, trousers: 0x2a2a30, hat: 0x2f3438, skin: 0xd8a882 }, 0);
+    };
+})();
+
+/* ===== 29m_icecream.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the ice cream parlour on Courthouse Street (v286)
+   Polar Bear Ice Cream: a pink-and-white checker floor runner, the long
+   marble dipping counter with the freezer cabinet of tubs behind the lids,
+   chrome stools, banana splits and sundaes in tulip glasses, a milkshake
+   mixer, the flavour board on the wall, little round tables with wire
+   heart-back chairs, a striped awning inside over the counter, kids and
+   a couple sharing a soda with two straws.
+   ========================================================================== */
+(function () {
+    var K = Interiors.KINDS, S = Interiors.SERVICE;
+    K.icecream = { name: 'POLAR BEAR ICE CREAM', paper: 0xe8c8cc, floor: 0xd8d0c4, sign: 0xc84a6a, awn: [0xc84a6a, 0xf0ece0] };
+    S.icecream = { till: [0.25, 0.5], text: 'A BANANA SPLIT', cost: 1, heal: 25 };
+    Interiors.WANT.push({ kind: 'icecream', road: 'COURTHOUSE STREET', t: -56, side: -1 });
+
+    var room = function (F, fn) {
+        var g = new THREE.Group(), Kt = City._kit(g);
+        fn(Kt, F.W, F.D, Interiors.H);
+        SV.util.mergeGroup(g, Interiors._furnMat || (Interiors._furnMat = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })));
+        g.position.set(F.ox, 0, F.oz); g.rotation.y = Math.atan2(F.n[0], F.n[1]);
+        World.scene.add(g);
+    };
+    var chrome = 0x9a9ea2, pink = 0xb84a64, white = 0xd8d4cc, marble = 0xc8c4bc, mint = 0x7ab89a;
+    var SCOOP = [0xe8dcc0, 0x5a3418, 0xd88a9a, 0x9ac8a0, 0xe8c86a, 0x8a4a6a];
+    var hsh = function (n) { n = Math.sin(n * 12.9898) * 43758.5453; return n - Math.floor(n); };
+
+    var sundae = function (Kt, u, y, v, k) {
+        Kt.cyl(0.035, 0.03, 0.01, u, y + 0.005, v, 0xc8d0d4, 0, 0, 10);
+        Kt.cyl(0.008, 0.008, 0.07, u, y + 0.045, v, 0xc8d0d4, 0, 0, 6);
+        Kt.cyl(0.06, 0.02, 0.08, u, y + 0.12, v, 0xc8d0d4, 0, 0, 12);
+        Kt.add(new THREE.SphereGeometry(0.045, 8, 6), SCOOP[k % SCOOP.length], u, y + 0.18, v);
+        Kt.add(new THREE.SphereGeometry(0.03, 8, 6), 0xf4f0e8, u, y + 0.23, v);
+        Kt.add(new THREE.SphereGeometry(0.012, 6, 4), 0xc81a2a, u, y + 0.265, v);
+    };
+
+    Interiors._icecream = function (F, W, D) {
+        var cu = 0.25 * W, cv = D * 0.5 + 0.6;
+        this._box(F, cu, cv, 1.6, 0.95, 0.7, 0, white, { surface: 'wood' });
+        this._box(F, cu, cv, 1.7, 0.04, 0.75, 0.95, marble);
+        this._solid(F, 8.0, 1.0, 0.8, -1.6, 0, D - 3.2);
+        room(F, function (Kt, W, D, H) {
+            var k, j, sd;
+            /* the checker runner down the middle */
+            for (k = 0; k < 6; k++) { for (j = 0; j < 22; j++) { Kt.box(0.5, 0.01, 0.5, -1.25 + k * 0.5, 0.086, 1.2 + j * 0.5, (k + j) % 2 ? 0xc85a74 : 0xe0d8d0); } }
+            /* a pink band and a little scalloped valance round the walls */
+            for (sd = -1; sd <= 1; sd += 2) { Kt.box(0.02, 0.3, D - 1.0, sd * (W / 2 - 0.36), 2.9, D / 2, pink); }
+            /* the dipping counter across the back: marble top, white front, pink kick */
+            var dv = D - 3.2, du = -1.6;
+            Kt.box(8.0, 1.0, 0.8, du, 0.5, dv, 0xe8e4dc);
+            Kt.box(8.1, 0.05, 0.85, du, 1.02, dv, marble);
+            Kt.box(8.0, 0.12, 0.82, du, 0.06, dv, pink);
+            for (k = 0; k < 8; k++) { Kt.box(0.02, 0.6, 0.02, du - 3.5 + k, 0.55, dv - 0.41, chrome); }
+            /* stools in front of it */
+            for (k = 0; k < 7; k++) {
+                var su = du - 3.2 + k * 1.05, sv = dv - 0.85;
+                Kt.cyl(0.2, 0.2, 0.08, su, 0.76, sv, pink, 0, 0, 14); Kt.ring(0.2, 0.012, su, 0.76, sv, chrome, Math.PI / 2, 0);
+                Kt.cyl(0.035, 0.035, 0.72, su, 0.36, sv, chrome, 0, 0, 8); Kt.cyl(0.18, 0.2, 0.03, su, 0.015, sv, chrome, 0, 0, 14);
+            }
+            /* on the counter: sundaes, a milkshake mixer, glasses, straws, napkins */
+            for (k = 0; k < 5; k++) { sundae(Kt, du - 3.0 + k * 1.5, 1.045, dv - 0.15, k); }
+            var mu = du + 2.8;
+            Kt.box(0.22, 0.06, 0.26, mu, 1.075, dv, 0x4a8a6a); Kt.box(0.08, 0.5, 0.08, mu, 1.35, dv + 0.08, 0x4a8a6a); Kt.box(0.2, 0.1, 0.24, mu, 1.6, dv, 0x4a8a6a);
+            for (k = 0; k < 3; k++) { Kt.cyl(0.05, 0.04, 0.2, mu - 0.06 + k * 0.06, 1.3, dv - 0.05, chrome, 0, 0, 10); }
+            Kt.cyl(0.04, 0.04, 0.22, du + 1.6, 1.15, dv, 0xd8e8f0, 0, 0, 10); for (k = 0; k < 6; k++) { Kt.rod([du + 1.6, 1.15, dv], [du + 1.58 + (k % 3) * 0.02, 1.38, dv - 0.02 + (k % 2) * 0.03], 0.004, k % 2 ? 0xc81a2a : 0xf0ece0); }
+            Kt.box(0.12, 0.1, 0.1, du + 1.2, 1.09, dv, chrome);
+            /* behind it: the freezer cabinet with lidded holes, the back bar and mirror, cones */
+            var bv = D - 0.9;
+            Kt.box(7.0, 0.9, 0.9, du, 0.45, bv, 0xe8e4dc); Kt.box(7.1, 0.05, 0.95, du, 0.92, bv, chrome);
+            for (k = 0; k < 12; k++) { var fu = du - 3.0 + (k % 6) * 1.2, fv = bv - 0.2 + Math.floor(k / 6) * 0.4; Kt.cyl(0.13, 0.13, 0.02, fu, 0.955, fv, k % 3 ? chrome : 0x6a6e72, 0, 0, 14); if (k % 3 === 0) { Kt.cyl(0.11, 0.11, 0.02, fu, 0.95, fv, SCOOP[k % SCOOP.length], 0, 0, 14); } }
+            Kt.box(6.0, 1.2, 0.04, du, 1.9, D - 0.4, 0x7a8a98); Kt.box(6.2, 0.06, 0.06, du, 2.52, D - 0.42, chrome); Kt.box(6.2, 0.06, 0.06, du, 1.28, D - 0.42, chrome);
+            for (k = 0; k < 2; k++) { Kt.box(6.0, 0.03, 0.25, du, 1.45 + k * 0.4, D - 0.55, 0xe8e4dc); for (j = 0; j < 16; j++) { Kt.cyl(0.03, 0.025, 0.12, du - 2.8 + j * 0.37, 1.53 + k * 0.4, D - 0.55, k ? 0xd8e8f0 : 0xd8a86a, 0, 0, 8); } }
+            for (k = 0; k < 2; k++) { Kt.cyl(0.08, 0.06, 0.5, du + 3.6 + k * 0.25, 1.2, D - 0.55, 0xd8e8f0, 0, 0, 10); for (j = 0; j < 8; j++) { Kt.cyl(0.035, 0.005, 0.1, du + 3.6 + k * 0.25 + (j % 2 - 0.5) * 0.04, 1.47 + j * 0.02, D - 0.55, 0xc89a5a, Math.PI, 0, 8); } }
+            /* the inside awning over the back bar */
+            for (k = 0; k < 16; k++) { Kt.box(0.5, 0.04, 0.9, du - 3.75 + k * 0.5, 2.9, D - 0.8, k % 2 ? pink : 0xf0ece0, -0.35, 0, 0); }
+            /* the flavour board */
+            Kt.box(2.4, 1.0, 0.03, du, 3.5, D - 0.38, 0x2a2a2e); Kt.box(2.3, 0.15, 0.02, du, 3.85, D - 0.39, pink);
+            for (k = 0; k < 10; k++) { Kt.box(0.7, 0.05, 0.01, du - 0.6 + Math.floor(k / 5) * 1.2, 3.65 - (k % 5) * 0.12, D - 0.39, SCOOP[k % SCOOP.length]); }
+            /* little round tables with heart-back wire chairs */
+            for (k = 0; k < 4; k++) {
+                var tu = k < 2 ? -4.6 : 3.8, tv = 2.6 + (k % 2) * 3.4;
+                Kt.cyl(0.4, 0.4, 0.03, tu, 0.75, tv, marble, 0, 0, 18); Kt.ring(0.4, 0.01, tu, 0.75, tv, chrome, Math.PI / 2, 0);
+                Kt.cyl(0.025, 0.025, 0.72, tu, 0.37, tv, chrome, 0, 0, 8); Kt.cyl(0.2, 0.22, 0.03, tu, 0.015, tv, chrome, 0, 0, 12);
+                for (sd = -1; sd <= 1; sd += 2) {
+                    var hu = tu + sd * 0.75;
+                    Kt.cyl(0.19, 0.19, 0.04, hu, 0.45, tv, pink, 0, 0, 14);
+                    for (j = 0; j < 4; j++) { var la = j * Math.PI / 2 + 0.78; Kt.rod([hu + Math.cos(la) * 0.15, 0.44, tv + Math.sin(la) * 0.15], [hu + Math.cos(la) * 0.19, 0, tv + Math.sin(la) * 0.19], 0.008, chrome); }
+                    Kt.rod([hu + sd * 0.17, 0.46, tv - 0.12], [hu + sd * 0.19, 0.95, tv - 0.12], 0.008, chrome); Kt.rod([hu + sd * 0.17, 0.46, tv + 0.12], [hu + sd * 0.19, 0.95, tv + 0.12], 0.008, chrome);
+                    Kt.ring(0.11, 0.008, hu + sd * 0.19, 0.86, tv - 0.06, chrome, 0, Math.PI / 2); Kt.ring(0.11, 0.008, hu + sd * 0.19, 0.86, tv + 0.06, chrome, 0, Math.PI / 2);
+                }
+                sundae(Kt, tu - 0.12, 0.765, tv, k + 2);
+                if (k === 1) { Kt.cyl(0.05, 0.035, 0.22, tu + 0.1, 0.875, tv, 0xd8e8f0, 0, 0, 10); Kt.cyl(0.045, 0.045, 0.1, tu + 0.1, 0.92, tv, 0xd88a9a, 0, 0, 10); Kt.rod([tu + 0.08, 0.95, tv], [tu - 0.02, 1.15, tv], 0.004, 0xc81a2a); Kt.rod([tu + 0.12, 0.95, tv], [tu + 0.22, 1.15, tv], 0.004, 0xc81a2a); }
+            }
+            /* a jukebox in the corner and a counter by the door with a register */
+            Kt.box(0.9, 1.4, 0.6, W / 2 - 0.8, 0.7, D - 4.6, 0x8a3a2a); Kt.cyl(0.45, 0.45, 0.6, W / 2 - 0.8, 1.4, D - 4.6, 0xe8a03a, Math.PI / 2, Math.PI / 2, 16, 0, Math.PI);
+            Kt.box(0.6, 0.4, 0.02, W / 2 - 0.8, 0.95, D - 4.92, 0xe8d8a0); for (k = 0; k < 5; k++) { Kt.box(0.9, 0.04, 0.02, W / 2 - 0.8, 0.3 + k * 0.08, D - 4.91, [0xc8342a, 0xe8c84a, 0x2a6aa8, 0x3a8a4a, 0xc8342a][k]); }
+            Kt.box(0.42, 0.28, 0.4, cu + 0.3, 1.11, cv + 0.1, 0x8a8a8e); Kt.box(0.36, 0.12, 0.2, cu + 0.3, 1.31, cv + 0.17, 0x6a6a6e, -0.4, 0, 0);
+            Kt.cyl(0.12, 0.1, 0.2, cu - 0.5, 1.06, cv, 0xd8e8f0, 0, 0, 12); for (k = 0; k < 8; k++) { Kt.add(new THREE.SphereGeometry(0.03, 6, 4), SCOOP[k % 6], cu - 0.5 + (hsh(k) - 0.5) * 0.12, 1.1 + hsh(k * 3) * 0.1, cv + (hsh(k * 5) - 0.5) * 0.12); }
+        });
+        this._fig(F, cu, cv + 0.9, 0, 'stand', { coat: 0xf0ece0, shirt: 0xf0ece0, tie: 0xc84a6a, trousers: 0xf0ece0, hat: 0xf0ece0, skin: 0xd8a882 }, 0);
+        this._fig(F, -1.6, D - 2.2, 0, 'stand', { coat: 0xf0ece0, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xe0b08a, hair: 0xc89a5a }, 0);
+        this._fig(F, -4.8, D - 4.05, Math.PI, 'seated', { coat: 0x6a8ac8, shirt: 0xe8e4da, trousers: 0x3a4a6a, noHat: true, skin: 0xd8a882, hair: 0x8a5a2c }, 0.53);
+        this._fig(F, -2.7, D - 4.05, Math.PI, 'seated', { coat: 0xe8a0b0, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xe0b08a, hair: 0xe0c070 }, 0.53);
+        this._fig(F, -4.6 - 0.75, 6.0, Math.PI / 2, 'seated', { coat: 0x2a4a6a, shirt: 0xe8e4da, trousers: 0x2a2a30, noHat: true, skin: 0xc8966e, hair: 0x1c1410 }, 0.18);
+        this._fig(F, -4.6 + 0.75, 6.0, -Math.PI / 2, 'seated', { coat: 0xe8c84a, female: true, noHat: true, trousers: 0x3a3a3a, skin: 0xc8966e, hair: 0x1c1410 }, 0.18);
     };
 })();
 
