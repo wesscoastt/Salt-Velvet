@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v349';
+SV.BUILDNO = 'v350';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -38772,9 +38772,58 @@ var Landmarks = {
         /* the roadside sign: a pelican, VACANCY blinking under it */
         var sp = F.p(F.wide / 2 - 2, F.half + 0.5);
         this.deco(0.4, 8, 0.4, sp[0], 0, sp[1], 0x6a7078);
-        this.sign(['PELICAN', 'MOTOR COURT'], { x: sp[0], y: 9.6, z: sp[1], yaw: F.yaw, w: 5, h: 2.6, fg: '#ff9a5a', fg2: '#5ae0ff', italic: true,
-            draw: function (g) { g.fillStyle = '#f0ece0'; g.beginPath(); g.ellipse(60, 64, 28, 18, 0, 0, 7); g.fill(); g.fillStyle = '#e8b45c'; g.fillRect(84, 58, 34, 8); } });
-        this.sign(['VACANCY'], { x: sp[0], y: 7.6, z: sp[1], yaw: F.yaw, w: 3.4, h: 0.8, fg: '#ff5a5a', blink: 1 });
+        this.sign([' '], { x: sp[0], y: 9.6, z: sp[1], yaw: F.yaw, w: 6, h: 3.1, fg: '#ff9a5a', bg: '#1e4a4a', edge: '#ff9a5a', crisp: true, cw: 500, ch: 258,
+            draw: function (g, W2, H) {   /* v350 */
+                g.fillStyle = '#1e4a4a'; g.fillRect(0, 0, W2, H); g.strokeStyle = '#ff9a5a'; g.lineWidth = 10; g.strokeRect(5, 5, W2 - 10, H - 10); g.strokeStyle = '#f0ece0'; g.lineWidth = 2; g.strokeRect(16, 16, W2 - 32, H - 32);
+                g.fillStyle = '#6a4a2a'; g.fillRect(78, 196, 48, 46); g.fillStyle = '#8a6a3a'; g.beginPath(); g.ellipse(102, 196, 24, 6, 0, 0, 7); g.fill();
+                g.strokeStyle = '#e8963a'; g.lineWidth = 4; g.beginPath(); g.moveTo(96, 176); g.lineTo(92, 194); g.moveTo(110, 176); g.lineTo(112, 194); g.stroke();
+                g.fillStyle = '#f0ece0'; g.beginPath(); g.ellipse(104, 150, 50, 30, -0.25, 0, 7); g.fill();
+                g.fillStyle = '#9aa4a8'; g.beginPath(); g.ellipse(92, 152, 36, 17, -0.35, 0, 7); g.fill(); g.fillStyle = '#5a6468'; g.beginPath(); g.moveTo(60, 160); g.lineTo(36, 178); g.lineTo(70, 168); g.fill();
+                g.strokeStyle = '#f0ece0'; g.lineWidth = 16; g.lineCap = 'round'; g.beginPath(); g.moveTo(138, 132); g.quadraticCurveTo(160, 110, 140, 86); g.quadraticCurveTo(128, 70, 146, 62); g.stroke();
+                g.fillStyle = '#f0ece0'; g.beginPath(); g.arc(150, 62, 15, 0, 7); g.fill();
+                g.fillStyle = '#e8b45c'; g.beginPath(); g.moveTo(160, 56); g.lineTo(250, 80); g.lineTo(160, 68); g.closePath(); g.fill();
+                g.fillStyle = '#e8963a'; g.beginPath(); g.moveTo(160, 68); g.quadraticCurveTo(196, 108, 248, 82); g.lineTo(160, 70); g.fill();
+                g.fillStyle = '#1a1a1a'; g.beginPath(); g.arc(152, 58, 3, 0, 7); g.fill();
+                g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = '#ff9a5a'; g.font = 'italic bold 60px Georgia, serif'; g.fillText('Pelican', 362, 92, 220);
+                g.fillStyle = '#5ae0ff'; g.font = 'bold 34px Oswald, Impact, sans-serif'; g.fillText('MOTOR COURT', 362, 156, 220);
+                g.fillStyle = '#f0ece0'; g.font = 'italic 20px Georgia, serif'; g.fillText('on the Seawall', 362, 202); } });
+        this.sign(['TV \u00b7 POOL \u00b7 AIR COOLED'], { x: sp[0] + F.nx * 0.26, y: 6.5, z: sp[1] + F.nz * 0.26, yaw: F.yaw, w: 3.8, h: 0.7, fg: '#f0ece0', bg: '#1e4a4a', edge: '#5ae0ff', cw: 700, ch: 128 });
+        this.sign(['VACANCY'], { x: sp[0] + F.nx * 0.26, y: 7.6, z: sp[1] + F.nz * 0.26, yaw: F.yaw, w: 3.4, h: 0.8, fg: '#ff5a5a', blink: 1 });
+        (function (L) {   /* v350 */
+            var g = new THREE.Group(), K = City._kit(g), q, a, b, CP = 0xf0ece0, CN = 0xd8d0c0, ASP = { solid: false, surface: 'asphalt' }, CC = { solid: false, surface: 'stone' };
+            F.b(28, 0.025, 31, 0, 0, 4.5, 0x3a3a3a, ASP);
+            F.b(28, 0.06, 1.6, 0, 0, -10.2, CN, CC); for (q = -1; q <= 1; q += 2) { F.b(1.6, 0.06, 26, q * 13.2, 0, 2, CN, CC); }
+            F.b(20, 0.05, 12, 0, 0, -2, CN, CC);
+            F.d(12.7, 0.1, 0.35, 0, 0.04, -5.18, CP); F.d(12.7, 0.1, 0.35, 0, 0.04, 1.18, CP); F.d(0.35, 0.1, 6.7, -6.18, 0.04, -2, CP); F.d(0.35, 0.1, 6.7, 6.18, 0.04, -2, CP);
+            F.d(10.5, 0.006, 0.22, 0, 0.068, -2, 0x2a6a9a); F.d(12, 0.004, 2.4, 3.2, 0.066, -2, 0x2a9ac0);
+            F.d(0.7, 0.5, 0.9, -7.0, 0.05, -2, CP); F.d(2.8, 0.08, 0.5, -5.5, 0.55, -2, 0xe8dcc8); F.d(2.8, 0.03, 0.52, -5.5, 0.63, -2, 0x3a8c8c);
+            for (q = -1; q <= 1; q += 2) { a = F.p(4.5 + q * 0.3, 1.0); b = F.p(4.5 + q * 0.3, 1.7); K.rod([a[0], -0.5, a[1]], [a[0], 0.9, a[1]], 0.03, 0xd8dce0); K.rod([a[0], 0.9, a[1]], [b[0], 0.9, b[1]], 0.03, 0xd8dce0); K.rod([b[0], 0.9, b[1]], [b[0], 0.05, b[1]], 0.03, 0xd8dce0); }
+            [[-8.4, 0x3a8c8c], [-5.6, 0xf0ece0], [-2.8, 0xd8543a], [2.8, 0xe8b45c], [5.6, 0x3a8c8c]].forEach(function (c) {
+                var lc = F.p(c[0], 3.0), lb = F.p(c[0], 3.75);
+                K.box(0.7, 0.07, 1.5, lc[0], 0.33, lc[1], c[1]); K.add(new THREE.BoxGeometry(0.7, 0.07, 0.75), c[1], lb[0], 0.58, lb[1], 0.75 * F.nz, 0, 0);
+                for (var lg = -1; lg <= 1; lg += 2) { for (var lw = -1; lw <= 1; lw += 2) { a = F.p(c[0] + lg * 0.3, 3.0 + lw * 0.65); K.box(0.04, 0.3, 0.04, a[0], 0.15, a[1], 0xd8dce0); } } });
+            for (q = -1; q <= 1; q += 2) { var ut = F.p(q * 8.6, 0.6); K.add(new THREE.CylinderGeometry(0.5, 0.5, 0.05, 14), 0xf0ece0, ut[0], 0.72, ut[1]); K.add(new THREE.CylinderGeometry(0.04, 0.04, 0.7, 6), 0xd8dce0, ut[0], 0.37, ut[1]);
+                for (var ch = 0; ch < 2; ch++) { a = F.p(q * 8.6 + (ch ? 0.9 : -0.9), 0.6); K.box(0.42, 0.05, 0.42, a[0], 0.44, a[1], 0xd8543a); K.box(0.42, 0.42, 0.05, a[0], 0.66, a[1] + (ch ? 0.2 : -0.2) * 0, 0xd8543a); }
+                City._umbrella(ut[0], ut[1], 1.3, q < 0 ? 0xd8543a : 0x3a8c8c, 0xf4ecd8, 0, 2.3, 0, 0); }
+            /* the office by the road: glass front, stone pier, cantilevered canopy */
+            F.b(7.5, 3.2, 4.2, 17.6, 0, 17.2, 0xf0ece0, { surface: 'plaster' });
+            F.d(6.0, 2.2, 0.06, 17.0, 0.5, 19.33, 0x26343c); F.d(6.1, 0.5, 0.08, 17.0, 0, 19.33, 0x3a8c8c);
+            for (q = 0; q <= 4; q++) { F.d(0.08, 2.2, 0.1, 14.0 + q * 1.5, 0.5, 19.36, 0xe8ecef); }
+            F.d(1.0, 2.3, 0.08, 14.6, 0, 19.38, 0x3a6a6a); F.d(0.06, 0.5, 0.1, 14.9, 1.0, 19.42, 0xe8ecef);
+            F.d(1.3, 3.25, 4.5, 21.0, 0, 17.2, 0xb8a080, { solid: false, surface: 'stone' });
+            F.d(9.6, 0.22, 6.4, 17.4, 3.2, 17.9, 0x3a6a6a); F.d(9.7, 0.35, 0.1, 17.4, 3.08, 21.1, 0xff9a5a);
+            var os = F.p(16.4, 21.17); L.sign(['OFFICE'], { x: os[0], y: 3.86, z: os[1], yaw: F.yaw, w: 2.6, h: 0.6, fg: '#ff9a5a', bg: '#14221f', edge: '#ff9a5a', noBack: true });
+            var og2 = new THREE.MeshLambertMaterial({ color: 0x3a3428, emissive: 0xffd8a0, emissiveIntensity: 0 }); L._moGlow = og2;
+            var ow = F.p(17.0, 19.3), om = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 2.0), og2); om.position.set(ow[0] + F.nx * 0.07, 1.6, ow[1] + F.nz * 0.07); om.rotation.y = F.yaw; World.scene.add(om);
+            /* the amenities painted on the street end of the other wing */
+            var ws = F.p(-18, 15.08); L.sign([' '], { x: ws[0], y: 2.0, z: ws[1], yaw: F.yaw, w: 7, h: 2.2, fg: '#1e4a4a', bg: '#e8d8b8', noBack: true, paint: true, day: 0.4, crisp: true, cw: 640, ch: 200, draw: function (g2, W2, H) {
+                g2.fillStyle = '#e8d8b8'; g2.fillRect(0, 0, W2, H); g2.textAlign = 'center'; g2.textBaseline = 'middle';
+                g2.fillStyle = '#d8543a'; g2.font = 'italic bold 52px Georgia, serif'; g2.fillText('Pelican Motor Court', W2 / 2, 52);
+                g2.fillStyle = '#2a6a6a'; g2.font = 'bold 30px Oswald, Impact, sans-serif'; g2.fillText('TELEVISION  \u00b7  HEATED POOL  \u00b7  AIR COOLED', W2 / 2, 118);
+                g2.fillStyle = '#5a4a3a'; g2.font = 'bold 24px Georgia, serif'; g2.fillText('PHONES IN EVERY ROOM  \u00b7  WEEKLY RATES', W2 / 2, 164); } });
+            SV.util.mergeGroup(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide })); World.scene.add(g);
+            [[-7.5, 'woody', 0x8ad0c8], [-1.5, 'corwin', 0xe8d8b0], [4.5, 'bantam', 0xc8302a]].forEach(function (c) { var cp = F.p(c[0], 15.2); L._carAt(cp[0], cp[1], 0, c[1], c[2]); });
+        })(this);
         this.group(pp[0] + 4, pp[1] + 3, 3, 1, [10, 18], 'stand');
         this.group(sp[0] - F.nx * 3, sp[1] - F.nz * 3, 2, 0.6, [19, 1], 'talk');
         this.poi(S[0], S[1], 'home', 'PELICAN MOTOR COURT');
@@ -40804,6 +40853,7 @@ var Landmarks = {
         if (this._mlGlow) { this._mlGlow.emissiveIntensity = 0.05 + n * 0.9; }   /* v345 */
         if (this._chGlow) { this._chGlow.emissiveIntensity = 0.04 + n * 0.85; }   /* v348 */
         if (this._opLamp) { this._opLamp.emissiveIntensity = 0.03 + n * 0.8; }   /* v349 */
+        if (this._moGlow) { this._moGlow.emissiveIntensity = 0.02 + n * 0.55; }   /* v350 */
         if (this._magGlow) { this._magGlow[0].emissiveIntensity = 0.1 + n * 0.9; this._magGlow[1].emissiveIntensity = 0.15 + n * 0.85; }   /* v329 */
         this._animate(dt, h, n);
         this._crowd(dt, h, wd);
