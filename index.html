@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v316';
+SV.BUILDNO = 'v317';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -36381,7 +36381,7 @@ var Landmarks = {
         this.box(3, 3, 3, 1760, 0, -625, 0xe8dcc0, { surface: 'wood' });
         this.sign(['PORT BOLIVAR', 'FERRY TO GALVESTON \u00b7 FREE'], { x: 1760, y: 3.8, z: -623.45, yaw: 0, w: 4.6, h: 1.2, fg: '#ffe08a', fg2: '#8fe8ff' });
         var CARS = [0xc8302a, 0xe8dcb8, 0x2a6a8a, 0x3a5a3a, 0xd8c060, 0x7a2a2a, 0x8a9aa8];
-        for (k = 0; k < 4; k++) { this.box(1.9, 1.5, 4.6, 1776 + k * 6.5, 0, -628, CARS[k % CARS.length], { surface: 'metal', rotY: Math.PI / 2 + 0.2 }); }
+        for (k = 0; k < 4; k++) { (City._bays = City._bays || []).push([1776 + k * 6.5, -628, Math.PI / 2 + 0.2, 1]); }   /* v317: the ferry queue, real cars */
         this.poi(1745, -630, 'dock', 'PORT BOLIVAR FERRY');
         /* the boat: out of the East End slip, across the Roads, into Port Bolivar */
         this.anims.push({ kind: 'ferry', quiet: true, pts: [[1205, -262], [1205, -320], [1520, -470], [1745, -575]], t: 0.3 });
@@ -36633,8 +36633,7 @@ var Landmarks = {
         var CARS = [0xc8302a, 0xe8dcb8, 0x2a6a8a, 0x3a5a3a, 0xd8c060, 0x7a2a2a, 0x8a9aa8, 0xe8e4da];
         for (k = 0; k < 14; k++) {
             z = 60 + k * 8;
-            this.box(1.9, 1.4, 4.8, 1418, 0, z, CARS[k % CARS.length], { rotY: Math.PI / 2 + (hh(k, 3, 7) - 0.5) * 0.3, surface: 'metal' });
-            this.deco(1.7, 0.6, 2.4, 1418, 1.4, z, CARS[(k + 3) % CARS.length]);
+            (City._bays = City._bays || []).push([1418, z, Math.PI / 2 + (hh(k, 3, 7) - 0.5) * 0.3, 1]);   /* v317: a bay, not a box */
             if (k % 3 === 0) { City._umbrella(1432, z + 3, 1.4, k % 2 ? 0xc8302a : 0x2a6a8a, 0xf0ebe0, 0, 2.05, 0.08, k); }
         }
         this.deco(0.2, 3, 0.2, 1425, 0, 196, 0xe8e4da); this.deco(0.2, 3, 0.2, 1427, 0, 196, 0xe8e4da);
@@ -36674,7 +36673,7 @@ var Landmarks = {
         this.box(0.3, 1.1, 46, 1212.4, 0.22, -221, 0xe8e2d4, { surface: 'wood' });
         this.box(3, 3, 3, 1222, 0, -178, 0xe8dcc0, { surface: 'wood' });
         this.sign(['BOLIVAR FERRY', 'FREE \u00b7 STATE HIGHWAY DEPT.'], { x: 1222, y: 3.8, z: -176.45, yaw: 0, w: 4.6, h: 1.2, fg: '#ffe08a', fg2: '#8fe8ff' });
-        for (k = 0; k < 5; k++) { this.box(1.9, 1.5, 4.6, 1212, 0, -160 + k * 7, CARS[(k * 3) % CARS.length], { surface: 'metal' }); }
+        for (k = 0; k < 5; k++) { (City._bays = City._bays || []).push([1212, -160 + k * 7, Math.PI, 1]); }   /* v317: the ferry queue, nose to the ramp */
         /* the ferry herself sails from here to Port Bolivar - see _bolivar */
         this.poi(1205, -200, 'dock', 'BOLIVAR FERRY');
 
@@ -39468,17 +39467,58 @@ var Landmarks = {
 
         /* the Gulf Star Drive-In fills after sunset: parked cars facing the screen */
         var DI = [-1140, -1770], cars = new THREE.Group();
-        var cm = [0x6a8a9a, 0xd8d0c0, 0x7a2a2a, 0x3a5a3a, 0xe8c888, 0x2a2a3a], cg = new THREE.BoxGeometry(1.9, 1.3, 4.6);
+        var cm = [0x6a8a9a, 0xd8d0c0, 0x7a2a2a, 0x3a5a3a, 0xe8c888, 0x2a2a3a, 0x8aa8b8, 0xc8302a], spots = [];
         for (k = 0; k < 30; k++) {
             var cx = DI[0] - 30 + (k % 10) * 6.5, cz = DI[1] - 10 + Math.floor(k / 10) * 12;
             if (World.pointBlocked(cx, cz, 1)) { continue; }
-            var car = new THREE.Mesh(cg, new THREE.MeshLambertMaterial({ color: cm[k % cm.length] }));
-            car.position.set(cx, 0.75, cz);
-            cars.add(car);
+            spots.push([cx, cz, k]);
+        }
+        if (spots.length) {   /* v317: a car's shape, not a box */
+            var im = new THREE.InstancedMesh(this._carShape(), new THREE.MeshLambertMaterial({ vertexColors: true }), spots.length), mx = new THREE.Matrix4(), qq = new THREE.Quaternion(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
+            for (k = 0; k < spots.length; k++) {
+                qq.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI + (((spots[k][2] * 37) % 11) - 5) * 0.012);
+                mx.compose(new THREE.Vector3(spots[k][0], 0, spots[k][1]), qq, one); im.setMatrixAt(k, mx);
+                im.setColorAt(k, col.setHex(cm[spots[k][2] % cm.length]));
+            }
+            im.castShadow = World.quality === 'high';
+            cars.add(im);
         }
         cars.visible = false;
         World.scene.add(cars);
         this.anims.push({ kind: 'drivein', g: cars });
+    },
+
+    /* v317: a stand-in 1959 car for crowds of parked cars (the drive-in): nose to +z, wheels on y=0, vertex colours
+       that the instance paint multiplies - body 1, glass dark, tyres near black, chrome pale */
+    _carShape: function () {
+        if (this._carGeo) { return this._carGeo; }
+        var parts = [], add = function (g, x, y, z, c, taper) {
+            var p = g.attributes.position, i;
+            if (taper) { for (i = 0; i < p.count; i++) { if (p.getY(i) > 0) { p.setX(i, p.getX(i) * taper[0]); p.setZ(i, p.getZ(i) * taper[1] + taper[2]); } } }
+            g.translate(x, y, z); g = g.index ? g.toNonIndexed() : g; g.computeVertexNormals();
+            var n = g.attributes.position.count, cl = new Float32Array(n * 3);
+            for (i = 0; i < n; i++) { cl[i * 3] = c; cl[i * 3 + 1] = c; cl[i * 3 + 2] = c; }
+            g.setAttribute('color', new THREE.Float32BufferAttribute(cl, 3)); parts.push(g);
+        };
+        add(new THREE.BoxGeometry(1.96, 0.6, 5.1), 0, 0.6, 0, 1);                                  /* body */
+        add(new THREE.BoxGeometry(1.74, 0.5, 2.3), 0, 1.15, -0.25, 0.22, [0.88, 0.74, -0.08]);     /* greenhouse */
+        add(new THREE.BoxGeometry(1.5, 0.05, 1.62), 0, 1.42, -0.33, 1);                             /* roof */
+        add(new THREE.BoxGeometry(0.1, 0.26, 1.3), -0.9, 1.0, -1.95, 1, [1, 0.55, -0.3]);           /* fins */
+        add(new THREE.BoxGeometry(0.1, 0.26, 1.3), 0.9, 1.0, -1.95, 1, [1, 0.55, -0.3]);
+        add(new THREE.BoxGeometry(2.02, 0.16, 0.18), 0, 0.42, 2.6, 1.15);                           /* bumpers */
+        add(new THREE.BoxGeometry(2.02, 0.16, 0.18), 0, 0.42, -2.6, 1.15);
+        add(new THREE.BoxGeometry(1.5, 0.28, 0.06), 0, 0.66, 2.56, 0.3);                            /* grille */
+        var sx, sz;
+        for (sx = -1; sx <= 1; sx += 2) { for (sz = -1; sz <= 1; sz += 2) {
+            var w = new THREE.CylinderGeometry(0.36, 0.36, 0.26, 10); w.rotateZ(Math.PI / 2); add(w, sx * 0.87, 0.36, sz * 1.6, 0.07);
+        } }
+        var tot = 0, i, j, o = 0; for (i = 0; i < parts.length; i++) { tot += parts[i].attributes.position.count; }
+        var P = new Float32Array(tot * 3), N = new Float32Array(tot * 3), C = new Float32Array(tot * 3);
+        for (i = 0; i < parts.length; i++) { var g = parts[i]; P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); C.set(g.attributes.color.array, o * 3); o += g.attributes.position.count; g.dispose(); }
+        var geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+        geo.computeBoundingSphere();
+        return (this._carGeo = geo);
     },
 
     /* v294: a work vehicle parked at the kerb nearest (x, z) - Vehicles builds it */
