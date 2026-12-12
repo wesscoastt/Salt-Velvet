@@ -12611,7 +12611,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v302';
+SV.BUILDNO = 'v303';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -15173,7 +15173,7 @@ var World = {
             sun.shadow.camera.near = 1;
             sun.shadow.camera.far = 300;
             sun.shadow.bias = -0.0009;
-            sun.shadow.normalBias = 0.03;
+            sun.shadow.normalBias = 0.045;   /* v303: sawtooth acne on walls edge-on to the sun */
         }
         scene.add(sun);
         this.sun = sun;
@@ -48964,7 +48964,7 @@ var Civilians = {
     /* the island is 1.5km across; a fixed cast spread over it would be
        invisible. Instead the population follows the player - anyone who
        falls too far behind is recycled onto a route near where he is now. */
-    STREAM_RADIUS: 120,   /* crowd (v124): was 150 */
+    STREAM_RADIUS: 85,    /* v303: 110 people in a 120m circle was one per 425 m2 - the pavement in view was empty (crowd v124: was 150) */
     active: true,
     trafficOn: true,
     barkCd: 0,
