@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v327';
+SV.BUILDNO = 'v328';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -15450,7 +15450,7 @@ var World = {
     _buildBlockNorth: function () {
         var defs = [
             { x: -52, w: 20, d: 18, h: 11, mat: this.MAT.brickWarm, skip: true },   /* inside St. Vincent's (v119) */
-            { x: -30, w: 18, d: 16, h: 8, mat: this.MAT.plaster },
+            { x: -29, w: 16, d: 16, h: 8, mat: this.MAT.plaster },   /* v328 */
             { x: -8, w: 22, d: 20, h: 14, mat: this.MAT.brickPale },
             { x: 18, w: 18, d: 16, h: 9, mat: this.MAT.brickWarm },
             { x: 42, w: 24, d: 22, h: 12, mat: this.MAT.plaster }
@@ -16628,7 +16628,7 @@ var World = {
         var ROW = [
             { x: -68, bays: 3, storeys: 1, pat: 'sds' },
             { x: -52, bays: 4, storeys: 2, pat: 'ssds', skip: true },   /* St. Vincent's front (v119) */
-            { x: -34, bays: 3, storeys: 1, pat: 'sss' },
+            { x: -31, bays: 3, storeys: 1, pat: 'sss' },   /* v328: clear of the cathedral's lot (x < -37) */
             /* The Cinnamon's storefront is -14 .. -2, but the bar's interior
                shell behind it is 22m wide (-19.25 .. 3.25). These two
                neighbours used to overlap its side walls; they now stop
@@ -39299,8 +39299,17 @@ var Landmarks = {
                 }
             }
             /* the fire-control tower at the east end */
-            K.box(5, 5, 5, W - 4, 5.5, 2, con); K.box(5.6, 0.4, 5.6, W - 4, 8.2, 2, old);
-            K.box(4.2, 0.35, 0.1, W - 4, 7.0, 2 - 2.55, 0x141414); K.box(0.1, 0.35, 4.2, W - 4 - 2.55, 7.0, 2, 0x141414);
+            (function () {   /* v328 */
+                var tx = S[0] + W - 4, tz = S[1] + 2, PO = { surface: 'poured' }, PN = { solid: false, surface: 'poured' }, DK = { solid: false, surface: 'paint' }, M = function (h) { return Landmarks._m(h); };
+                World.addBox(4.6, 9, 4.6, tx, 3, tz, M(0x9a9a8e), PO);
+                World.addBox(5.0, 0.3, 5.0, tx, 7.4, tz, M(0x8a8a7e), PN);
+                World.addBox(5.6, 2.4, 5.6, tx, 12, tz, M(0x9a9a8e), PO);
+                World.addBox(5.66, 0.42, 4.4, tx, 13.1, tz, M(0x141414), DK); World.addBox(4.4, 0.42, 5.66, tx, 13.1, tz, M(0x141414), DK);
+                World.addBox(6.2, 0.35, 6.2, tx, 14.4, tz, M(0x7a7a70), PN);
+                for (var rg = 0; rg < 18; rg++) { World.addBox(0.5, 0.05, 0.05, tx - 1.2, 5.4 + rg * 0.48, tz + 2.36, M(0x3a3a38), DK); }
+                World.addBox(0.05, 8.8, 0.05, tx - 1.45, 5.2, tz + 2.36, M(0x3a3a38), DK); World.addBox(0.05, 8.8, 0.05, tx - 0.95, 5.2, tz + 2.36, M(0x3a3a38), DK);
+                World.addBox(0.08, 5, 0.08, tx + 2.2, 14.75, tz - 2.2, M(0x3a3a38), DK); World.addBox(1.4, 0.05, 0.05, tx + 2.2, 18.6, tz - 2.2, M(0x3a3a38), DK);
+            })();
             K.box(1.0, 2.1, 0.1, W - 4, 4.05, 2 + 2.55, 0x2a2a28);
             /* searchlight */
             K.add(new THREE.CylinderGeometry(0.5, 0.7, 1.0, 12), iron, 4, 3.6, -D + 12);
