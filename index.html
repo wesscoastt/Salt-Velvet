@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v322';
+SV.BUILDNO = 'v323';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -39043,6 +39043,42 @@ var Landmarks = {
         F.b(F.wide - 2, 1.4, 5, 0, 11, F.half - 2.5, 0xece4d0, { solid: false, surface: 'stone' });
         var op = F.p(0, F.half + 0.05);
         this.sign(['HALCYON OPERA HOUSE', 'TONIGHT · LA TRAVIATA'], { x: op[0], y: 11.7, z: op[1], yaw: F.yaw, w: 12, h: 1.4, fg: '#3a2a1e', fg2: '#7a1e22', bg: '#ece4d0', edge: '#b3aa98', noBack: true });
+        /* v323: the front behind the columns */
+        var fv = F.half - 4.94, ou;
+        [-6.2, 0, 6.2].forEach(function (u) {
+            F.d(3.3, 6.4, 0.1, u, 1, fv - 0.03, 0xe4dac4);
+            F.d(2.4, 4.4, 0.1, u, 1, fv + 0.02, 0x3a2a1e); F.d(0.06, 4.4, 0.12, u, 1, fv + 0.04, 0x8a6a3a);
+            F.d(2.4, 0.9, 0.1, u, 5.55, fv + 0.02, 0xd8b45a);
+            F.d(2.2, 2.9, 0.1, u, 7.4, fv - 0.01, 0xe4dac4); F.d(1.7, 2.5, 0.1, u, 7.6, fv + 0.02, 0x26343c);
+        });
+        for (ou = -1; ou <= 1; ou += 2) { F.d(2.2, 2.9, 0.1, ou * 12.2, 7.4, fv - 0.01, 0xe4dac4); F.d(1.7, 2.5, 0.1, ou * 12.2, 7.6, fv + 0.02, 0x26343c); F.d(2.2, 3.4, 0.1, ou * 12.2, 2.4, fv - 0.01, 0xe4dac4); F.d(1.7, 3.0, 0.1, ou * 12.2, 2.6, fv + 0.02, 0x26343c); }
+        for (k = 0; k < 5; k++) { F.d(3.2, 1.7, 0.12, -12 + k * 6, 13.3, fv, 0xe8dfca); F.d(2.6, 1.1, 0.13, -12 + k * 6, 13.6, fv + 0.01, 0xcfc4ac); }
+        /* the pediment on the entablature, the cornice, the fly tower */
+        var pw2 = F.wide - 2, tri = new THREE.Shape(); tri.moveTo(-pw2 / 2, 0); tri.lineTo(pw2 / 2, 0); tri.lineTo(0, 3.2); tri.lineTo(-pw2 / 2, 0);
+        var pg = new THREE.ExtrudeGeometry(tri, { depth: 4.6, bevelEnabled: false }); pg.translate(0, 0, -2.3);
+        var pc = F.p(0, F.half - 2.5);
+        City._staticMesh(pg, this._m(0xece4d0), pc[0], 12.4, pc[1], 1, 1, 1, 0, F.yaw, 0, 'stone', true);
+        var tri2 = new THREE.Shape(); tri2.moveTo(-pw2 / 2 + 1.6, 0.3); tri2.lineTo(pw2 / 2 - 1.6, 0.3); tri2.lineTo(0, 2.5); tri2.lineTo(-pw2 / 2 + 1.6, 0.3);
+        var pg2 = new THREE.ExtrudeGeometry(tri2, { depth: 0.1, bevelEnabled: false }); pg2.translate(0, 0, 2.3);
+        City._staticMesh(pg2, this._m(0xd8ccb2), pc[0], 12.4, pc[1], 1, 1, 1, 0, F.yaw, 0, 'stone', true);
+        F.d(F.wide - 1, 0.6, F.half * 2 - 5, 0, 16, -2, 0xece4d0);
+        F.b(F.wide - 12, 7, 12, 0, 16, -F.half + 9, 0xcfc2a6, { surface: 'stone' }); F.d(F.wide - 11.4, 0.5, 12.6, 0, 23, -F.half + 9, 0xece4d0);
+        /* performance nights: the windows, the transoms and the lamp globes lit */
+        var og = new THREE.MeshLambertMaterial({ color: 0x26343c, emissive: 0xf0b860, emissiveIntensity: 0 }); this._operaGlow = og;
+        var oq = function (u, y, v, w, h) { var p = F.p(u, v), m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), og); m.position.set(p[0], y, p[1]); m.rotation.y = F.yaw; World.scene.add(m); };
+        [-12.2, -6.2, 0, 6.2, 12.2].forEach(function (u) { oq(u, 8.85, fv + 0.08, 1.7, 2.5); });
+        oq(-12.2, 4.1, fv + 0.08, 1.7, 3.0); oq(12.2, 4.1, fv + 0.08, 1.7, 3.0);
+        [-6.2, 0, 6.2].forEach(function (u) { oq(u, 6.0, fv + 0.08, 2.4, 0.9); });
+        for (ou = -1; ou <= 1; ou += 2) { var gq = F.p(ou * 9.5, F.half + 0.9), gm2 = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.72, 0.58), og); gm2.position.set(gq[0], 4.56, gq[1]); World.scene.add(gm2); }
+        /* lamp standards at the steps, the bills on their easels */
+        for (ou = -1; ou <= 1; ou += 2) {
+            var lp = F.p(ou * 9.5, F.half + 0.9);
+            this.deco(0.25, 4.2, 0.25, lp[0], 0, lp[1], 0x3a3a2a); this.deco(0.6, 0.5, 0.6, lp[0], 0, lp[1], 0x3a3a2a);
+            this.deco(0.55, 0.7, 0.55, lp[0], 4.2, lp[1], 0xf4ecd0);
+            var bp = F.p(ou * 3.6, fv + 1.2);
+            this.sign(['LA TRAVIATA', 'VERDI \u00b7 8 PM'], { x: bp[0], y: 1.6, z: bp[1], yaw: F.yaw, w: 2.4, h: 0.9, fg: '#7a1e22', fg2: '#3a2a1e', bg: '#ece4d0', edge: '#d8b45a' });
+            var ep = F.p(ou * 3.6, fv + 1.15); this.deco(0.08, 1.6, 0.08, ep[0], 0, ep[1], 0x5a3a2a);
+        }
         this.group(F.p(0, F.half + 2.5)[0], F.p(0, F.half + 2.5)[1], 8, 2.6, [19, 23], 'talk', [4, 5, 6]);
         this.poi(S[0], S[1], 'star', 'HALCYON OPERA HOUSE');
 
@@ -40033,6 +40069,7 @@ var Landmarks = {
             for (k = 0; k < W.tubs.length; k++) { W.tubs[k].rotation.y = W.t * (2.2 + k * 0.35) + Math.sin(W.t + k) * 2; }
         }
         if (this._dinerGlow) { this._dinerGlow.emissiveIntensity = n * 0.42; }   /* v321 */
+        if (this._operaGlow) { this._operaGlow.emissiveIntensity = this.inHours(h, 18.5, 0.5) ? 0.15 + n * 0.45 : 0; }   /* v323 */
         this._animate(dt, h, n);
         this._crowd(dt, h, wd);
         this._calypso(h);
