@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v318';
+SV.BUILDNO = 'v319';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -63996,9 +63996,29 @@ var Game = {
         UI.setObjective('Clear the warehouse', 0, Enemies.list.length);
     },
 
+    /* v319: canvas art is sRGB */
+    canvasSRGB: function () {
+        var seen = this._srgbSeen || (this._srgbSeen = new WeakSet()), n = 0;
+        if (!this.scene || !THREE.sRGBEncoding) { return 0; }
+        this.scene.traverse(function (o) {
+            if (!o.isMesh || !o.material) { return; }
+            var ms = Array.isArray(o.material) ? o.material : [o.material];
+            for (var i = 0; i < ms.length; i++) {
+                var m = ms[i];
+                if (!m || seen.has(m) || !m.map) { continue; }
+                seen.add(m);
+                if (m.blending !== THREE.NormalBlending || !(m.isMeshLambertMaterial || m.isMeshBasicMaterial)) { continue; }
+                var t = m.map;
+                if (t && t.isCanvasTexture && t.encoding !== THREE.sRGBEncoding) { t.encoding = THREE.sRGBEncoding; t.needsUpdate = true; m.needsUpdate = true; n++; }
+            }
+        });
+        return n;
+    },
+
     loop: function (t) {
         var self = this;
         requestAnimationFrame(function (tt) { self.loop(tt); });
+        if ((this._srgbN = (this._srgbN || 0) + 1) % 240 === 1) { this.canvasSRGB(); }
         if (!this.running) { return; }
 
         SV.clock.tick(t);
