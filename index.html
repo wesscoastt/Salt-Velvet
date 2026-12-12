@@ -12611,7 +12611,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v304';
+SV.BUILDNO = 'v305';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -63154,6 +63154,60 @@ var ChapterCard = {
     }
 };
 SV.registerModule('chaptercard', ChapterCard);
+/* ===== v305: a photograph on the pause card ===== */
+/* The card's "picture" was CSS: a gradient sky, three grey blocks and two
+   dots. Now, when the pause menu opens, the game takes Vinny's picture -
+   head and shoulders from in front, wherever he is standing - and prints it
+   like a 1959 snapshot: sepia, a little grain, a soft vignette. */
+(function () {
+    var st = document.createElement('style');
+    st.textContent = '.pc-shot{height:112px!important;margin:10px 0!important;background:#16120e!important}.pc-shot:before,.pc-shot:after{content:none!important}' +
+        '.pc-shot canvas{display:block;width:100%;height:100%;object-fit:cover;object-position:50% 30%;filter:contrast(1.05)}' +
+        '.pc-shot .pcCap{position:absolute;left:8px;bottom:6px;font:italic 10px Georgia,serif;color:rgba(240,228,200,.75);text-shadow:0 1px 2px #000}';
+    document.head.appendChild(st);
+    var W = 320, H = 142, rt = null, cam = null, buf = null;
+    var snap = function () {
+        var host = document.querySelector('#pauseCard .pc-shot');
+        if (!host || typeof THREE === 'undefined' || !Game || !Game.renderer || !Player || !Player.rig) { return; }
+        try {
+            if (!rt) { rt = new THREE.WebGLRenderTarget(W, H); cam = new THREE.PerspectiveCamera(26, W / H, 0.1, 120); buf = new Uint8Array(W * H * 4); }
+            var ry = Player.rig.root.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry), p = Player.pos;
+            var hy = p.y + (Player.driving ? 1.25 : 1.6);
+            cam.position.set(p.x + fx * 1.9 - fz * 0.35, hy + 0.06, p.z + fz * 1.9 + fx * 0.35);
+            cam.lookAt(p.x - fz * 0.05, hy - 0.2, p.z + fx * 0.05);
+            cam.updateMatrixWorld();
+            var R = Game.renderer, prev = R.getRenderTarget();
+            R.setRenderTarget(rt); R.clear(); R.render(Game.scene, cam);
+            R.readRenderTargetPixels(rt, 0, 0, W, H, buf);
+            R.setRenderTarget(prev);
+            var cv = host.querySelector('canvas');
+            if (!cv) { cv = document.createElement('canvas'); cv.width = W; cv.height = H; host.appendChild(cv); var cap = document.createElement('div'); cap.className = 'pcCap'; host.appendChild(cap); }
+            var g = cv.getContext('2d'), img = g.createImageData(W, H), d = img.data, x, y, i, j, l, lo = 255, hi = 0, s;
+            for (i = 0; i < W * H; i += 7) { l = 0.3 * buf[i * 4] + 0.59 * buf[i * 4 + 1] + 0.11 * buf[i * 4 + 2]; if (l < lo) { lo = l; } if (l > hi) { hi = l; } }
+            s = 235 / Math.max(40, hi - lo);
+            for (y = 0; y < H; y++) {
+                for (x = 0; x < W; x++) {
+                    i = ((H - 1 - y) * W + x) * 4; j = (y * W + x) * 4;
+                    l = (0.3 * buf[i] + 0.59 * buf[i + 1] + 0.11 * buf[i + 2] - lo) * s + 12;
+                    var vx = (x / W - 0.5) * 1.6, vy = (y / H - 0.5) * 1.6, vig = 1 - 0.45 * (vx * vx + vy * vy);
+                    l = Math.max(0, Math.min(255, l * vig + (Math.random() - 0.5) * 16));
+                    d[j] = Math.min(255, l * 1.07 + 10); d[j + 1] = l * 0.9 + 6; d[j + 2] = l * 0.68; d[j + 3] = 255;
+                }
+            }
+            g.putImageData(img, 0, 0);
+            var c = host.querySelector('.pcCap');
+            if (c) { c.textContent = 'V. Moretti · ' + (typeof UI !== 'undefined' && UI._where ? UI._where() : 'Port Halcyon') + ', 1959'; }
+        } catch (e) { /* a missing photograph is not worth a crash */ }
+    };
+    var os = UI.showPause;
+    UI.showPause = function (show) {
+        var r = os.apply(this, arguments);
+        if (show) { snap(); }
+        return r;
+    };
+    UI._snapVinny = snap;
+}());
+
 /* ===== v304: the VINNY page is a dossier ===== */
 /* It was a stat sheet - name, nerve, radio station. Now, under the numbers,
    the file on Vincent Moretti and on the people in his life: each one goes
