@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v353';
+SV.BUILDNO = 'v354';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -62433,6 +62433,329 @@ var SFX = {
 };
 
 SV.registerModule('sfx', SFX);
+/* ======================================================================
+   Samples (v354): recorded sound from audio/el (made offline with
+   ElevenLabs by audiogen/gen.mjs; no key ever reaches the page).
+   It sits on top of SFX: every SFX method that has a recording plays the
+   recording through SFX's own placement (_out: distance, air, reverb) and
+   falls back to the procedural voice when the file is missing or still
+   loading. Ambience loops crossfade by place, hour and weather over the
+   procedural beds, which duck to make room. Story lines play when a voiced
+   file exists for that exact speaker and text.
+   ====================================================================== */
+var Samples = {
+    BASES: ['audio/el/', 'Salt-Velvet/audio/el/'],
+    base: null,
+    idx: null,
+    buf: {},            /* id -> AudioBuffer, normalised gain in buf[id]._k */
+    _want: {},
+    _last: {},
+    _amb: {},
+    ready: false,
+    /* loudness targets: one-shots by peak, beds by RMS */
+    PEAK: { gun: 0.95, hit: 0.55, body: 0.6, car: 0.6, ui: 0.16, world: 0.5, voice: 0.85 },
+    AMB_RMS: 0.05,
+    /* per-recording trims, measured against the procedural voice each one replaces (peak at the master) */
+    TRIM: { pistol_45: 0.82, hit_brick: 1.6, hit_metal: 1.6, hit_wood: 1.6, hit_body: 0.5, car_door: 0.65, ui_move: 0.09, ui_confirm: 1.1, cash_register: 0.7, car_crash: 3.5, splash_big: 0.55, splash_small: 0.55 },
+    GUN: { colt45: 'pistol_45', police38: 'revolver_38', model12: 'shotgun_pump' },
+
+    init: function () {
+        var self = this;
+        if (typeof SFX === 'undefined') { return; }
+        this._wrap();
+        SV.bus.on('sfx:ready', function () { self._load(); });
+        if (SFX.ctx) { this._load(); }
+        SV.bus.on('dialogue:line', function (d) { self._line(d.who, d.line); });
+        SV.bus.on('cinema:line', function (d) { self._line(d.who, d.line); });
+        SV.bus.on('intro:narrate', function (d) { self._line('NARRATOR', d.line); });
+    },
+
+    /* -------------------------------------------------------------- load - */
+    _get: function (url, type, ok, bad) {
+        var x = new XMLHttpRequest();
+        x.open('GET', url, true);
+        x.responseType = type;
+        x.onload = function () { if (x.status >= 200 && x.status < 300 && x.response) { ok(x.response); } else if (bad) { bad(); } };
+        x.onerror = function () { if (bad) { bad(); } };
+        x.send();
+    },
+    _load: function () {
+        var self = this, k = 0;
+        if (this._loading) { return; }
+        this._loading = true;
+        var next = function () {
+            if (k >= self.BASES.length) { return; }
+            var b = self.BASES[k++];
+            self._get(b + 'index.json?v=' + (typeof BUILDNO !== 'undefined' ? BUILDNO : ''), 'json', function (j) {
+                if (typeof j === 'string') { try { j = JSON.parse(j); } catch (e) { next(); return; } }
+                self.base = b; self.idx = j; self.ready = true;
+                var id;
+                for (id in j.sfx) { if (j.sfx.hasOwnProperty(id)) { self._fetch(id, j.sfx[id].f, id.indexOf('siren') === 0 ? 'car' : self._group(id)); } }
+                for (id in j.voice) { if (j.voice.hasOwnProperty(id)) { self._fetch(id, j.voice[id].f, 'voice'); } }
+                /* beds decode when they are first wanted (they are big) */
+                SV.bus.emit('samples:ready', { sfx: Object.keys(j.sfx).length, amb: Object.keys(j.ambience).length });
+            }, next);
+        };
+        next();
+    },
+    _group: function (id) {
+        if (/^(pistol|revolver|shotgun|tommy|rifle)/.test(id)) { return 'gun'; }
+        if (/^hit_|^bullet/.test(id)) { return 'hit'; }
+        if (/^(punch|bodyfall|whoosh)/.test(id)) { return 'body'; }
+        if (/^(car_|tire_)/.test(id)) { return 'car'; }
+        if (/^ui_/.test(id)) { return 'ui'; }
+        return 'world';
+    },
+    _fetch: function (id, file, group, done) {
+        var self = this;
+        if (this.buf[id] || this._want[id]) { return; }
+        this._want[id] = true;
+        this._get(this.base + file, 'arraybuffer', function (ab) {
+            var ok = function (b) {
+                var i, ch, d, pk = 0, ss = 0, n = 0;
+                for (ch = 0; ch < b.numberOfChannels; ch++) {
+                    d = b.getChannelData(ch);
+                    for (i = 0; i < d.length; i += 4) { var v = d[i] < 0 ? -d[i] : d[i]; if (v > pk) { pk = v; } ss += d[i] * d[i]; n++; }
+                }
+                var rms = Math.sqrt(ss / Math.max(1, n));
+                b._k = group === 'amb' ? self.AMB_RMS / Math.max(1e-4, rms) : (self.PEAK[group] || 0.5) / Math.max(1e-3, pk);
+                b._k = Math.min(b._k, 8);
+                self.buf[id] = b;
+                if (done) { done(b); }
+            };
+            try {
+                var p = SFX.ctx.decodeAudioData(ab, ok, function () {});
+                if (p && p.then) { p.then(null, function () {}); }
+            } catch (e) { /* a browser that cannot decode mp3: stay procedural */ }
+        });
+    },
+
+    /* -------------------------------------------------------------- play - */
+    /* opts: pos, wet, ref, roll, range, gain, rate, jitter, dur, offset, fade, loop, dst */
+    play: function (id, opts) {
+        var b = this.buf[id];
+        if (!b || !SFX.ctx || !SFX.enabled) { return null; }
+        opts = opts || {};
+        var c = SFX.ctx, t = SFX._now();
+        var dst = opts.dst || SFX._out(opts.pos || null, { wet: opts.wet === undefined ? 0.3 : opts.wet, ref: opts.ref, roll: opts.roll, range: opts.range });
+        if (!dst) { return null; }
+        var s = c.createBufferSource(), g = c.createGain();
+        s.buffer = b;
+        var j = opts.jitter === undefined ? 0.05 : opts.jitter;
+        s.playbackRate.value = (opts.rate || 1) * (1 + (Math.random() * 2 - 1) * j);
+        var a = b._k * (opts.gain === undefined ? 1 : opts.gain) * (this.TRIM[id] || 1);
+        g.gain.setValueAtTime(a, t);
+        var off = opts.offset || 0;
+        if (opts.dur) {
+            var f = opts.fade || 0.12;
+            g.gain.setValueAtTime(a, t + Math.max(0, opts.dur - f));
+            g.gain.linearRampToValueAtTime(0.0001, t + opts.dur);
+        }
+        s.loop = !!opts.loop;
+        s.connect(g); g.connect(dst);
+        s.start(t, off);
+        if (opts.dur) { s.stop(t + opts.dur + 0.05); }
+        this._last[id] = t;
+        return { src: s, gain: g };
+    },
+    has: function (id) { return !!this.buf[id]; },
+    _cool: function (id, secs) { var t = SFX.ctx ? SFX.ctx.currentTime : 0; return this._last[id] !== undefined && t - this._last[id] < secs; },
+
+    /* ---------------------------------------------------- SFX replacement - */
+    _wrap: function () {
+        var S = SFX, self = this, orig = {};
+        var over = function (name, fn) {
+            orig[name] = S[name];
+            S[name] = function () {
+                if (self.ready && S.ctx && S.enabled && fn.apply(self, arguments) === true) { return; }
+                return orig[name].apply(S, arguments);
+            };
+        };
+        this._orig = orig;
+        over('gunshot', function (d) {
+            var w = (d && d.weapon) || 'colt45', id = this.GUN[w];
+            if (!id || !this.has(id)) { return false; }
+            var t = S._now();
+            if (t - S._lastShot < 0.03) { return true; }
+            S._lastShot = t;
+            var mine = d && d.by === 'player';
+            /* the shotgun's recording racks the pump after the blast; NPC shots and quick follow-ups get the blast only */
+            var dur = (w === 'model12' && !mine) ? 0.9 : undefined;
+            return !!this.play(id, { pos: mine ? null : (d && d.pos), wet: 0.6, ref: 6, roll: 0.8, range: 400, jitter: 0.04, dur: dur, fade: 0.25 });
+        });
+        over('flyby', function (d) {
+            if (!this.has('bullet_flyby')) { return false; }
+            var a = Math.max(0.25, 1 - (d && d.miss || 1) / 3);
+            return !!this.play('bullet_flyby', { gain: a, wet: 0.15, jitter: 0.1 });
+        });
+        over('impact', function (d) {
+            var m = (d && d.material) || 'concrete';
+            var id = m === 'flesh' ? 'hit_body' : m === 'metal' ? 'hit_metal' : m === 'wood' ? 'hit_wood'
+                   : (m === 'concrete' || m === 'brick' || m === 'plaster' || m === 'stone') ? 'hit_brick' : null;
+            if (!id || !this.has(id)) { return false; }
+            return !!this.play(id, { pos: d && d.point, wet: 0.35, ref: 2, range: 90, jitter: 0.08, gain: m === 'flesh' ? 1 : 0.8 });
+        });
+        over('punch', function (d) {
+            if (!this.has('punch')) { return false; }
+            return !!this.play('punch', { pos: d && d.pos, wet: 0.2, jitter: 0.08, gain: d && d.blocked ? 0.55 : 1 });
+        });
+        over('whoosh', function () { return this.has('whoosh') && !!this.play('whoosh', { wet: 0.05, jitter: 0.1, gain: 0.7 }); });
+        over('bodyfall', function (pos) { return this.has('bodyfall') && !!this.play('bodyfall', { pos: pos, wet: 0.25, jitter: 0.06 }); });
+        over('smash', function (pos, scale) { return this.has('glass_smash') && !!this.play('glass_smash', { pos: pos, wet: 0.45, ref: 3, gain: Math.min(1, scale || 1), jitter: 0.06 }); });
+        over('carDoor', function (pos) { return this.has('car_door') && !!this.play('car_door', { pos: pos || null, wet: 0.2, ref: 3, range: 70, jitter: 0.05 }); });
+        over('starter', function (hotwire) {
+            /* the engine voice takes over once it catches: play only the cranking */
+            var id = hotwire ? 'car_hotwire' : 'car_start';
+            if (!this.has(id)) { return false; }
+            return !!this.play(id, { wet: 0.1, jitter: 0.03, dur: hotwire ? 2.6 : 2.2, fade: 0.4, gain: 0.8 });
+        });
+        over('crash', function (d) {
+            if (!this.has('car_crash')) { return false; }
+            var a = SV.util.clamp((d && d.speed ? d.speed : 6) / 14, 0.2, 1);
+            return !!this.play('car_crash', { wet: 0.35, gain: a, jitter: 0.07, dur: 0.6 + a * 1.4, fade: 0.4 });
+        });
+        over('horn', function (d) {
+            if (!this.has('car_horn')) { return false; }
+            var v = null, i;
+            if (d && d.id && typeof Vehicles !== 'undefined') { for (i = 0; i < Vehicles.list.length; i++) { if (Vehicles.list[i].id === d.id) { v = Vehicles.list[i]; } } }
+            var len = (d && d.len) || (0.35 + Math.random() * 0.3);
+            return !!this.play('car_horn', { pos: v && v.driver !== 'player' ? v.pos : null, wet: 0.35, ref: 5, dur: len + 0.08, fade: 0.07, jitter: 0.06, gain: 0.7 });
+        });
+        over('blowout', function () { return this.has('tire_blowout') && !!this.play('tire_blowout', { wet: 0.4 }); });
+        over('whistle', function () {
+            if (!this.has('police_whistle')) { return false; }
+            if (this._cool('police_whistle', 3)) { return true; }
+            this.play('police_whistle', { wet: 0.5, gain: 0.7 });
+            /* the law shouts too, now and then */
+            var bark = Math.random() < 0.5 ? 'bark_cop_halt' : 'bark_cop_halt2';
+            if (this.has(bark) && !this._cool(bark, 12) && Math.random() < 0.6) {
+                var self2 = this; setTimeout(function () { self2.play(bark, { wet: 0.4, jitter: 0.02, gain: 0.8 }); }, 900);
+            }
+            return true;
+        });
+        over('register', function () { return this.has('cash_register') && !!this.play('cash_register', { wet: 0.3, gain: 0.7 }); });
+        over('splash', function (pos, size) {
+            size = size || 1;
+            var id = size >= 1 ? 'splash_big' : 'splash_small';
+            if (!this.has(id)) { return false; }
+            return !!this.play(id, { pos: pos || null, wet: 0.35, ref: 4 * size, range: 120, gain: Math.min(1, 0.5 + size * 0.4) });
+        });
+        over('menuMove', function () { return this.has('ui_move') && !!this.play('ui_move', { wet: 0, jitter: 0.02 }); });
+        over('menuConfirm', function () { return this.has('ui_confirm') && !!this.play('ui_confirm', { wet: 0.05, jitter: 0 }); });
+        over('foghorn', function () { return this.has('foghorn') && !!this.play('foghorn', { pos: { x: 520, y: 12, z: -300 }, wet: 1.0, ref: 80, roll: 0.5, range: 2400, jitter: 0.02 }); });
+        over('shipHorn', function () { return this.has('foghorn') && !!this.play('foghorn', { pos: { x: 60, y: 10, z: -320 }, wet: 1.0, ref: 60, roll: 0.5, range: 2000, rate: 1.12, jitter: 0.03 }); });
+        over('hurt', function () {
+            /* the procedural grunt stays; Vinny's voice now and then on top */
+            if (this.has('bark_vinny_hurt') && !this._cool('bark_vinny_hurt', 6) && Math.random() < 0.4) { this.play('bark_vinny_hurt', { wet: 0.1, jitter: 0.03, gain: 0.6 }); }
+            return false;
+        });
+        over('scream', function (pos, female, delay) {
+            var id = female ? 'bark_civ_scream' : 'bark_civ_run';
+            if (!this.has(id) || this._cool('bark_civ_scream', 9) || this._cool('bark_civ_run', 9) || Math.random() < 0.6) { return false; }
+            var self2 = this;
+            setTimeout(function () { self2.play(id, { pos: pos, wet: 0.4, ref: 4, range: 80, jitter: 0.04 }); }, Math.max(0, (delay || 0) * 1000));
+            return true;
+        });
+        /* beds ride on SFX.update: it has worked out the place, hour and weather */
+        var up = S.update;
+        S.update = function (dt) { up.call(S, dt); self._beds(dt); };
+    },
+
+    /* --------------------------------------------------------- ambience - */
+    _bed: function (id) {
+        var A = this._amb[id], self = this;
+        if (A) { return A; }
+        if (!this.idx || !this.idx.ambience[id]) { return null; }
+        A = this._amb[id] = { g: null, level: 0 };
+        this._fetch(id, this.idx.ambience[id].f, 'amb', function (b) {
+            var c = SFX.ctx, s = c.createBufferSource(), g = c.createGain();
+            s.buffer = b; s.loop = true;
+            /* start somewhere along the loop, so two beds never pulse together */
+            g.gain.value = 0;
+            s.connect(g); g.connect(SFX.busAmb);
+            s.start(c.currentTime, Math.random() * b.duration * 0.9);
+            A.g = g; A.k = b._k;
+        });
+        return A;
+    },
+    _set: function (id, v, t, tc) {
+        if (v <= 0.001 && !this._amb[id]) { return; }
+        var A = this._bed(id);
+        if (!A || !A.g) { return; }
+        A.level = v;
+        A.g.gain.setTargetAtTime(v * A.k, t, tc || 1.2);
+    },
+    _beds: function (dt) {
+        if (!this.ready || !this.idx || !SFX.ctx || typeof Player === 'undefined') { return; }
+        this._bedT = (this._bedT || 0) - dt;
+        if (this._bedT > 0) { return; }
+        this._bedT = 0.5;
+        var S = SFX, P = Player.pos, t = S.ctx.currentTime;
+        var d = Districts.at(P.x, P.z), style = d ? d.style : 'open';
+        var urban = (style === 'commercial' || style === 'civic' || style === 'rowhouse') ? 1 : style === 'industrial' ? 0.6 : 0.15;
+        var indoor = S.inShop ? 1 : 0, out = 1 - indoor;
+        var weather = (typeof Sky !== 'undefined') ? Sky.weather : 'clear';
+        var raining = weather === 'rain' ? 1 : 0;
+        var hr = (typeof Sky !== 'undefined' && Sky.DAY_LENGTH) ? (Sky.dayT / Sky.DAY_LENGTH) * 24 : 14;
+        var night = (hr > 20.5 || hr < 5.5) ? 1 : (hr > 19 ? (hr - 19) / 1.5 : (hr < 7 ? (7 - hr) / 1.5 : 0));
+        var coast = (typeof Ocean !== 'undefined' && City.BEACH) ? S._coastPoint(P) : null;
+        var sea = coast ? SV.util.clamp(1 - coast.d / 140, 0, 1) : 0;
+        var bay = SV.util.clamp(1 - Math.abs(P.z + 210) / 60, 0, 1);
+        if (typeof Ocean !== 'undefined' && Ocean._shapes && P.z < 340) { bay = Math.max(bay, SV.util.clamp(1 - Ocean._coastDist(P.x, P.z) / 50, 0, 1) * 0.7); }
+        var green = (style === 'house' || style === 'mansion' || style === 'stilt' || style === 'camp' || style === 'open' || style === 'farm') ? 1 : 0.25;
+        /* the midway is the Pleasure Pier, not the whole seawall */
+        var PR = City.PIER, resort = 0;
+        if (PR) { var px = Math.max(0, Math.abs(P.x - PR.x) - 20), pz = Math.max(0, PR.z0 - P.z, P.z - (PR.head ? PR.head[3] : PR.z1)); resort = SV.util.clamp(1 - Math.sqrt(px * px + pz * pz) / 70, 0, 1); }
+        var shop = S.inShop && S.inShop.kind ? String(S.inShop.kind) : '';
+        var casino = /casino|club|gamb/.test(shop) ? 1 : 0;
+        var talk = (typeof Missions !== 'undefined' && Missions.talking) ? 0.5 : 1;
+        var dryK = raining ? 0.45 : 1;
+        this._set('amb_harbour', bay * out * dryK * talk, t);
+        this._set('amb_downtown_day', urban * (1 - night) * out * dryK * (1 - bay * 0.6) * talk, t);
+        this._set('amb_downtown_night', urban * night * out * dryK * talk, t);
+        this._set('amb_beach', sea * out * (1 - bay * 0.5) * talk, t);
+        this._set('amb_midway', resort * (1 - night * 0.6) * out * dryK * talk * 0.8, t);
+        this._set('amb_country', green * (1 - urban) * (1 - night) * out * dryK * (1 - sea * 0.7) * talk * 0.8, t);
+        this._set('amb_country_night', green * (1 - urban * 0.7) * night * out * dryK * (1 - sea * 0.5) * talk * 0.8, t);
+        this._set('amb_rain', raining * (indoor ? 0.35 : 1) * talk, t, 2);
+        this._set('amb_casino', casino * talk, t, 0.4);
+        this._set('amb_room', indoor * (1 - casino) * 0.7 * talk, t, 0.4);
+        /* the procedural beds the recordings replace step back (the surf
+           stays: it breaks in time with the waves on screen) */
+        this._duck('city', [S.city, S.cityHi], this._live('amb_downtown_day') || this._live('amb_downtown_night') ? 0.3 : 1, t);
+        this._duck('rain', [S.rain, S.rainLo], this._live('amb_rain') ? 0.4 : 1, t);
+        this._duck('room', [S.room], this._live('amb_room') ? 0.4 : 1, t);
+        this._duck('lap', [S.lap], this._live('amb_harbour') ? 0.5 : 1, t);
+    },
+
+    _live: function (id) { var A = this._amb[id]; return !!(A && A.g && A.level > 0.05); },
+    /* a gain between a procedural bed and the ambience bus, made once */
+    _duck: function (name, beds, k, t) {
+        var D = this._ducks || (this._ducks = {}), i;
+        if (!D[name]) {
+            D[name] = SFX.ctx.createGain();
+            D[name].connect(SFX.busAmb);
+            for (i = 0; i < beds.length; i++) { if (beds[i] && beds[i].g) { beds[i].g.disconnect(); beds[i].g.connect(D[name]); } }
+        }
+        D[name].gain.setTargetAtTime(k, t, 1.5);
+    },
+
+    /* ------------------------------------------------------------ lines - */
+    _line: function (who, text) {
+        if (this._voice) { try { this._voice.gain.gain.setTargetAtTime(0.0001, SFX.ctx.currentTime, 0.05); this._voice.src.stop(SFX.ctx.currentTime + 0.3); } catch (e) {} this._voice = null; }
+        if (!this.ready || !this.idx || !this.idx.lines || !text || !SFX.ctx) { return; }
+        who = String(who || '').replace(/\s*\u260e\s*$/, '').trim();
+        var key = who + '|' + text;
+        var f = this.idx.lines[key];
+        if (!f) { return; }
+        var self = this, id = 'line:' + f;
+        var go = function () { if (self._lineKey === key) { self._voice = self.play(id, { wet: 0.08, jitter: 0, gain: 1 }); } };
+        this._lineKey = key;
+        if (this.buf[id]) { go(); } else { this._want[id] = false; this._fetch(id, f, 'voice', go); }
+    }
+};
+SV.registerModule('samples', Samples);
+
 
 /* ------------------------------------------------------------------ stunt jumps ---
    v258: plank ramps on oil drums out where the land is open - the kind of thing the
