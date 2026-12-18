@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v354';
+SV.BUILDNO = 'v355';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -14568,13 +14568,15 @@ var Tex = {
                 .replace('#include <common>', '#include <common>\n' +
                     (opts.attr ? 'attribute float aTex;\n' : '') +
                     'uniform float txTop; uniform float txSide;\n' +
-                    'varying vec3 vTxW; varying vec3 vTxN; varying float vTxL;\n')
+                    'varying vec3 vTxW; varying vec3 vTxN; varying float vTxL;\n' + (opts.local ? 'varying vec3 vTxO; varying vec3 vTxNO;\n' : ''))
                 .replace('#include <begin_vertex>', '#include <begin_vertex>\n' +
                     '{ vec4 tw = vec4(transformed, 1.0);\n' +
                     '#ifdef USE_INSTANCING\n tw = instanceMatrix * tw;\n#endif\n' +
+                    (opts.local ? ' vTxO = tw.xyz;\n' : '') +
                     ' tw = modelMatrix * tw; vTxW = tw.xyz;\n' +
                     ' vec3 tn = objectNormal;\n' +
                     '#ifdef USE_INSTANCING\n tn = mat3(instanceMatrix) * tn;\n#endif\n' +
+                    (opts.local ? ' vTxNO = normalize(tn);\n' : '') +
                     ' vTxN = normalize(mat3(modelMatrix) * tn);\n' +
                     (opts.attr ? ' vTxL = aTex;\n' : ' vTxL = abs(vTxN.y) > 0.7 ? txTop : txSide;\n') +
                     '}\n');
@@ -14582,7 +14584,7 @@ var Tex = {
                 .replace('#include <common>', 'precision highp sampler2DArray;\n#include <common>\n' +
                     'uniform sampler2DArray txArr; uniform float txScale[18]; uniform float txGain[18]; uniform float txNight;\n' +
                     'uniform vec4 txRooms[12]; uniform float txRoomL[12]; uniform vec4 txShops[32];\n' +
-                    'varying vec3 vTxW; varying vec3 vTxN; varying float vTxL;\n' +
+                    'varying vec3 vTxW; varying vec3 vTxN; varying float vTxL;\n' + (opts.local ? 'varying vec3 vTxO; varying vec3 vTxNO;\n' : '') +
                     /* v227: noise range - layer 13 * gain spans 0.78..0.95 (median 0.867); txN maps it to 0..1 */
                     'float txN(float r) { return clamp((r - 0.78) / 0.17, 0.0, 1.0); }\n')
                 /* v245: a room with its lights on - x0, z0, x1, z1 boxes from Properties.ROOMS */
@@ -14597,8 +14599,9 @@ var Tex = {
                 .replace('#include <color_fragment>', '#include <color_fragment>\n' +
                     '{ float L = floor(vTxL + 0.5);\n' +
                     '  if (L > 0.5) {\n' +
-                    '   int li = int(L); vec3 an = abs(vTxN); float s = txScale[li];\n' +
-                    '   vec2 uv = an.y > an.x && an.y > an.z ? vTxW.xz : (an.x > an.z ? vec2(vTxW.z, vTxW.y) : vTxW.xy);\n' +
+                    '   int li = int(L); vec3 an = abs(' + (opts.local ? 'vTxNO' : 'vTxN') + '); float s = txScale[li];\n' +
+                    (opts.local ? '   vec2 uv = an.y > an.x && an.y > an.z ? vTxO.xz : (an.x > an.z ? vec2(vTxO.z, vTxO.y) : vTxO.xy);\n'
+                                : '   vec2 uv = an.y > an.x && an.y > an.z ? vTxW.xz : (an.x > an.z ? vec2(vTxW.z, vTxW.y) : vTxW.xy);\n') +
                     '   vec3 t = texture(txArr, vec3(uv * s, L)).rgb * txGain[li];\n' +
                     /* one big, slow grime pass over everything breaks the tiling */
                     /* v208: sand - ripples the wind lays across the beach, bent by a slow noise, and broad drifts of paler and
@@ -14677,9 +14680,9 @@ var Tex = {
                     '   float m = txN(texture(txArr, vec3(uv * 0.031, 13.0)).r * txGain[13]);\n' +
                     '   t *= mix(0.9, 1.18, m);\n' +
                     /* dirt splashed up the bottom of every wall */
-                    '   if (an.y < 0.5) { t *= mix(0.66, 1.0, smoothstep(0.0, 2.4, vTxW.y)); }\n' +
+                    (opts.local ? '' : '   if (an.y < 0.5) { t *= mix(0.66, 1.0, smoothstep(0.0, 2.4, vTxW.y)); }\n') +
                     /* rain streaks down every wall, salt damp at the foot, stains on flat roofs (v99) */
-                    '   bool bld = li != 8 && li != 9 && li != 10 && li != 16 && li != 17;\n' +
+                    (opts.local ? '   bool bld = false;\n' : '   bool bld = li != 8 && li != 9 && li != 10 && li != 16 && li != 17;\n') +
                     '   if (bld && an.y < 0.5) {\n' +
                     /* runs start under each storey line (sills and ledges, ~3.2m) and fade down, in
                        random 40cm columns, on patchy stretches of each facade */
@@ -14749,7 +14752,7 @@ var Tex = {
                     '  vec2 q = mod(floor(gl_FragCoord.xy), 4.0);\n' +
                     '  gl_FragColor.rgb += (BY[int(q.x + q.y * 4.0)] / 16.0 - 0.47) / 40.0; }\n');
         };
-        mat.customProgramCacheKey = function () { return 'tex' + (opts.attr ? 'A' : 'U'); };
+        mat.customProgramCacheKey = function () { return 'tex' + (opts.attr ? 'A' : 'U') + (opts.local ? 'L' : ''); };
         mat.needsUpdate = true;
         return mat;
     },
@@ -14848,6 +14851,43 @@ var Tex = {
     },
 
     /* the same guess for a live material that has only a colour */
+    /* v355: vertex-coloured merges - landmark kits, boats, furniture, props - take a layer per vertex from its colour,
+       mapped in object space so whatever moves carries its texture. Shared materials are patched once. */
+    autoVC: function (m, interior) {
+        if (Tex._noAuto || !m || !m.isMesh || !m.geometry || (/[?&]flat/).test(window.location.search)) { return; }
+        var mat = m.material, g = m.geometry;
+        if (!mat || Array.isArray(mat) || !mat.vertexColors || mat.map || mat.transparent) { return; }
+        if (!(mat.isMeshLambertMaterial || mat.isMeshPhongMaterial || mat.isMeshStandardMaterial)) { return; }
+        if (g.attributes.aTex || !g.attributes.color) { return; }
+        if (mat.userData.tex && !mat.userData.txAuto) { return; }
+        if (!mat.userData.tex && mat.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) { return; }
+        if (!this.build()) { return; }
+        var c = g.attributes.color, n = c.count, a = new Float32Array(n), L = this.L, col = this._avC || (this._avC = new THREE.Color()), h = {}, i;
+        for (i = 0; i < n; i++) {
+            col.setRGB(c.getX(i), c.getY(i), c.getZ(i)); col.getHSL(h);
+            a[i] = h.l < 0.07 ? 0                                                         /* black: glass, tyres, gaps */
+                 : (h.h > 0.18 && h.h < 0.38 && h.s > 0.2 && h.l < 0.32) ? L.leaf      /* hedges, planters (not copper or painted green) */
+                 : (h.h > 0.02 && h.h < 0.15 && h.s > 0.15 && h.l < 0.55) ? L.planks   /* wood */
+                 : (h.s < 0.1) ? (h.l < 0.22 ? L.metal : h.l < 0.6 ? L.concrete : L.stucco)
+                 : (interior ? L.stucco : L.metal);                                     /* paint: cloth indoors, painted steel and boards out */
+        }
+        g.setAttribute('aTex', new THREE.BufferAttribute(a, 1));
+        if (!mat.userData.tex) { this.patch(mat, 0, 0, { attr: true, local: true }); mat.userData.txAuto = true; }
+    },
+    /* v355: plain-colour leftovers the colour guess skips (decals with a depth offset) */
+    lateFlat: function (root) {
+        var self = this, L = this.L, done = 0;
+        if (!root || !this.build() || (/[?&]flat/).test(window.location.search)) { return 0; }
+        var want = { 0xb3aa98: L.stone, 0xbab39e: L.concrete };
+        root.traverse(function (o) {
+            var mt = o.isMesh && o.material;
+            if (!mt || Array.isArray(mt) || mt.userData.tex || mt.map || mt.vertexColors || !mt.color) { return; }
+            if (mt.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) { return; }
+            var k = want[mt.color.getHex()];
+            if (k) { self.patch(mt, k, k); done++; }
+        });
+        return done;
+    },
     patchByColour: function (mat, surf) {
         if (!mat || mat.userData.tex || mat.transparent || mat.map) { return; }
         if (mat.polygonOffset) { return; }   /* v190: road paint - paint laid on the road (offset to win the depth test) took the guess for a 10x12m box: roof on top, stucco round it - lines like jointed planks */
@@ -14858,6 +14898,17 @@ var Tex = {
     }
 };
 
+
+/* v355: every merge offers itself to Tex.autoVC */
+(function () {
+    var MG = SV.util.mergeGroup;
+    SV.util.mergeGroup = function (g, mat) {
+        var m = MG.apply(this, arguments);
+        try { if (m) { Tex.autoVC(m, typeof Interiors !== 'undefined' && mat && mat === Interiors._furnMat); } } catch (e) { /* stay flat */ }
+        return m;
+    };
+    SV.bus.on('world:baked', function () { try { Tex.lateFlat(World.scene); } catch (e) { /* stay flat */ } });
+})();
 
 /* ===== 20_world.js ===== */
 /* ==========================================================================
@@ -37579,7 +37630,9 @@ var Landmarks = {
         Tex.patch(m.material, 0, 0, { attr: true });
     },
     _weld: function (g, solids, cull) {
+        Tex._noAuto = true;
         var m = SV.util.mergeGroup(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide }));
+        Tex._noAuto = false;
         if (!m) { return null; }
         this._weldTex(m);
         World.scene.add(g);
