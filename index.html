@@ -1309,6 +1309,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
         <div class="mi sel" data-act="new"><span>NEW GAME</span></div>
         <div class="mi" data-act="options"><span>CONTROLS</span></div>
         <div class="mi" data-act="credits"><span>CREDITS</span></div>
+        <div class="mi" data-act="trailer"><span>WATCH THE TRAILER</span></div>
       </div>
       <div id="menuSub"></div>
     </div>
@@ -12619,7 +12620,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v367';
+SV.BUILDNO = 'v368';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -53909,7 +53910,7 @@ var UI = {
        where CONTROLS and CREDITS live, so the front page stays a front page.
        ---------------------------------------------------------------------- */
     menuIndex: 0,
-    MENU: ['continue', 'new', 'options', 'credits'],
+    MENU: ['continue', 'new', 'options', 'credits', 'trailer'],
 
     initMenu: function () {
         if (!this.el.menuList) { return; }
@@ -54082,6 +54083,12 @@ var UI = {
     menuActivate: function () {
         var what = this.MENU[this.menuIndex];
         if (!this._usable(this.menuIndex)) { return; }
+        if (what === 'trailer' && typeof Trailer !== 'undefined') {   /* v368 */
+            if (typeof MenuMusic !== 'undefined') { MenuMusic.confirm(); }
+            Trailer.pending = true;
+            SV.bus.emit('game:start', {});
+            return;
+        }
         if (what === 'continue' || what === 'new') {
             if (typeof MenuMusic !== 'undefined') { MenuMusic.confirm(); }
             SV.bus.emit('game:start', {});
@@ -66172,7 +66179,7 @@ var Intro = {
         this.shot = 0;
         this._pals = null; this._waited = 0;
         this._done = done || null;
-        try { this._shots = this._shotList().concat(this._landing()); } catch (eShots) { this._shots = null; }
+        try { this._shots = this._override ? this._override.slice() : this._shotList().concat(this._landing()); } catch (eShots) { this._shots = null; }
         /* if the film cannot be built, never strand the player on a dead
            street: hand straight over to the game */
         if (!this._shots || !this._shots.length) {
@@ -66307,6 +66314,7 @@ var Intro = {
         /* a car driven by the script */
         if (s.car) { this._takeCar(s.car); }
         else if (this._car && s.keep) { this._car.frozen = true; }
+        if (this._hooks) { this._hooks.begin(s, this.shot); }   /* v368: the trailer */
     },
     _endShot: function () {
         var i;
@@ -66397,6 +66405,7 @@ var Intro = {
         this.camera.position.copy(this._pos);
         this._look.set(SV.util.lerp(s.look[0], lt[0], e), SV.util.lerp(s.look[1], lt[1], e), SV.util.lerp(s.look[2], lt[2], e));
         this.camera.lookAt(this._look);
+        if (this._hooks) { this._hooks.tick(dt, s, k, e); }   /* v368 */
         /* keep the clock where the shot wants it */
         if (s.time !== undefined) { Sky.dayT = Sky.DAY_LENGTH * s.time; }
 
@@ -66476,6 +66485,700 @@ var Intro = {
 };
 
 SV.registerModule('intro', Intro);
+/* ===== 29v_trailer.js ===== */
+/* ==========================================================================
+   SALT AND VELVET - the trailer (v368)
+   Two minutes cut the way the big crime-picture trailers are cut: a quiet
+   open on the island with a man remembering his father, the families one
+   face at a time, a black card, and then the war in hard cuts on the drum -
+   a Thompson on the wharf, a cruiser on the seawall, a gym on fire, a car
+   that goes up - until it all stops dead, one line on black, and the title
+   lands on the brass.
+   It runs on the live world through the opening film's machinery (Intro),
+   so the cars are real cars, the rain is the weather and the people are the
+   people you meet. It is drawn to its own 1920x1080 canvas - letterbox,
+   grade, grain and type - and that canvas is recorded with the score and the
+   game's own sound, so S at the end saves exactly what you watched.
+   The score is written here, played live in Web Audio: a low string drone,
+   a piano figure in D minor, pads, a spiccato ostinato, drums on the cuts,
+   a riser, silence, and a braam under the title. Original, like the rest.
+   Picked from the title menu: WATCH THE TRAILER. Nothing it does is saved.
+   ========================================================================== */
+var Trailer = {
+    playing: false, pending: false, session: false,
+    W: 1920, H: 1080, BAR: 0.128,
+    _s: null, _t: 0, _hold: 1, _prevHard: false, _dip: 0, _flash: 0, _kick: 0,
+    _cars: [], _men: [], _fx: [], _fires: [], _rounds: [], _txt: null,
+
+    LOOK: {
+        film:  'saturate(0.86) contrast(1.12) sepia(0.14) brightness(0.97)',
+        warm:  'saturate(1.05) contrast(1.1) sepia(0.28) brightness(1.0)',
+        night: 'saturate(0.9) contrast(1.16) brightness(0.98)',
+        cold:  'saturate(0.6) contrast(1.22) brightness(0.94)',
+        bw:    'grayscale(1) contrast(1.3) brightness(0.92)'
+    },
+
+    /* ------------------------------------------------------------ the cut -- */
+    _shots: function () {
+        var M = (typeof Missions !== 'undefined' && Missions.CAST) ? Missions.CAST : {};
+        var cp = function (k) { return M[k] ? M[k].pal : {}; };
+        var CL = function (x, z, r) { return (typeof Missions !== 'undefined' && Missions._clear) ? Missions._clear(x, z, r || 2.5) : [x, z]; };
+        var Q = (typeof Missions !== 'undefined' && Missions._roadPt) ? Missions._roadPt(24, -200) : [24, -200];
+        var q = function (dx, y, dz) { return [Q[0] + dx, y, Q[1] + dz]; };
+        var qp = function (dx, dz) { return [Q[0] + dx, Q[1] + dz]; };
+        var gun = (typeof Intro !== 'undefined' && Intro.PAL) ? Intro.PAL.gun : {};
+        var person = function (P, cast, cam, o) {
+            cast.forEach(function (c) { c.at = [P[0] + c.off[0], P[1] + c.off[1]]; c.face = c.face || [P[0] + 5, P[1] - 5]; });
+            cam = cam || [3.4, -3.2, 2.5, -2.35];
+            var s = { cast: cast, from: [P[0] + cam[0], 1.72, P[1] + cam[1]], to: [P[0] + cam[2], 1.6, P[1] + cam[3]], look: [P[0], 1.35, P[1]] };
+            for (var k in o) { s[k] = o[k]; }
+            return s;
+        };
+        var don = { name: 'DON SALVATORE', pal: cp('salvatore'), at: [288.0, -58.5], face: [288.6, -52], pose: 'seated' };
+        var donHeavy = { name: '', pal: cp('heavy'), at: [286.3, -59.6], face: [290.4, -53], pose: 'arms' };
+        var V = qp(6, 1.6), VF = qp(-6, 1.6);
+        var S = [];
+
+        /* ---------------- I. the island ---------------- */
+        S.push({ black: 1, hold: 3.2, time: 0.265, weather: 'clear', from: [560, 70, 720], look: [120, 8, 330], cue: 'drone' });
+        S.push({ time: 0.265, weather: 'clear', hold: 7.5, look_: 'warm', from: [560, 70, 720], to: [400, 48, 575], look: [120, 8, 330], lookTo: [180, 8, 380],
+                 cue: 'pianoA', line: 'My father used to say the Gulf gives a man everything he has.' });
+        S.push({ time: 0.29, hold: 5.5, look_: 'warm', from: [336, 3.2, 402], to: [326, 2.8, 414], look: [262, 7, 482], cue: 'padDm',
+                 line: 'Work. A house. A family.' });
+        S.push({ time: 0.9, hold: 5.5, look_: 'night', from: [-236, 0.7, 3.2], to: [-226, 0.8, 3.2], look: [-150, 3.2, 0.5],
+                 cars: [{ path: [[-206, 2.6], [-110, 2.6]], dur: 6.5 }], cue: 'padBb',
+                 line: 'And men who will tell you what it all costs.' });
+        S.push({ black: 1, hold: 3.4, time: 0.32, from: [289.6, 1.55, -54.3], look: [287.9, 1.05, -58.5], card: ['GULF COAST, TEXAS', 'PORT HALCYON \u00b7 1959'], hit: 'soft' });
+
+        /* ---------------- II. the families ---------------- */
+        S.push({ time: 0.735, look_: 'warm', hold: 5.6, from: [289.6, 1.55, -54.3], to: [289.2, 1.48, -55.0], look: [287.9, 1.05, -58.5],
+                 cast: [don, donHeavy], cue: 'padGm', line: 'Don Salvatore owned the docks.' });
+        S.push(person(CL(-192, 56, 3.2), [{ name: 'JACK MALDERA', pal: cp('maldera'), off: [0, 0] }, { name: '', pal: cp('heavy'), off: [-1.5, -0.3], pose: 'arms' }],
+                      null, { time: 0.36, hold: 4.6, cue: 'padDm', line: 'Jack Maldera owned the Strand.' }));
+        S.push(person([236, 116], [{ name: 'DETECTIVE RILEY', pal: cp('riley'), off: [0, 0], pose: 'arms' }],
+                      null, { time: 0.38, hold: 4.8, cue: 'padA', line: 'Everybody else owned a cop. Except one.' }));
+        S.push({ look_: 'bw', time: 0.93, weather: 'rain', hold: 6.4, from: q(36, 1.3, 5.5), to: q(18, 1.55, 5), look: q(14, 1.4, -1), lookTo: q(2, 1.4, -1),
+                 walkers: [{ key: 'tommaso', pal: (Intro.PAL || {}).tommaso, path: [qp(26, -1.5), qp(2, -1.5)], speed: 1.35 }],
+                 cue: 'pianoB', line: 'Sixteen years ago, somebody put my father in the water.' });
+        S.push({ black: 1, hold: 3.0, time: 0.42, weather: 'clear', from: [-628, 1.3, -40.5], look: [-720, 2.2, -36], card: ['', 'NOBODY SAW ANYTHING'], hit: 'soft' });
+
+        /* ---------------- III. the favour ---------------- */
+        S.push({ time: 0.42, weather: 'clear', hold: 6.0, from: [-628, 1.3, -40.5], to: [-631, 1.15, -41], look: [-700, 2.2, -36.5], lookTo: [-662, 2.0, -37.5],
+                 car: { path: [[-722, -36], [-646, -36]], dur: 6.4, spec: 'titan' }, cue: 'pulse1',
+                 line: 'I came home to bury it. The island had other plans.' });
+        S.push(person(CL(0, 386, 2.5), [{ name: 'ROSALIE BEVILACQUA', pal: cp('rosalie'), off: [0, 0] }],
+                      [2.6, -2.2, 1.9, -1.6], { time: 0.71, hold: 4.6, look_: 'warm', cue: 'padBb', who: 'ROSALIE', line: 'You were always going to come back, Vinny.' }));
+        S.push({ time: 0.735, look_: 'warm', hold: 4.6, from: [288.95, 1.32, -56.1], to: [288.7, 1.3, -56.5], look: [288.0, 1.18, -58.5], fov: 34,
+                 cast: [don, donHeavy], cue: 'padGm', who: 'DON SALVATORE', line: 'One favour. Then you are free.' });
+        S.push({ black: 1, hold: 2.3, time: 0.9, from: [-236, 0.7, 3.2], look: [-150, 3.2, 0.5], card: ['', 'ON THIS ISLAND'], hit: 'mid' });
+        S.push({ time: 0.9, hold: 2.8, look_: 'night', hard: true, from: [-178, 0.45, 5.2], to: [-176, 0.45, 5.2], look: [-140, 1.0, -2.5], fov: 38,
+                 cars: [{ path: [[-120, -2.6], [-230, -2.6]], dur: 3.4 }], cue: 'padA' });
+        S.push({ black: 1, hold: 2.3, time: 0.9, from: [-236, 0.7, 3.2], look: [-150, 3.2, 0.5], card: ['', 'NOBODY IS FREE'], hit: 'big', cue: 'pulse2' });
+
+        /* ---------------- IV. the war: hard cuts on the drum ---------------- */
+        S.push({ look_: 'cold', time: 0.93, weather: 'rain', hold: 2.8, hard: true, hit: 'mid', fov: 40,
+                 from: q(1.9, 1.2, 1.7), to: q(1.5, 1.2, 1.55), look: q(-5, 1.35, -1.0),
+                 men: [{ at: qp(-4, -1.5), face: qp(12, 2), pal: gun }, { at: qp(-6.5, -0.4), face: qp(12, 2), pal: gun }],
+                 ev: [{ t: 0.35, fn: 'fire', i: 0, n: 7 }, { t: 0.75, fn: 'fire', i: 1, n: 5 }, { t: 1.7, fn: 'fire', i: 0, n: 6 }] });
+        S.push({ look_: 'film', time: 0.765, hold: 2.6, hard: true, hit: 'mid', from: [-150, 0.8, 291.5], look: [-200, 1, 297.5], track: 0, fov: 44,
+                 cars: [{ path: [[-235, 297.6], [-40, 297.6]], dur: 5.6, spec: 'marchetti' }, { path: [[-260, 297.6], [-65, 297.6]], dur: 5.6, police: true }] });
+        S.push({ look_: 'film', time: 0.77, hold: 3.0, hard: true, hit: 'mid', fov: 56, shake: 0.7,
+                 cars: [{ path: [[-150, 297.6], [60, 297.6]], dur: 6.0, spec: 'marchetti' }, { path: [[-172, 297.6], [38, 297.6]], dur: 6.0, police: true }],
+                 chase: { car: 1, off: [0.9, 1.55, -7.2], look: [0, 1.1, 18] }, from: [0, 0, 0], look: [0, 0, 1] });
+        S.push({ look_: 'night', time: 0.92, weather: 'clear', hold: 2.8, hard: true, hit: 'mid', from: [-150, 1.5, -10], to: [-146, 1.5, -10], look: [-140, 5, 26], fov: 46,
+                 fire: [-140, 26, 14] });
+        S.push({ look_: 'night', time: 0.9, hold: 3.4, hard: true, hit: 'mid', from: [40, 1.3, -193.5], to: [41, 1.3, -193.5], look: [60, 1.0, -203.5], fov: 44,
+                 cars: [{ path: [[60, -203.5], [60.01, -203.5]], dur: 0.1, spec: 'corwin' }],
+                 ev: [{ t: 1.15, fn: 'boom', i: 0 }] });
+        S.push({ look_: 'warm', time: 0.9, hold: 2.5, hard: true, hit: 'mid', from: [-162, 2.1, 462], to: [-158.5, 1.95, 463.5], look: [-146, 1.0, 479], fov: 48,
+                 line: 'Everybody pays.' , who: 'JACK MALDERA' });
+        S.push(person([236, 116], [{ name: 'DETECTIVE RILEY', pal: cp('riley'), off: [0, 0], pose: 'arms' }],
+                      [1.9, 1.6, 1.4, 1.2], { time: 0.8, hold: 2.2, hard: true, hit: 'mid', fov: 38 }));
+        S.push({ look_: 'cold', time: 0.93, weather: 'rain', hold: 3.8, hard: true, hit: 'big', cue: 'riser',
+                 vinny: { at: V, face: VF }, orbit: { c: [V[0], 1.45, V[1]], r: 3.0, h: 0.15, a0: 0.4, a1: 1.5 }, fov: 42 });
+        S.push({ look_: 'cold', time: 0.93, weather: 'rain', hold: 1.3, hard: true, hit: 'mid', fov: 28,
+                 from: q(-1.2, 1.4, 1.2), look: q(-4, 1.35, -1.5),
+                 men: [{ at: qp(-4, -1.5), face: qp(12, 2), pal: gun }], ev: [{ t: 0.1, fn: 'fire', i: 0, n: 9 }] });
+        S.push({ look_: 'night', time: 0.88, hold: 1.3, hard: true, hit: 'mid', fov: 34, shake: 0.5,
+                 cars: [{ path: [[-60, 297.6], [-59.9, 297.6]], dur: 0.1, police: true }], from: [-63.5, 1.1, 294.2], look: [-60, 1.4, 297.6] });
+        S.push({ look_: 'cold', time: 0.93, weather: 'rain', hold: 1.6, hard: true, hit: 'mid', fov: 30, vinny: { at: V, face: VF },
+                 from: [V[0] - 1.9, 1.72, V[1] + 0.6], to: [V[0] - 1.7, 1.72, V[1] + 0.52], look: [V[0], 1.7, V[1]] });
+        S.push({ look_: 'cold', time: 0.93, weather: 'rain', hold: 4.6, hard: true, hit: 'big',
+                 vinny: { at: V, face: VF }, from: [V[0] + 1.5, 1.7, V[1] + 3.2], to: [V[0] - 30, 62, V[1] + 70], look: [V[0], 1.4, V[1]], lookTo: [V[0] + 20, 0, V[1] - 40], fov: 46 });
+
+        /* ---------------- V. silence, the line, the title ---------------- */
+        S.push({ black: 1, hold: 2.4, time: 0.93, from: [0, 50, 0], look: [0, 0, 1], cue: 'silence', line: 'And one day, it sends him the bill.', lineAt: 0.35 });
+        S.push({ black: 1, hold: 6.6, time: 0.93, weather: 'clear', from: [0, 50, 0], look: [0, 0, 1], cue: 'braam', logo: ['PORT HALCYON \u00b7 1959', 'SALT AND VELVET'] });
+        S.push({ time: 0.78, hold: 4.4, look_: 'warm', from: [289.4, 1.4, -55.0], to: [289.1, 1.36, -55.5], look: [288.0, 1.12, -58.5], fov: 38,
+                 cast: [don, donHeavy], cue: 'sting', who: 'DON SALVATORE', line: 'Sit down, Vincenzo. You look hungry.' });
+        S.push({ black: 1, hold: 4.6, time: 0.4, from: [0, 50, 0], look: [0, 0, 1], cue: 'outro', card: ['A GULF COAST CRIME STORY', 'NOW PLAYING'] });
+        return S;
+    },
+
+    /* ------------------------------------------------------------ running -- */
+    run: function (orig) {
+        var self = this;
+        this.playing = true; this.session = true; this._ending = false;
+        try { if (typeof Theme !== 'undefined') { Theme.stop(0.4); } } catch (e) { }
+        try { if (typeof MenuMusic !== 'undefined') { MenuMusic.stop(0.4); } } catch (e) { }
+        if (typeof Player !== 'undefined') { Player.controlLock = true; }
+        this._canvas();
+        this.Score.init();
+        this._recStart();
+        Intro._override = this._shots();
+        Intro._override.forEach(function (sh) {   /* orbit and chase shots place their own camera; Intro still wants a from and a look */
+            if (!sh.from) { sh.from = sh.orbit ? [sh.orbit.c[0] + sh.orbit.r, sh.orbit.c[1], sh.orbit.c[2]] : [0, 50, 0]; }
+            if (!sh.look) { sh.look = sh.orbit ? sh.orbit.c.slice() : [0, 0, 1]; }
+        });
+        Intro._hooks = this;
+        try { if (typeof KyndPeople !== 'undefined' && KyndPeople.ready) { Intro._override.forEach(function (sh) { (sh.men || []).concat(sh.cast || []).forEach(function (m) { KyndPeople.ready(m.pal || {}); }); }); } } catch (e) { }
+        return orig.call(Intro, function () { self._finish(); });
+    },
+    _finish: function () {
+        var self = this;
+        Intro._override = null; Intro._hooks = null;
+        this._clean(true);
+        if (typeof Player !== 'undefined') { Player.controlLock = true; }
+        this.Score.cut(0.6);
+        this._ending = true; this._endT = 0; this._last = performance.now();
+        var loop = function () {
+            if (!self._ending) { return; }
+            var n = performance.now(); self._endT += (n - self._last) / 1000; self._last = n;
+            self._drawEnd();
+            if (self._endT > 1.6 && self._rec && self._rec.state === 'recording') { self._rec.stop(); }
+            requestAnimationFrame(loop);
+        };
+        requestAnimationFrame(loop);
+        if (!this._keys) {
+            this._keys = function (e) {
+                if (!self._ending || self._endT < 0.8) { return; }
+                var k = (e.key || '').toLowerCase();
+                if (k === 's') { e.preventDefault(); e.stopPropagation(); self._save(); }
+                else if (k === 'enter' || k === 'escape' || k === ' ') { e.preventDefault(); e.stopPropagation(); self._ending = false; location.reload(); }
+            };
+            document.addEventListener('keydown', this._keys, true);
+        }
+    },
+
+    /* Intro calls these: at the head of each shot, and every frame after the camera is placed */
+    begin: function (s, i) {
+        var prev = this._s;
+        this._prevHard = !!(prev && !prev.black) && !!s.hard;
+        if (!s.keep) { this._clean(false); }
+        this._s = s; this._t = 0; this._hold = s.hold;
+        if (!s.weather) { Sky.weather = 'clear'; Sky._weatherT = 9999; }
+        this._txt = (s.line || s.card || s.logo) ? { line: s.line || '', who: s.who || '', card: s.card || null, logo: s.logo || null, at: s.lineAt || 0.3 } : null;
+        /* Vinny only where the cut asks for him */
+        if (typeof Player !== 'undefined' && Player.rig && !Player.driving) {
+            Player.rig.root.visible = !!s.vinny;
+            if (s.vinny) {
+                var a = s.vinny.at, f = s.vinny.face;
+                Player.pos.set(a[0], World.groundY ? World.groundY(a[0], a[1]) : 0, a[1]); Player.vel.set(0, 0, 0);
+                Player.yaw = Math.atan2(f[0] - a[0], f[1] - a[1]);
+                Player.rig.root.position.copy(Player.pos); Player.rig.root.rotation.set(0, Player.yaw, 0);
+            }
+        }
+        var k;
+        for (k = 0; k < (s.cars || []).length; k++) { this._takeCar(s.cars[k]); }
+        for (k = 0; k < (s.men || []).length; k++) { this._man(s.men[k]); }
+        if (s.fire && typeof Blaze !== 'undefined') { try { this._fires.push(Blaze.onBuilding(s.fire[0], s.fire[1], s.fire[2])); } catch (e) { } }
+        this._fired = {};
+        /* the score: cues on the shot, a drum on the cut */
+        var cues = [].concat(s.cue || []);
+        for (k = 0; k < cues.length; k++) { this.Score.cue(cues[k], this._ahead(i)); }
+        if (s.hit) { this.Score.hit(s.hit); }
+    },
+    /* seconds from this shot's head to the next silence - how long the riser has */
+    _ahead: function (i) {
+        var S = Intro._shots || [], t = 0, j;
+        for (j = i; j < S.length; j++) { if (j > i && [].concat(S[j].cue || []).indexOf('silence') >= 0) { break; } t += S[j].hold; }
+        return t;
+    },
+    tick: function (dt, s, k, e) {
+        var cam = Intro.camera, U = SV.util;
+        this._t += dt;
+        var t = this._t, i;
+        /* the cars on their marks */
+        for (i = 0; i < this._cars.length; i++) { this._drive(this._cars[i], t, dt); }
+        /* camera moves the opening never needed */
+        if (s.orbit) {
+            var o = s.orbit, a = o.a0 + (o.a1 - o.a0) * k;
+            cam.position.set(o.c[0] + Math.sin(a) * o.r, o.c[1] + o.h, o.c[2] + Math.cos(a) * o.r);
+            cam.lookAt(o.c[0], o.c[1], o.c[2]);
+        }
+        if (s.chase && this._cars[s.chase.car]) {
+            var C = this._cars[s.chase.car].v, sy = Math.sin(C.yaw), cy = Math.cos(C.yaw), of = s.chase.off, lk = s.chase.look;
+            cam.position.set(C.pos.x + cy * of[0] + sy * of[2], of[1], C.pos.z - sy * of[0] + cy * of[2]);
+            cam.lookAt(C.pos.x + cy * lk[0] + sy * lk[2], lk[1], C.pos.z - sy * lk[0] + cy * lk[2]);
+        }
+        if (s.track !== undefined && this._cars[s.track]) {
+            var T = this._cars[s.track].v.pos;
+            cam.lookAt(T.x, 1.0, T.z);
+        }
+        if (s.fovTo) { cam.fov = U.lerp(s.fov || 50, s.fovTo, e); cam.updateProjectionMatrix(); }
+        /* a hand on the camera, and the kick of whatever just went off */
+        var A = (s.shake || 0.18) + this._kick * 2.2, ph = performance.now() / 1000;
+        if (A > 0) {
+            var n1 = Math.sin(ph * 1.7) * 0.6 + Math.sin(ph * 3.3 + 1) * 0.3 + Math.sin(ph * 7.1 + 2) * 0.1;
+            var n2 = Math.sin(ph * 1.3 + 4) * 0.6 + Math.sin(ph * 2.9 + 3) * 0.3 + Math.sin(ph * 6.7) * 0.1;
+            cam.rotateX(n1 * A * 0.006 + (Math.random() - 0.5) * this._kick * 0.05);
+            cam.rotateY(n2 * A * 0.006 + (Math.random() - 0.5) * this._kick * 0.05);
+        }
+        if (s.roll) { cam.rotateZ(s.roll); }
+        this._kick = Math.max(0, this._kick - dt * 1.8);
+        this._flash = Math.max(0, this._flash - dt * 2.4);
+        /* events on the shot's clock */
+        var ev = s.ev || [];
+        for (i = 0; i < ev.length; i++) {
+            if (this._fired[i] || t < ev[i].t) { continue; }
+            this._fired[i] = true;
+            if (ev[i].fn === 'fire') { for (var r = 0; r < ev[i].n; r++) { this._rounds.push({ at: t + r * 0.085, i: ev[i].i }); } }
+            else if (ev[i].fn === 'boom') { this._boom(ev[i].i); }
+        }
+        this._shoot(t);
+        this._men.forEach(function (m) { Actor.animate(m.rig, dt, 0, { aiming: true, drawn: true, pitch: 0 }); });
+        this._fxTick(dt);
+        /* in from black after a soft cut, out to black before one */
+        var dip = 0;
+        if (s.black) { dip = 1; }
+        else {
+            if (!this._prevHard && t < 0.35) { dip = 1 - t / 0.35; }
+            var nx = (Intro._shots || [])[Intro.shot + 1];
+            if (!(nx && nx.hard) && k > 0.93) { dip = Math.max(dip, (k - 0.93) / 0.07); }
+        }
+        this._dip = U.clamp(dip, 0, 1);
+    },
+
+    /* ------------------------------------------------------ cars and men -- */
+    _takeCar: function (c) {
+        var v = null, i, L = Vehicles.list, used = this._cars.map(function (q) { return q.v; });
+        var free = function (q) { return used.indexOf(q) < 0 && !q.unit && !(typeof Player !== 'undefined' && Player.vehicle === q); };
+        if (c.police) { for (i = 0; i < L.length && !v; i++) { if (L[i].livery && L[i].livery.police && free(L[i])) { v = L[i]; } } }
+        if (!v && c.spec) { for (i = 0; i < L.length && !v; i++) { if (L[i].traffic && L[i].spec === Vehicles.SPECS[c.spec] && !(L[i].livery && L[i].livery.police) && free(L[i])) { v = L[i]; } } }
+        if (!v) { for (i = 0; i < L.length && !v; i++) { if (L[i].traffic && !(L[i].livery && L[i].livery.police) && free(L[i])) { v = L[i]; } } }
+        if (!v) { return; }
+        v.dormant = false; v.root.visible = true; if (v.repair) { v.repair(); } v.driver = 'ai'; v.chase = true; v._hoodWant = 0; v.hoodOpen = 0;
+        v.lightMode = 1; v.siren = !!c.police;
+        this._cars.push({ v: v, c: c });
+    },
+    _drive: function (C, t, dt) {
+        var cp = C.c.path, cv = C.v, U = SV.util;
+        var ck = U.clamp(t / C.c.dur, 0, 1);
+        var cx = cp[0][0] + (cp[1][0] - cp[0][0]) * ck, cz = cp[0][1] + (cp[1][1] - cp[0][1]) * ck;
+        var dx = cp[1][0] - cp[0][0], dz = cp[1][1] - cp[0][1];
+        var sp = ck < 1 ? Math.sqrt(dx * dx + dz * dz) / C.c.dur : 0;
+        if (!C.dead) { cv.engineDead = false; cv.health = Math.max(cv.health, 80); }
+        cv.radiatorLeak = 0; cv.temp = 20; cv._hoodWant = 0; cv._trunkWant = 0;
+        cv.pos.set(cx, 0, cz); cv.yaw = Math.atan2(dx, dz);
+        cv.vel.set(Math.sin(cv.yaw) * sp, 0, Math.cos(cv.yaw) * sp);
+        cv.throttle = ck < 1 ? 0.8 : 0; cv.brake = ck >= 1 ? 1 : 0;
+        cv._updateVisual(dt, sp);
+        cv._updateColliderBox();
+    },
+    _man: function (m) {
+        var r = Actor.build(m.pal || {}, 'intro', 'high');
+        var y = World.groundY ? World.groundY(m.at[0], m.at[1]) : 0;
+        r.root.position.set(m.at[0], y, m.at[1]);
+        r.root.rotation.order = 'YXZ';
+        r.root.rotation.y = Math.atan2(m.face[0] - m.at[0], m.face[1] - m.at[1]);
+        r.gun.visible = true; r.gun.scale.set(1.6, 1.9, 1.6);
+        World.scene.add(r.root);
+        if (typeof KyndPeople !== 'undefined' && KyndPeople.now) { KyndPeople.now(r); }
+        this._men.push({ rig: r, m: m });
+    },
+    _shoot: function (t) {
+        var R = this._rounds, j;
+        for (j = R.length - 1; j >= 0; j--) {
+            if (t < R[j].at) { continue; }
+            var man = this._men[R[j].i];
+            R.splice(j, 1);
+            if (!man) { continue; }
+            var p = man.rig.muzzle ? man.rig.muzzle.getWorldPosition(new THREE.Vector3()) : man.rig.root.position.clone().add(new THREE.Vector3(0, 1.3, 0));
+            try { Combat._muzzle(p); } catch (e) { }
+            SV.bus.emit('combat:shot', { by: 'intro', pos: p, noise: 60, weapon: 'thompson' });
+            this._kick = Math.min(0.12, this._kick + 0.03);
+            /* the far side takes it: chips off the brick and the cars */
+            var a = man.rig.root.rotation.y, d = 9 + Math.random() * 5;
+            try { Combat.burst(new THREE.Vector3(p.x + Math.sin(a) * d + (Math.random() - 0.5) * 2, 0.6 + Math.random() * 1.4, p.z + Math.cos(a) * d + (Math.random() - 0.5) * 2), 0x9a948a, 3, 3); } catch (e) { }
+        }
+    },
+
+    /* ----------------------------------------------------------- the bang -- */
+    _boom: function (ci) {
+        var C = this._cars[ci], p = C ? C.v.pos.clone() : Intro.camera.position.clone();
+        if (C) { C.dead = true; C.v.engineDead = true; C.v.lightMode = 0; }
+        var light = new THREE.PointLight(0xffa050, 5, 50, 2);
+        light.position.set(p.x, 2.5, p.z); World.scene.add(light);
+        this._fx.push({ kind: 'light', o: light, t: 0, life: 1.4 });
+        var k;
+        for (k = 0; k < 4; k++) {
+            var m = new THREE.Mesh(new THREE.IcosahedronGeometry(1, 2), new THREE.MeshBasicMaterial({ color: [0xffd890, 0xff9a3a, 0xe0581a, 0x3a2a22][k], transparent: true, opacity: k === 3 ? 0.8 : 0.9, depthWrite: false, toneMapped: false }));
+            m.position.set(p.x + (Math.random() - 0.5) * 1.5, 1.0 + k * 0.5, p.z + (Math.random() - 0.5) * 1.5);
+            World.scene.add(m);
+            this._fx.push({ kind: 'ball', o: m, t: -k * 0.06, life: 1.0 + k * 0.6, size: [1.9, 2.9, 3.7, 4.6][k] });
+        }
+        for (k = 0; k < 6; k++) {
+            try { Combat.burst(new THREE.Vector3(p.x, 1.2, p.z), k < 3 ? 0x2a2622 : 0x3a3a3a, 14, 9 + k); } catch (e) { }
+        }
+        if (typeof Blaze !== 'undefined') {
+            try { this._fires.push(Blaze.start(new THREE.Box3(new THREE.Vector3(p.x - 1.1, 0, p.z - 2.3), new THREE.Vector3(p.x + 1.1, 1.5, p.z + 2.3)))); } catch (e) { }
+        }
+        this._flash = 1; this._kick = 0.5;
+        this.Score.boom();
+    },
+    _fxTick: function (dt) {
+        var F = this._fx, i;
+        for (i = F.length - 1; i >= 0; i--) {
+            var f = F[i]; f.t += dt;
+            var u = SV.util.clamp(f.t / f.life, 0, 1);
+            if (f.kind === 'light') { f.o.intensity = 5 * (1 - u) * (1 - u) + (u < 1 ? Math.random() * 0.8 : 0); }
+            else if (f.kind === 'ball' && f.t > 0) {
+                var g = 1 - Math.pow(1 - Math.min(1, f.t / 0.35), 3);
+                f.o.scale.setScalar(Math.max(0.01, g * f.size));
+                f.o.position.y += dt * 2.2;
+                f.o.material.opacity = (f.size > 3 ? 0.8 : 0.9) * (1 - u); f.o.rotation.y += dt * 0.6;
+            }
+            if (u >= 1) { if (f.o.parent) { f.o.parent.remove(f.o); } if (f.o.geometry) { f.o.geometry.dispose(); } F.splice(i, 1); }
+        }
+    },
+    _clean: function (all) {
+        var i;
+        for (i = 0; i < this._cars.length; i++) {
+            var v = this._cars[i].v;
+            v.chase = false; v.siren = false; v.lightMode = 0; v._doorWant = 0; v._hoodWant = undefined;
+            if (this._cars[i].dead) { v.engineDead = false; if (v.repair) { v.repair(); } }
+            if (v.traffic && typeof Civilians !== 'undefined' && typeof Traffic !== 'undefined') {
+                var idx = Civilians._trafficCars().indexOf(v);
+                if (idx >= 0) { try { Traffic._respawn(v, Traffic.ctl[idx], idx); } catch (e) { } }
+            }
+        }
+        this._cars = [];
+        for (i = 0; i < this._men.length; i++) { var r = this._men[i].rig.root; if (r.parent) { r.parent.remove(r); } }
+        this._men = []; this._rounds = [];
+        if (typeof Blaze !== 'undefined') { for (i = 0; i < this._fires.length; i++) { try { Blaze.stop(this._fires[i]); } catch (e) { } } }
+        this._fires = [];
+        if (all) { this._fx.forEach(function (f) { if (f.o.parent) { f.o.parent.remove(f.o); } }); this._fx = []; }
+    },
+
+    /* ------------------------------------------------------- the picture -- */
+    _canvas: function () {
+        if (this.cv) { this.cv.style.display = 'block'; return; }
+        var c = this.cv = document.createElement('canvas');
+        c.width = this.W; c.height = this.H; c.id = 'trlCv';
+        c.style.cssText = 'position:fixed;left:0;top:0;width:100vw;height:100vh;object-fit:contain;background:#000;z-index:95;pointer-events:none;cursor:none';
+        document.body.appendChild(c);
+        this.x = c.getContext('2d', { alpha: false });
+        /* grain: four tiles of noise, a different one each frame */
+        this._grain = [];
+        var k, j;
+        for (k = 0; k < 4; k++) {
+            var g = document.createElement('canvas'); g.width = g.height = 256;
+            var gx = g.getContext('2d'), id = gx.createImageData(256, 256);
+            for (j = 0; j < id.data.length; j += 4) { var v = 128 + (Math.random() - 0.5) * 160; id.data[j] = id.data[j + 1] = id.data[j + 2] = v; id.data[j + 3] = 255; }
+            gx.putImageData(id, 0, 0);
+            this._grain.push(this.x.createPattern(g, 'repeat'));
+        }
+        var vg = this._vig = document.createElement('canvas'); vg.width = this.W; vg.height = this.H;
+        var vx = vg.getContext('2d'), rg = vx.createRadialGradient(this.W / 2, this.H / 2, this.H * 0.35, this.W / 2, this.H / 2, this.W * 0.62);
+        rg.addColorStop(0, 'rgba(0,0,0,0)'); rg.addColorStop(1, 'rgba(0,0,0,0.62)');
+        vx.fillStyle = rg; vx.fillRect(0, 0, this.W, this.H);
+    },
+    /* after every render: the frame, graded, with its bars and its words */
+    frame: function () {
+        if (!this.x || this._ending) { return; }
+        var x = this.x, W = this.W, H = this.H, s = this._s || {}, g = Game.renderer.domElement;
+        var gw = g.width, gh = g.height, sw = gw, sh = gw * H / W;
+        if (sh > gh) { sh = gh; sw = gh * W / H; }
+        x.filter = this.LOOK[s.look_ || 'film'] || 'none';
+        x.drawImage(g, (gw - sw) / 2, (gh - sh) / 2, sw, sh, 0, 0, W, H);
+        x.filter = 'none';
+        if (this._flash > 0) {
+            x.globalCompositeOperation = 'lighter'; x.fillStyle = 'rgba(255,160,80,' + (this._flash * 0.55).toFixed(3) + ')'; x.fillRect(0, 0, W, H);
+            x.globalCompositeOperation = 'source-over';
+        }
+        x.drawImage(this._vig, 0, 0);
+        this._grainOver(x, 0.075);
+        if (this._dip > 0) { x.fillStyle = 'rgba(0,0,0,' + this._dip.toFixed(3) + ')'; x.fillRect(0, 0, W, H); }
+        var b = Math.round(H * this.BAR);
+        x.fillStyle = '#000'; x.fillRect(0, 0, W, b); x.fillRect(0, H - b, W, b);
+        this._words(x, W, H, b);
+    },
+    _grainOver: function (x, a) {
+        var rx = Math.floor(Math.random() * 256), ry = Math.floor(Math.random() * 256);
+        x.save(); x.globalAlpha = a; x.globalCompositeOperation = 'overlay';
+        x.translate(-rx, -ry); x.fillStyle = this._grain[Math.floor(Math.random() * 4)]; x.fillRect(0, 0, this.W + 256, this.H + 256);
+        x.restore();
+    },
+    SERIF: '"Bodoni MT", Didot, "Playfair Display", Georgia, "Times New Roman", serif',
+    SANS: 'Futura, Jost, "Century Gothic", "Helvetica Neue", Arial, sans-serif',
+    _words: function (x, W, H, b) {
+        var T = this._txt; if (!T) { return; }
+        var t = this._t, hold = this._hold, U = SV.util;
+        var al = function (at, fin, fout) { return U.clamp(Math.min((t - at) / fin, (hold - t) / fout, 1), 0, 1); };
+        x.textAlign = 'center'; x.textBaseline = 'middle';
+        if (T.card) {
+            var a = al(0.25, 0.6, 0.45);
+            x.globalAlpha = a;
+            if (T.card[0]) { x.font = '500 22px ' + this.SANS; x.letterSpacing = '11px'; x.fillStyle = '#d9b879'; x.fillText(T.card[0], W / 2 + 5, H / 2 - 58); }
+            x.font = '400 64px ' + this.SERIF; x.letterSpacing = '9px'; x.fillStyle = '#efe8d8';
+            x.fillText(T.card[1], W / 2 + 4, H / 2 + 6);
+            x.globalAlpha = 1;
+        }
+        if (T.logo) {
+            var la = al(0.35, 1.1, 0.8), sc = 1.06 - 0.06 * U.clamp(t / hold, 0, 1);
+            x.save(); x.globalAlpha = la; x.translate(W / 2, H / 2); x.scale(sc, sc);
+            x.font = '400 150px ' + this.SERIF; x.letterSpacing = '20px'; x.fillStyle = '#f2ecdf';
+            x.shadowColor = 'rgba(255,200,120,0.25)'; x.shadowBlur = 40;
+            x.fillText(T.logo[1], 10, 0);
+            x.shadowBlur = 0;
+            x.fillStyle = '#c9a25e'; x.fillRect(-520, -118, 1040, 2); x.fillRect(-520, 112, 1040, 2);
+            x.font = '500 24px ' + this.SANS; x.letterSpacing = '14px'; x.fillStyle = '#d9b879';
+            x.fillText(T.logo[0], 7, 160);
+            x.restore(); x.globalAlpha = 1;
+        }
+        if (T.line) {
+            var la2 = al(T.at, 0.45, 0.4);
+            if (la2 <= 0) { return; }
+            x.globalAlpha = la2;
+            x.font = 'italic 400 42px ' + this.SERIF; x.letterSpacing = '1px';
+            var lines = this._wrap(x, T.line, W * 0.66), y0 = H - b - 46 - (lines.length - 1) * 50;
+            if (this._s && this._s.black) { y0 = H / 2 - (lines.length - 1) * 25; }
+            if (!(this._s && this._s.black)) { var gy = y0 - (T.who ? 90 : 60), gr = x.createLinearGradient(0, gy, 0, H - b); gr.addColorStop(0, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(0,0,0,' + (0.55 * la2).toFixed(3) + ')'); x.save(); x.globalAlpha = 1; x.fillStyle = gr; x.fillRect(0, gy, W, H - b - gy); x.restore(); }
+            x.shadowColor = 'rgba(0,0,0,0.95)'; x.shadowBlur = 16;
+            if (T.who) { x.font = '500 17px ' + this.SANS; x.letterSpacing = '8px'; x.fillStyle = '#d9b879'; x.fillText(T.who, W / 2 + 4, y0 - 46); x.font = 'italic 400 40px ' + this.SERIF; x.letterSpacing = '1px'; }
+            x.fillStyle = '#f4efe4';
+            for (var i = 0; i < lines.length; i++) { x.fillText(lines[i], W / 2, y0 + i * 50); }
+            x.shadowBlur = 0; x.globalAlpha = 1;
+        }
+    },
+    _wrap: function (x, s, max) {
+        if (x.measureText(s).width <= max) { return [s]; }
+        var w = s.split(' '), best = 1, bd = 1e9, i;
+        for (i = 1; i < w.length; i++) {
+            var d = Math.abs(x.measureText(w.slice(0, i).join(' ')).width - x.measureText(w.slice(i).join(' ')).width);
+            if (d < bd) { bd = d; best = i; }
+        }
+        return [w.slice(0, best).join(' '), w.slice(best).join(' ')];
+    },
+    _drawEnd: function () {
+        var x = this.x, W = this.W, H = this.H, t = this._endT, U = SV.util;
+        x.globalAlpha = 1; x.fillStyle = '#000'; x.fillRect(0, 0, W, H);
+        var a = U.clamp((t - 0.6) / 0.8, 0, 1);
+        x.globalAlpha = a; x.textAlign = 'center'; x.textBaseline = 'middle';
+        x.font = '400 64px ' + this.SERIF; x.letterSpacing = '12px'; x.fillStyle = '#efe8d8'; x.fillText('SALT AND VELVET', W / 2 + 6, H / 2 - 70);
+        x.fillStyle = '#c9a25e'; x.fillRect(W / 2 - 260, H / 2 - 22, 520, 2);
+        x.font = '500 20px ' + this.SANS; x.letterSpacing = '8px'; x.fillStyle = '#d9b879';
+        var rec = this._chunks && this._chunks.length && this._rec && this._rec.state !== 'recording';
+        if (this._rec) { x.fillText(rec ? 'S \u00b7 SAVE THE TRAILER AS A VIDEO' : 'FINISHING THE RECORDING\u2026', W / 2 + 4, H / 2 + 30); }
+        x.fillText('ENTER \u00b7 BACK TO THE TITLE', W / 2 + 4, H / 2 + (this._rec ? 74 : 30));
+        if (this._saved) { x.fillStyle = '#9fd29a'; x.fillText('SAVED \u00b7 salt-and-velvet-trailer.webm', W / 2 + 4, H / 2 + 128); }
+        this._grainOver(x, 0.05);
+        x.globalAlpha = 1;
+    },
+
+    /* --------------------------------------------------------- recording -- */
+    _recStart: function (noAudio) {
+        var self = this;
+        this._rec = null; this._chunks = []; this._saved = false;
+        if (typeof MediaRecorder === 'undefined' || !this.cv.captureStream) { return; }
+        var tracks = this.cv.captureStream(60).getVideoTracks();
+        var c = this.Score.c;
+        if (!noAudio && c && c.state === 'running' && c.createMediaStreamDestination) {
+            this._dest = this._dest || c.createMediaStreamDestination();
+            try { if (typeof SFX !== 'undefined' && SFX.master && !this._tapped) { SFX.master.connect(this._dest); this._tapped = true; } } catch (e) { }
+            try { this.Score.out.connect(this._dest); } catch (e) { }
+            tracks = tracks.concat(this._dest.stream.getAudioTracks());
+        }
+        var types = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'], mt = '', i;
+        for (i = 0; i < types.length; i++) { if (MediaRecorder.isTypeSupported(types[i])) { mt = types[i]; break; } }
+        try { this._rec = new MediaRecorder(new MediaStream(tracks), { mimeType: mt, videoBitsPerSecond: 16000000, audioBitsPerSecond: 192000 }); }
+        catch (e) { this._rec = null; return; }
+        this._rec.ondataavailable = function (e) { if (e.data && e.data.size) { self._chunks.push(e.data); } };
+        this._rec.start(1000);
+        /* an audio track that never starts holds the whole file back: if nothing has come in three seconds, record the picture alone */
+        if (!noAudio && tracks.length > 1) { setTimeout(function () { if (self.playing && !self._ending && !self._chunks.length && self._rec && self._rec.state === 'recording') { try { self._rec.ondataavailable = null; self._rec.stop(); } catch (e) { } self._recStart(true); } }, 3000); }
+    },
+    _save: function () {
+        if (!this._chunks || !this._chunks.length || (this._rec && this._rec.state === 'recording')) { return; }
+        var blob = new Blob(this._chunks, { type: 'video/webm' }), a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = 'salt-and-velvet-trailer.webm';
+        document.body.appendChild(a); a.click(); a.remove();
+        this._saved = true;
+    },
+
+    /* ------------------------------------------------------------ the score -- */
+    Score: {
+        c: null, out: null, wet: null, _pulse: null, _drone: null, _layers: [],
+        mf: function (m) { return 440 * Math.pow(2, (m - 69) / 12); },
+        init: function () {
+            var c = (typeof SFX !== 'undefined') ? SFX.ctx : null;
+            if (!c) { try { SFX.unlock(); c = SFX.ctx; } catch (e) { } }
+            if (!c) { return; }
+            if (c.state === 'suspended' && c.resume) { c.resume(); }
+            if (this.c === c) { return; }
+            this.c = c;
+            this.out = c.createGain(); this.out.gain.value = 0.9;
+            var comp = c.createDynamicsCompressor(); comp.threshold.value = -8; comp.ratio.value = 4;
+            this.out.connect(comp); comp.connect(c.destination);
+            /* a hall: three seconds of decaying noise */
+            var len = Math.floor(c.sampleRate * 3.4), ir = c.createBuffer(2, len, c.sampleRate), ch, j;
+            for (ch = 0; ch < 2; ch++) { var d = ir.getChannelData(ch); for (j = 0; j < len; j++) { d[j] = (Math.random() * 2 - 1) * Math.pow(1 - j / len, 2.6); } }
+            var rv = c.createConvolver(); rv.buffer = ir; this.wet = c.createGain(); this.wet.gain.value = 0.5;
+            this.wet.connect(rv); rv.connect(this.out);
+            var nb = this._noise = c.createBuffer(1, c.sampleRate * 2, c.sampleRate), nd = nb.getChannelData(0);
+            for (j = 0; j < nd.length; j++) { nd[j] = Math.random() * 2 - 1; }
+        },
+        now: function () { return this.c.currentTime + 0.02; },
+        _env: function (g, t, a, peak, hold, rel) {
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a);
+            g.gain.setValueAtTime(peak, t + a + hold); g.gain.exponentialRampToValueAtTime(0.0001, t + a + hold + rel);
+        },
+        _osc: function (type, f, det) { var o = this.c.createOscillator(); o.type = type; o.frequency.value = f; if (det) { o.detune.value = det; } return o; },
+        _track: function (node, g) { this._layers.push({ n: node, g: g }); },
+        cue: function (name, ahead) {
+            if (!this.c) { return; }
+            var C = this;
+            if (name === 'drone') { this.drone(); }
+            else if (name === 'pianoA') { this.piano([[0, 74, 0.5], [0.9, 77, 0.42], [1.8, 76, 0.45], [2.7, 72, 0.4], [3.9, 74, 0.5], [0, 50, 0.35], [1.8, 46, 0.32], [3.9, 45, 0.3]]); }
+            else if (name === 'pianoB') { this.piano([[0, 62, 0.45], [1.3, 65, 0.4], [2.6, 64, 0.42], [3.9, 57, 0.5], [0, 38, 0.4]]); if (this._drone) { this._drone.f.frequency.setTargetAtTime(190, this.now(), 1.2); } if (this._pulse) { this._pulse.stop = true; } }
+            else if (name.indexOf('pad') === 0) {
+                var CH = { padDm: [50, 57, 62, 65], padBb: [46, 58, 62, 65], padGm: [43, 58, 62, 67], padA: [45, 57, 61, 64] };
+                this.pad(CH[name] || CH.padDm, 5.5);
+            }
+            else if (name === 'pulse1') { this.pulse(0.25, 0.05); if (this._drone) { this._drone.f.frequency.setTargetAtTime(520, this.now(), 1.5); } }
+            else if (name === 'pulse2') { this.pulse(0.125, 0.07); }
+            else if (name === 'riser') { this.riser(Math.max(2, (ahead || 8) - 0.05)); }
+            else if (name === 'silence') { this.cut(0.03); }
+            else if (name === 'braam') { this.braam(); }
+            else if (name === 'sting') { this.piano([[0.4, 74, 0.4], [1.0, 77, 0.38], [1.6, 81, 0.42], [1.6, 50, 0.3]]); }
+            else if (name === 'outro') { this.pad([38, 50, 57, 62], 4.5); }
+        },
+        drone: function () {
+            var c = this.c, t = this.now(), g = c.createGain(), f = c.createBiquadFilter(), lfo = this._osc('sine', 0.07), lg = c.createGain();
+            f.type = 'lowpass'; f.frequency.value = 320; f.Q.value = 0.8; lg.gain.value = 90; lfo.connect(lg); lg.connect(f.frequency);
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.16, t + 5);
+            var self = this;
+            [[38, -7, 'sawtooth', 0.5], [38, 7, 'sawtooth', 0.5], [45, 0, 'sawtooth', 0.35], [26, 0, 'sine', 1.2]].forEach(function (d) {
+                var o = self._osc(d[2], self.mf(d[0]), d[1]), og = c.createGain(); og.gain.value = d[3]; o.connect(og); og.connect(f); o.start(t); self._track(o, null);
+            });
+            lfo.start(t); this._track(lfo, null);
+            f.connect(g); g.connect(this.out); g.connect(this.wet);
+            this._drone = { g: g, f: f }; this._track(null, g);
+        },
+        pad: function (notes, dur) {
+            var c = this.c, t = this.now(), self = this, f = c.createBiquadFilter(), g = c.createGain();
+            f.type = 'lowpass'; f.frequency.value = 1300;
+            this._env(g, t, 1.6, 0.05, Math.max(0.2, dur - 2.4), 1.8);
+            notes.forEach(function (m) { [-9, 9].forEach(function (dt) { var o = self._osc('sawtooth', self.mf(m), dt); o.connect(f); o.start(t); o.stop(t + dur + 2); self._track(o, null); }); });
+            f.connect(g); g.connect(this.out); g.connect(this.wet); this._track(null, g);
+        },
+        piano: function (N) {
+            var c = this.c, t0 = this.now(), self = this;
+            N.forEach(function (n) {
+                var t = t0 + n[0], f = self.mf(n[1]), g = c.createGain();
+                g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(n[2] * 0.32, t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + 3.2);
+                [[1, 1], [2, 0.32], [3, 0.12], [4.02, 0.05]].forEach(function (h) { var o = self._osc('sine', f * h[0]), og = c.createGain(); og.gain.value = h[1]; o.connect(og); og.connect(g); o.start(t); o.stop(t + 3.3); });
+                g.connect(self.out); g.connect(self.wet); self._track(null, g);
+            });
+        },
+        pulse: function (step, vol) {
+            var self = this;
+            if (this._pulse) { this._pulse.step = step; this._pulse.vol = vol; return; }
+            var P = this._pulse = { step: step, vol: vol, next: this.now(), n: 0, stop: false };
+            var seq = [50, 50, 53, 50, 57, 50, 53, 52];
+            var tick = function () {
+                if (P.stop || !self.c) { clearInterval(P.id); if (self._pulse === P) { self._pulse = null; } return; }
+                while (P.next < self.c.currentTime + 0.2) {
+                    var t = P.next, m = seq[P.n % seq.length], o = self._osc('sawtooth', self.mf(m)), f = self.c.createBiquadFilter(), g = self.c.createGain();
+                    f.type = 'lowpass'; f.frequency.value = 900 + (P.step < 0.2 ? 500 : 0);
+                    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(P.vol, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + P.step * 0.9);
+                    o.connect(f); f.connect(g); g.connect(self.out); o.start(t); o.stop(t + P.step);
+                    if (P.n % (P.step < 0.2 ? 8 : 4) === 0) { self._thump(t, P.step < 0.2 ? 0.5 : 0.32); }
+                    P.n++; P.next += P.step;
+                }
+            };
+            P.id = setInterval(tick, 40); tick();
+        },
+        _thump: function (t, v) {
+            var o = this._osc('sine', 70), g = this.c.createGain();
+            o.frequency.setValueAtTime(95, t); o.frequency.exponentialRampToValueAtTime(38, t + 0.3);
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(v, t + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.42);
+            o.connect(g); g.connect(this.out); o.start(t); o.stop(t + 0.45);
+        },
+        hit: function (size) {
+            if (!this.c) { return; }
+            var c = this.c, t = this.now(), big = size === 'big', soft = size === 'soft';
+            var o = this._osc('sine', 110), g = c.createGain();
+            o.frequency.setValueAtTime(big ? 120 : 105, t); o.frequency.exponentialRampToValueAtTime(34, t + 0.6);
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(soft ? 0.45 : big ? 1.0 : 0.8, t + 0.005); g.gain.exponentialRampToValueAtTime(0.0001, t + (big ? 1.8 : 1.1));
+            o.connect(g); g.connect(this.out); g.connect(this.wet); o.start(t); o.stop(t + 2);
+            var n = c.createBufferSource(), nf = c.createBiquadFilter(), ng = c.createGain();
+            n.buffer = this._noise; nf.type = 'lowpass'; nf.frequency.value = soft ? 900 : 2200;
+            ng.gain.setValueAtTime(soft ? 0.18 : 0.42, t); ng.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+            n.connect(nf); nf.connect(ng); ng.connect(this.out); ng.connect(this.wet); n.start(t); n.stop(t + 0.4);
+            if (big) {
+                var self = this;
+                [26, 38].forEach(function (m) { var b = self._osc('sawtooth', self.mf(m)), bf = c.createBiquadFilter(), bg = c.createGain(); bf.type = 'lowpass'; bf.frequency.value = 380;
+                    bg.gain.setValueAtTime(0.0001, t); bg.gain.exponentialRampToValueAtTime(0.22, t + 0.02); bg.gain.exponentialRampToValueAtTime(0.0001, t + 1.6);
+                    b.connect(bf); bf.connect(bg); bg.connect(self.out); bg.connect(self.wet); b.start(t); b.stop(t + 1.7); });
+            }
+        },
+        boom: function () {
+            if (!this.c) { return; }
+            this.hit('big');
+            var c = this.c, t = this.now(), n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+            n.buffer = this._noise; n.loop = true; f.type = 'lowpass'; f.frequency.setValueAtTime(3000, t); f.frequency.exponentialRampToValueAtTime(140, t + 2.2);
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.9, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + 2.6);
+            n.connect(f); f.connect(g); g.connect(this.out); g.connect(this.wet); n.start(t); n.stop(t + 2.7);
+        },
+        riser: function (dur) {
+            var c = this.c, t = this.now(), n = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+            n.buffer = this._noise; n.loop = true; f.type = 'bandpass'; f.Q.value = 1.6;
+            f.frequency.setValueAtTime(260, t); f.frequency.exponentialRampToValueAtTime(6000, t + dur);
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.34, t + dur);
+            n.connect(f); f.connect(g); g.connect(this.out); n.start(t); n.stop(t + dur + 0.02);
+            var self = this;
+            [50, 57, 62].forEach(function (m) { var o = self._osc('sawtooth', self.mf(m)), og = c.createGain();
+                o.frequency.setValueAtTime(self.mf(m), t); o.frequency.exponentialRampToValueAtTime(self.mf(m + 12), t + dur);
+                og.gain.setValueAtTime(0.0001, t); og.gain.exponentialRampToValueAtTime(0.045, t + dur);
+                o.connect(og); og.connect(self.out); o.start(t); o.stop(t + dur + 0.02); self._track(o, og); });
+            this._track(n, g);
+        },
+        braam: function () {
+            var c = this.c, t = this.now() + 0.05, self = this, f = c.createBiquadFilter(), g = c.createGain();
+            f.type = 'lowpass'; f.frequency.setValueAtTime(140, t); f.frequency.exponentialRampToValueAtTime(2400, t + 0.5); f.frequency.exponentialRampToValueAtTime(420, t + 5);
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.55, t + 0.06); g.gain.setValueAtTime(0.55, t + 0.8); g.gain.exponentialRampToValueAtTime(0.0001, t + 7);
+            [26, 38, 45, 50, 53].forEach(function (m) { [-8, 8].forEach(function (d) { var o = self._osc('sawtooth', self.mf(m), d); o.connect(f); o.start(t); o.stop(t + 7.2); }); });
+            var sub = this._osc('sine', this.mf(26)), sg = c.createGain(); sg.gain.setValueAtTime(0.0001, t); sg.gain.exponentialRampToValueAtTime(0.7, t + 0.05); sg.gain.exponentialRampToValueAtTime(0.0001, t + 6);
+            sub.connect(sg); sg.connect(this.out); sub.start(t); sub.stop(t + 6.2);
+            f.connect(g); g.connect(this.out); g.connect(this.wet);
+            setTimeout(function () { self.hit('big'); }, 50);
+        },
+        cut: function (tc) {
+            if (!this.c) { return; }
+            var t = this.c.currentTime;
+            if (this._pulse) { this._pulse.stop = true; }
+            this._layers.forEach(function (L) {
+                if (L.g) { try { L.g.gain.cancelScheduledValues(t); L.g.gain.setValueAtTime(L.g.gain.value, t); L.g.gain.linearRampToValueAtTime(0, t + tc); } catch (e) { } }
+                if (L.n && L.n.stop) { try { L.n.stop(t + tc + 0.02); } catch (e) { } }
+            });
+            this._layers = []; this._drone = null;
+        }
+    }
+};
+
+/* the opening film learns to play a different reel, and the menu offers it */
+(function () {
+    var orig = Intro.start;
+    Intro.start = function (done) {
+        if (Trailer.pending) { Trailer.pending = false; return Trailer.run(orig); }
+        return orig.call(this, done);
+    };
+    /* nothing a trailer does reaches the save */
+    var w = SV.Save._write;
+    SV.Save._write = function (str) { if (Trailer.session) { return true; } return w.call(this, str); };
+})();
+
 
 /* ===== v296: chapter cards ===== */
 /* Between chapters the story used to go on without a word (story:chapter had no
@@ -67040,7 +67743,7 @@ var Game = {
         });
 
         SV.bus.on('input:lock', function (locked) {
-            if (!locked && self.started && !Player.isDead() && !SV.util.isMobile() && !(typeof Intro !== 'undefined' && Intro.playing)) {
+            if (!locked && self.started && !Player.isDead() && !SV.util.isMobile() && !(typeof Intro !== 'undefined' && Intro.playing) && !(typeof Trailer !== 'undefined' && Trailer.playing)) {
                 self.setPaused(true);
             }
         });
@@ -67162,6 +67865,7 @@ var Game = {
 
         World.liftForRender();
         Glare.draw(this.renderer, this.scene, this.camera);
+        if (typeof Trailer !== 'undefined' && Trailer.playing) { Trailer.frame(); }   /* v368 */
         World.dropAfterRender();
         this._adapt(t);
         /* v247: compile behind the loader - the cars' reflection cube compiled every shader in the city again
