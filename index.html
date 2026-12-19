@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v357';
+SV.BUILDNO = 'v358';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -14784,11 +14784,12 @@ var Tex = {
         if (sy > 1.8 && sy < 7 && Math.min(sx, sz) < 0.5 && Math.max(sx, sz) < 5 && l < 0.25) { return [L.planks, L.planks]; }   /* a door */
         var brickish = h < 0.1 && s > 0.28 && l < 0.52 && l > 0.18;
         if (surf === 'wood') {
-            if (flat) { return (py !== undefined && py > 0.4 && big < 12) ? [L.woodgrain, L.woodgrain] : [L.planks, L.planks]; }   /* v357: a table top, not a deck */
+            var brownW = h > 0.02 && h < 0.15 && s > 0.15 && l < 0.55;   /* v358: varnished, not painted */
+            if (flat) { return (py !== undefined && py > 0.4 && big < 12) ? (brownW ? [L.woodgrain, L.woodgrain] : [L.paintwood, L.paintwood]) : [L.planks, L.planks]; }   /* v357: a table top, not a deck */
             if (tall && brickish && sy > 6) { return [L.roof, L.brick]; }
             /* a house wall: its district's mix, not always clapboard */
             if (tall && big > 3) { return [L.planks, this._wallFor(h, s, l, sy, px, pz, 'house')]; }
-            if (sy < 2.6 && big < 12) { return [L.woodgrain, L.woodgrain]; }   /* v357: furniture - tables, counters, shelves, stands */
+            if (sy < 2.6 && big < 12) { return brownW ? [L.woodgrain, L.woodgrain] : [L.paintwood, L.paintwood]; }   /* v357: furniture; v358: painted shutters, fences, benches */
             return [L.planks, L.planks];
         }
         if (surf === 'metal') {
@@ -19010,6 +19011,71 @@ var City = {
         return false;
     },
 
+    /* v358: a house - front door, back door, sash windows on every bay, shutters on show */
+    SHUTTERS: [0x2f4a3a, 0x2a2e33, 0x34485e, 0x6a2a24, 0xece6d6, 0x4a5a3a],
+    DOORS: [0x2f4a3a, 0x6a2a22, 0x2a3448, 0x5a3a24, 0xe8e2d4, 0x3a3a36],
+    _houseWindows: function (J, grid, lit, dark) {
+        var H = J.house, w = J.w, h = J.h, d = J.d, x = J.x, y = J.y, z = J.z, self = this;
+        var hh = function (n) { return self._hh(x, z, 40 + n); };
+        var two = h >= 6.3, S2 = Math.max(3.0, Math.min(3.6, h / 2));
+        var wh = H.grand ? 1.75 : 1.45, ww = H.grand ? 1.0 : 0.9, wh2 = H.grand ? 1.6 : 1.3;
+        var shut = hh(1) < 0.7 ? this._mat(this.SHUTTERS[Math.floor(hh(2) * this.SHUTTERS.length)]) : null;
+        var doorM = this._mat(this.DOORS[Math.floor(hh(3) * this.DOORS.length)]), stepM = this._mat(0xb0a898);
+        var o = { solid: false, cast: false, hit: false }, gz = this.WIN_FRAME.glassZ, made = 0;
+        var faces = [
+            { ax: 'x', span: w, off: H.s * d / 2, nx: 0, nz: H.s, kind: 'front' },
+            { ax: 'x', span: w, off: -H.s * d / 2, nx: 0, nz: -H.s, kind: 'back' },
+            { ax: 'z', span: d, off: w / 2, nx: 1, nz: 0, kind: 'side' },
+            { ax: 'z', span: d, off: -w / 2, nx: -1, nz: 0, kind: 'side' }
+        ];
+        var at = function (F, u) { return F.ax === 'x' ? [x + u, z + F.off] : [x + F.off, z + u]; };
+        var panel = function (F, u, bw, bh, by, th, out, mat, surf) {
+            var p = at(F, u), fo = { solid: false, cast: false, hit: false, face: { nx: F.nx, nz: F.nz } };
+            if (surf) { fo.surface = surf; }
+            if (F.ax === 'x') { World.addBox(bw, bh, th, p[0], by, p[1] + F.nz * out, mat, fo); }
+            else { World.addBox(th, bh, bw, p[0] + F.nx * out, by, p[1], mat, fo); }
+        };
+        var win = function (F, u, by, wH, shutters) {
+            var p = at(F, u);
+            if (grid && self._covered(grid, p[0] + F.nx * 0.4, by + wH / 2, p[1] + F.nz * 0.4)) { return; }
+            panel(F, u, ww, wH, by, 0.02, gz, self._rand(0, 1) < 0.3 ? lit : dark);
+            self._frame(ww, wH, p[0], by + wH / 2, p[1], F.nx, F.nz);
+            if (shutters && shut) {
+                var so = ww / 2 + 0.14 + 0.22;
+                panel(F, u - so, 0.42, wH + 0.12, by - 0.06, 0.05, 0.03, shut, 'wood');
+                panel(F, u + so, 0.42, wH + 0.12, by - 0.06, 0.05, 0.03, shut, 'wood');
+            }
+            made++;
+        };
+        var door = function (F, u) {
+            var p = at(F, u), fl = y > 0.5 ? y : y + 0.32;
+            panel(F, u, 1.0, 2.1, fl, 0.05, 0.03, doorM, 'wood');
+            panel(F, u, 0.7, 0.42, fl + 1.45, 0.02, 0.06, dark);                 /* the light in the door */
+            self._frame(1.0, 2.1, p[0], fl + 1.05, p[1], F.nx, F.nz, 'door');
+            if (y < 0.5) { panel(F, u, 1.5, 0.3, 0, 0.7, 0.35, stepM, 'concrete'); }
+            made++;
+        };
+        var f, F, c, cols, u, row, by;
+        for (f = 0; f < faces.length; f++) {
+            F = faces[f];
+            cols = Math.max(1, Math.min(6, Math.floor((F.span - 1.6) / 2.6)));
+            var dU = F.kind === 'front' ? 0 : F.kind === 'back' ? F.span * 0.22 * (hh(4) < 0.5 ? 1 : -1) : null;
+            if (dU !== null && !(F.kind === 'back' && F.span < 7)) { door(F, dU); }
+            for (row = 0; row < (two ? 2 : 1); row++) {
+                by = y + (row ? S2 + 0.85 : 0.95);
+                if (by + (row ? wh2 : wh) > y + h - 0.25) { continue; }
+                for (c = 0; c < cols; c++) {
+                    u = ((c + 0.5) / cols - 0.5) * F.span;
+                    if (!row && dU !== null && Math.abs(u - dU) < 1.25) { continue; }
+                    if (F.kind === 'back' && (c + row) % 2) { continue; }
+                    win(F, u, by, row ? wh2 : wh, F.kind !== 'back');
+                }
+            }
+        }
+        this.houseWindowsMade = (this.houseWindowsMade || 0) + made;
+        this.housesDressed = (this.housesDressed || 0) + 1;
+        return made;
+    },
     _placeWindows: function () {
         var jobs = this._winJobs || [], grid = this._blockerGrid();
         var lit = this._winLit, dark = this._winDark, j, made = 0;
@@ -19207,6 +19273,7 @@ var City = {
         return m;
     },
     _windows: function (J, grid, lit, dark) {
+        if (J.house) { return this._houseWindows(J, grid, lit, dark); }   /* v358 */
         var w = J.w, h = J.h, d = J.d, x = J.x, y = J.y, z = J.z;
         if (h < 5.5 || (w < 6 && d < 6)) { return 0; }
         var storeys = Math.max(1, Math.min(8, Math.floor((h - 1.2) / this.STOREY)));
@@ -22820,6 +22887,8 @@ var City = {
         var m = this._mat.bind(this), o = { solid: false, cast: false };
         var s = this._hh(px, pz, 5) < 0.5 ? 1 : -1;                  /* which face is the front */
         var fz = pz + s * dp / 2, trim = m(L.trim);
+        var HJ = this._winJobs && this._winJobs[this._winJobs.length - 1];   /* v358: its own window layout */
+        if (HJ && HJ.w === w && HJ.d === dp && HJ.h === h) { HJ.house = { s: s, grand: !!grand }; }
         /* the yard padding that keeps houses apart would count the house itself */
         var pad = this._freePad; this._freePad = 0;
         /* the porch: a slab, two posts, a little roof, the steps (v320: a portico on a mansion) */
@@ -36919,6 +36988,7 @@ var Landmarks = {
             self.box(w, B, d, px, 0, pz, 0x8a5a4a, { surface: 'brick' });
             self.box(w, h, d, px, B, pz, paint, { surface: 'wood' });
             City._winJob(w, h, d, px, B, pz);
+            City._winJobs[City._winJobs.length - 1].house = { s: sd, grand: false, raised: true };   /* v358 */
             City._gable(px, B + h, pz, w + 0.8, d + 0.8, 3 + hh(px, pz, 16) * 1.4, roof);
             /* the porch across the front, its posts, its roof, the gingerbread, the steps */
             var fz = pz + sd * (d / 2 + 1.6);
