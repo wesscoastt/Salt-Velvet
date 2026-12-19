@@ -1340,6 +1340,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
         <div class="ptab active" data-tab="map">MAP</div>
         <div class="ptab" data-tab="journal">MISSIONS</div>
         <div class="ptab" data-tab="stats">VINNY</div>
+        <div class="ptab" data-tab="contacts">CONTACTS</div>
         <div class="ptab" data-tab="radio">RADIO</div>
         <div class="ptab" data-tab="help">SETTINGS</div>
         <div class="ptab" data-tab="controls">CONTROLS</div>
@@ -1385,6 +1386,10 @@ body.touch #flash{white-space:nowrap;max-width:none}
           <div id="pcWeapon"></div>
         </div>
         <div id="statGrid"></div>
+      </div>
+
+      <div class="ppane" id="paneContacts">
+        <div id="contactsBody"></div>
       </div>
 
       <div class="ppane" id="paneRadio">
@@ -12614,7 +12619,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v365';
+SV.BUILDNO = 'v366';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -54149,7 +54154,7 @@ var UI = {
          LT / RT  (- / +, wheel)   zoom the map
        The prompts along the bottom follow whichever device was used last. */
     _pauseTab: 'map',
-    PAUSE_SCREENS: ['map', 'journal', 'stats', 'radio', 'help', 'controls'],
+    PAUSE_SCREENS: ['map', 'journal', 'stats', 'contacts', 'radio', 'help', 'controls'],
 
     showPause: function (show) {
         this.paused = show;
@@ -64011,6 +64016,272 @@ var Completion = {
     deserialize: function (d) { if (d) { this.full = !!d.full; } }
 };
 SV.registerModule('completion', Completion);
+
+/* ------------------------------------------------------------------ the island talks ---
+   v366: the world notices what Vinny does when the story is not looking.
+     - the radio: every race won, every book squared, every good night on the police band and
+       every odd job finished goes into the queue, and airs at the next news break
+     - the Chronicle: buy a paper at any street box (TALK/USE) - a front page with the latest
+       chapter's headline, the city desk (the last two story bulletins), AROUND THE ISLAND
+       (the side stories) and the ads
+     - CONTACTS: a page in the pause menu with everybody you have met, and what became of them */
+var IslandNews = {
+    queue: [], items: [], seen: null, _t: 0, _p: '', _box: null, open: false,
+    init: function () { },
+
+    /* ---- what happened since last time we looked ---- */
+    _snap: function () {
+        var M = typeof Missions !== 'undefined' ? Missions : null, k, odd = [];
+        if (M && M.JOBS) { for (k in M.JOBS) { if (M.JOBS.hasOwnProperty(k) && M.JOBS[k].odd && M.completed.indexOf(k) >= 0) { odd.push(k); } } }
+        return {
+            won: typeof Races !== 'undefined' ? Races.won.slice() : [],
+            books: typeof Rackets !== 'undefined' ? Rackets.squared.slice() : [],
+            vig: typeof Vigilante !== 'undefined' ? Vigilante.best : 0,
+            odd: odd
+        };
+    },
+    _say: function (kicker, line) {
+        this.queue.push({ k: kicker, t: line });
+        this.items.unshift({ k: kicker, t: line });
+        if (this.items.length > 8) { this.items.length = 8; }
+    },
+    BOOKNAME: { harbor: 'the harbour front', broadway: 'Broadway', strand: 'the Strand', east: 'the East End' },
+    _watch: function () {
+        var now = this._snap(), was = this.seen, self = this, i;
+        this.seen = now;
+        if (!was) { return; }
+        now.won.forEach(function (id) {
+            if (was.won.indexOf(id) >= 0) { return; }
+            var C = null; Races.COURSES.forEach(function (c) { if (c.id === id) { C = c; } });
+            var n = C ? C.name.replace(/^THE /, '').toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }) : 'the island';
+            self._say('STREET RACE', 'Police report cars racing the ' + n + ' course after dark. The winner, witnesses say, was gone before the squad cars were, and so was the money.');
+        });
+        now.books.forEach(function (id) {
+            if (was.books.indexOf(id) >= 0) { return; }
+            self._say('BUSINESS', 'Merchants along ' + (self.BOOKNAME[id] || 'the island') + ' report a quiet week and no trouble of any kind. Several asked this paper to print that they are all paid up.');
+        });
+        if (now.vig > was.vig && now.vig >= 2) {
+            this._say('POLICE BEAT', 'Halcyon police thank an unknown citizen in a borrowed radio car for ' + now.vig + ' arrests in a single night. The citizen is asked to return the car.');
+        }
+        for (i = 0; i < now.odd.length; i++) {
+            var id2 = now.odd[i];
+            if (was.odd.indexOf(id2) >= 0) { continue; }
+            var J = Missions.JOBS[id2], where = String(J.chapter || '').replace(/^ODD JOB \u00b7 /, '');
+            var who = String(J.giver || '').toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+            this._say(where || 'AROUND THE ISLAND', who + ' says the trouble is over, and would like to thank a gentleman from the island who would not give his name. (' + J.name.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }) + ')');
+        }
+    },
+
+    update: function (dt) {
+        if (!dt) { return; }
+        this._t += dt;
+        if (this._t > 2) { this._t = 0; this._watch(); }
+        this._boxes(dt);
+    },
+
+    /* ---- the paper ---- */
+    _boxes: function () {
+        if (this.open || typeof Smash === 'undefined' || typeof Player === 'undefined') { return; }
+        var near = null, i, s;
+        var busy = Player.driving || Player.isDead() || (typeof Missions !== 'undefined' && (Missions.talking || Missions.state === 'running')) ||
+                   (typeof Game !== 'undefined' && Game.paused) || (typeof Cinema !== 'undefined' && Cinema.playing);
+        if (!busy) {
+            for (i = 0; i < Smash.list.length; i++) {
+                s = Smash.list[i];
+                if (s.kind !== 'newsbox' || s.up === false) { continue; }
+                if ((Player.pos.x - s.x) * (Player.pos.x - s.x) + (Player.pos.z - s.z) * (Player.pos.z - s.z) < 2.2 * 2.2) { near = s; break; }
+            }
+        }
+        var p = near ? ((Input.say ? Input.say('action') : 'E') + '  THE HALCYON CHRONICLE  \u00b7  5\u00a2') : '';
+        if (p !== this._p) { this._p = p; SV.bus.emit('vehicle:prompt', p); }
+        if (near && Input.pressed('action')) {
+            Input.eat('action');
+            if (typeof Missions !== 'undefined' && Missions.money >= 0.05) { Missions.money = Math.round((Missions.money - 0.05) * 100) / 100; }
+            this.read();
+        }
+    },
+    MONTHS: ['MAY', 'JUNE', 'JULY', 'AUGUST', 'SEPTEMBER', 'OCTOBER', 'NOVEMBER', 'DECEMBER'],
+    _chapter: function () {
+        var M = Missions, n = 0, i;
+        var ROM = ['', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN', 'ELEVEN', 'TWELVE'];
+        for (i = 0; i < M.ORDER.length; i++) {
+            if (M.completed.indexOf(M.ORDER[i]) < 0) { break; }
+            var c = String(M.JOBS[M.ORDER[i]].chapter || ''), w = c.replace('CHAPTER ', ''), j = ROM.indexOf(w);
+            if (j > n) { n = j; }
+        }
+        return n;
+    },
+    _date: function (ch) {
+        var P = typeof ChapterCard !== 'undefined' ? ChapterCard.PAGES : {}, k, best = null;
+        for (k = ch; k >= 2; k--) { if (P[k]) { best = P[k]; break; } }
+        var day = (typeof Sky !== 'undefined' && Sky.DAY_LENGTH) ? Math.floor(SV.clock.elapsed / Sky.DAY_LENGTH) : 0;
+        if (!best) { return 'MAY ' + (2 + Math.min(10, day)) + ', 1959'; }
+        if (typeof Story !== 'undefined' && Story.finished) { return 'OCTOBER ' + Math.min(31, 9 + day % 20) + ', 1959'; }
+        return best.date;
+    },
+    read: function () {
+        if (typeof ChapterCard === 'undefined') { return; }
+        if (!ChapterCard.el) { ChapterCard._build(); }
+        var esc = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+        var M = Missions, ch = this._chapter(), P = ChapterCard.PAGES[ch] || null, RT = typeof RadioTalk !== 'undefined' ? RadioTalk : null;
+        var head = P ? P.head : 'PORT HALCYON SWELTERS IN MAY HEAT', sub = P ? P.sub : 'Ice deliveries up, tempers too. Police report a quiet week on the Ratline.';
+        if (typeof Story !== 'undefined' && Story.finished) { head = 'A NEW SEASON ON THE ISLAND'; sub = 'The Calypso Room will not rebuild. The Pleasure Pier wheel turns till midnight.'; }
+        var desk = [], i;
+        for (i = M.completed.length - 1; i >= 0 && desk.length < 2; i--) { if (RT && RT.STORY[M.completed[i]]) { desk.push(RT.STORY[M.completed[i]]); } }
+        if (!desk.length && RT) { desk = RT.NEWS.slice(0, 2); }
+        var side = this.items.slice(0, 3);
+        if (side.length < 3 && RT) { var nn = RT.NEWS.slice(); while (side.length < 3 && nn.length) { side.push({ k: 'THE WIRE', t: nn.splice(Math.floor(Math.random() * nn.length), 1)[0] }); } }
+        var ads = RT ? RT.ADS.slice() : [], ad1 = ads.splice(Math.floor(Math.random() * ads.length), 1)[0] || '', ad2 = ads[Math.floor(Math.random() * ads.length)] || '';
+        var col = function (title, html) { return '<div class="inCol"><div class="inKick">' + title + '</div>' + html + '</div>'; };
+        var pct = typeof Completion !== 'undefined' ? Completion.pct() : 0;
+        document.getElementById('chapPaper').innerHTML =
+            '<div class="cpMast">The Halcyon Chronicle</div>' +
+            '<div class="cpRule"><span>PORT HALCYON, TEXAS</span><span>' + esc(this._date(ch)) + '</span><span>FIVE CENTS</span></div>' +
+            '<div class="cpHead">' + esc(head) + '</div>' +
+            '<div class="cpSub">' + esc(sub) + '</div>' +
+            '<div class="cpBody">' +
+            col('CITY DESK', desk.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('')) +
+            col('AROUND THE ISLAND', side.map(function (o) { return '<p><b>' + esc(o.k) + ' \u2014 </b>' + esc(o.t) + '</p>'; }).join('')) +
+            col('WEATHER & NOTICES', '<p class="inWx"><b>WEATHER</b> \u2014 Hot, humid, a sea breeze after four. Gulf calm.' + (pct ? ' The island is ' + pct + '% yours.' : '') + '</p><p class="inAd">' + esc(ad1) + '</p><p class="inAd">' + esc(ad2) + '</p>') +
+            '</div>';
+        var el = ChapterCard.el, self = this;
+        if (!this._css) {
+            this._css = true;
+            var st = document.createElement('style');
+            st.textContent = '#chapCard.news #chapPaper{overflow:hidden}.inCol{font:400 11.5px/1.38 Georgia,serif;text-align:justify;max-height:min(34vh,300px);overflow:hidden;-webkit-mask-image:linear-gradient(180deg,#000 82%,transparent);mask-image:linear-gradient(180deg,#000 82%,transparent)}.inCol p{margin:0 0 7px}' +
+                '.inKick{font:700 10px/1 Georgia,serif;letter-spacing:.2em;border-bottom:1px solid #1b1712;padding-bottom:3px;margin-bottom:6px}' +
+                '.inAd{border:1px solid #1b1712;padding:5px 6px;font:italic 11px/1.3 Georgia,serif;text-align:center}.inWx{font-size:10.5px}' +
+                '#chapCard.news .cpBody{grid-template-columns:1.2fr 1.2fr 1fr}';
+            document.head.appendChild(st);
+        }
+        this.open = true;
+        Game.paused = true;
+        if (Input.releaseLock) { Input.releaseLock(); }
+        el.style.display = 'flex'; el.className = '';
+        void el.offsetWidth;
+        el.className = 'on news';
+        setTimeout(function () { if (self.open) { el.className = 'on paper news'; } }, 90);
+        var close = function (e) {
+            if (e && e.type === 'keydown' && !(e.key === 'Enter' || e.key === ' ' || e.key === 'Escape' || e.key === 'e' || e.key === 'E')) { return; }
+            if (e) { e.stopImmediatePropagation(); e.preventDefault(); }
+            window.removeEventListener('keydown', close, true); el.removeEventListener('click', close, true);
+            el.style.opacity = '0';
+            setTimeout(function () { el.style.display = 'none'; el.style.opacity = ''; el.className = ''; self.open = false; Game.paused = false; if (Input.requestLock) { Input.requestLock(); } }, 450);
+        };
+        setTimeout(function () { window.addEventListener('keydown', close, true); el.addEventListener('click', close, true); }, 350);
+    },
+
+    serialize: function () { return { items: this.items.slice(0, 8), seen: this.seen }; },
+    deserialize: function (d) { if (d) { this.items = (d.items || []).slice(); this.seen = d.seen || null; } }
+};
+SV.registerModule('islandnews', IslandNews);
+
+/* the radio airs the side stories at its news breaks, after any story bulletin still owed */
+(function () {
+    if (typeof RadioTalk === 'undefined') { return; }
+    var prev = RadioTalk._onTrack;
+    RadioTalk._onTrack = function (d) {
+        var done = (typeof Missions !== 'undefined' && Missions.completed) || [], last = done[done.length - 1];
+        var owed = last && this.STORY[last] && !(this._aired || {})[last];
+        if (!owed && this.el && IslandNews.queue.length && typeof Game !== 'undefined' && Game.started && Math.random() < 0.7) {
+            var it = IslandNews.queue.shift(), self = this;
+            clearTimeout(this._t);
+            this._t = setTimeout(function () {
+                self.el.innerHTML = '<span class="rt-who">HALCYON NEWS \u00b7 ' + it.k + '</span>' + it.t;
+                self.el.style.opacity = '1';
+                self._t = setTimeout(function () { self._hide(); }, 7000 + it.t.length * 45);
+            }, 2600);
+            return;
+        }
+        return prev.call(this, d);
+    };
+}());
+
+/* ------------------------------------------------------------------ contacts --- */
+var Contacts = {
+    PEOPLE: [
+        { key: 'lena', met: null, role: 'YOUR MOTHER \u00b7 LITTLE TRAPANI', note: 'Same kitchen since 1931. Keeps your place set at the table, and keeps the rest to herself.' },
+        { key: 'salvatore', met: null, role: 'THE DON \u00b7 LITTLE TRAPANI', note: 'Head of the family. Gave you your father\u2019s .45 in a booth at Rosalie\u2019s and called it a small favour.',
+          after: [['m45_', 'Buried from St. Vincent\u2019s, October 1959.']] },
+        { key: 'saljr', met: 'm02_', role: 'THE DON\u2019S SON', note: 'Owes money all over the island. His father\u2019s temper without his father\u2019s patience.',
+          after: [['m30_', 'Runs the family now, and has put a price on you.']] },
+        { key: 'rosalie', met: 'm04_', role: 'THE DON\u2019S DAUGHTER', note: 'Reads more than anybody in the family and remembers all of it.' },
+        { key: 'maldera', met: 'm05_', role: 'MALDERA IMPORT \u00b7 THE CALYPSO ROOM', note: 'Straw hat, white suit, a ledger for everything. Never received an envelope he did not like.',
+          after: [['m43_', 'The Flagship terrace is closed until further notice.']] },
+        { key: 'fontaine', met: 'm06_', role: 'ICE, AND THE GYM ON HARBOR BOULEVARD', note: 'An old fighter. Pays on time, works you hard and means it kindly.',
+          after: [['m25_', 'Walked out of the fire on his own feet, carrying a heavy bag.']] },
+        { key: 'riley', met: 'm07_', role: 'DETECTIVE, HALCYON POLICE', note: 'Has carried a thin file on April 1943 for sixteen years. Would like you to stop asking about it, and to keep asking.' },
+        { key: 'benny', met: 'm11_', role: 'COLLECTOR', note: 'Does a collection his way. His way leaves marks.',
+          after: [['m35_', 'Left for Tampico on a shrimp boat out of Wharf 9. The boat has not reported in.']] },
+        { key: 'ambrose', met: 'm15_', name: 'MARCO AMBROSE', role: 'SUGAR \u00b7 THE YARDS', note: 'Owns the refinery, the Yards, and a good share of the people who work there.',
+          after: [['m38_', 'In federal custody. His plane never left Scholes Field.']] },
+        { key: 'omalley', met: 'm18_', name: 'FATHER O\u2019MALLEY', role: 'ST. VINCENT\u2019S', note: 'Cannot tell you what is said in the box. Can tell you who goes in.' },
+        { key: 'ferrara', met: 'm21_', name: 'VITO FERRARA', role: 'WHARF 9 LOCAL', note: 'Ran the dockers, then ran for the mainland. Said a name out loud on the courthouse steps.' },
+        { key: 'dunn', met: 'm26_', name: 'MICKEY DUNN', role: 'THE HALCYON CHRONICLE', note: 'A photographer with a long lens and a short temper, and the paper that finally printed 1943.' }
+    ],
+    init: function () { },
+    _done: function (id) { return typeof Missions !== 'undefined' && Missions.completed.some(function (c) { return c === id || c.indexOf(id) === 0; }); },
+    _name: function (P) {
+        if (P.name) { return P.name; }
+        var C = typeof Missions !== 'undefined' && Missions.CAST && Missions.CAST[P.key];
+        return C ? C.name : P.key.toUpperCase();
+    },
+    list: function () {
+        var self = this, out = [];
+        this.PEOPLE.forEach(function (P) {
+            if (P.met && !self._done(P.met)) { return; }
+            var st = '';
+            (P.after || []).forEach(function (a) { if (self._done(a[0])) { st = a[1]; } });
+            out.push({ name: self._name(P), role: P.role, note: P.note, status: st });
+        });
+        var J = typeof Missions !== 'undefined' ? Missions.JOBS : {}, k;
+        for (k in J) {
+            if (!J.hasOwnProperty(k) || !J[k].odd || Missions.completed.indexOf(k) < 0 || !J[k].giver) { continue; }
+            out.push({ name: J[k].giver, role: String(J[k].chapter || '').replace(/^ODD JOB \u00b7 /, ''), note: J[k].brief || '', status: 'You sorted it out. ' + J[k].name.toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }) + '.' });
+        }
+        return out;
+    },
+    draw: function () {
+        var host = document.getElementById('contactsBody');
+        if (!host) { return; }
+        var esc = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+        var L = this.list();
+        host.innerHTML = L.map(function (c) {
+            var ini = c.name.split(/\s+/).filter(function (w) { return /^[A-Z]/.test(w) && w !== 'DETECTIVE' && w !== 'FATHER' && w !== 'DON'; }).slice(0, 2).map(function (w) { return w[0]; }).join('');
+            return '<div class="ctc"><div class="ctcPic">' + esc(ini) + '</div><div class="ctcTxt"><div class="ctcName">' + esc(c.name) + '</div><div class="ctcRole">' + esc(c.role) + '</div>' +
+                '<div class="ctcNote">' + esc(c.note) + '</div>' + (c.status ? '<div class="ctcSt">' + esc(c.status) + '</div>' : '') + '</div></div>';
+        }).join('') || '<div class="ctcNone">Nobody yet. Go and see the Don.</div>';
+    },
+    serialize: function () { return {}; },
+    deserialize: function () { }
+};
+SV.registerModule('contacts', Contacts);
+(function () {
+    var st = document.createElement('style');
+    st.textContent = '#contactsBody{display:grid;grid-template-columns:repeat(2,1fr);gap:10px 26px;overflow-y:auto;max-height:100%;padding-right:8px}' +
+        '.ctc{display:flex;gap:12px;align-items:flex-start;padding:8px 0;border-bottom:1px solid rgba(201,160,80,.18)}' +
+        '.ctcPic{flex:0 0 52px;height:52px;border-radius:50%;background:radial-gradient(circle at 40% 35%,#8a7458,#3a2e22 70%);color:#efe2c2;font:italic 700 18px/52px Georgia,serif;text-align:center;' +
+        'box-shadow:inset 0 0 0 2px rgba(201,160,80,.55),0 2px 6px rgba(0,0,0,.5);filter:sepia(.5)}' +
+        '.ctcName{font:700 13px/1.2 var(--sans),sans-serif;letter-spacing:.12em;color:#efe8d8}.ctcRole{font:600 9.5px/1.3 var(--sans),sans-serif;letter-spacing:.22em;color:#c9a050;margin:2px 0 4px}' +
+        '.ctcNote{font:italic 12px/1.4 Georgia,serif;color:#cfc6b2}.ctcSt{font:600 10.5px/1.35 Georgia,serif;color:#d8865a;margin-top:4px}.ctcNone{font:italic 14px Georgia,serif;color:#cfc6b2}';
+    document.head.appendChild(st);
+}());
+/* the CONTACTS tab: UI.setPauseTab knows six panes; this one is shown alongside */
+(function () {
+    var set = UI.setPauseTab;
+    UI.setPauseTab = function (tab) {
+        var r = set.apply(this, arguments);
+        var pc = document.getElementById('paneContacts');
+        if (pc) {
+            if (tab === 'contacts') {
+                ['paneMap', 'paneJournal', 'paneStats', 'paneRadio', 'paneHelp', 'paneControls'].forEach(function (id) { var e = document.getElementById(id); if (e) { e.className = 'ppane'; } });
+                pc.className = 'ppane active'; Contacts.draw();
+            } else if (tab !== 'resume' && tab !== 'exit') { pc.className = 'ppane'; }
+        }
+        return r;
+    };
+}());
+
 
 
 
