@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v364';
+SV.BUILDNO = 'v365';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -26799,6 +26799,39 @@ var Ocean = {
         '}'
     ].join('\n'),
 
+    /* v365: the coast map. Land polygons drawn into a canvas, a chamfer distance transform for the
+       distance to the shore, and the depth ramp from it - the same ramp the vertices had, sampled per
+       pixel. The harbour (between the island and Pelican, and the ship channel) is dredged: deep
+       water right up to the quay walls, not a shallow-water band. */
+    DEEP_BOXES: [[-520, -760, 1120, -150, 90]],
+    _coastTex: function (SZ, OX, OZ) {
+        var N = 2048, X0 = OX - SZ / 2, Z0 = OZ - SZ / 2, k = N / SZ, i, j;
+        var cv = document.createElement('canvas'); cv.width = N; cv.height = N;
+        var c = cv.getContext('2d'); c.fillStyle = '#000'; c.fillRect(0, 0, N, N); c.fillStyle = '#fff';
+        [City.ISLAND_SHAPE, City.MAINLAND_SHAPE, City.PELICAN_SHAPE, City.BOLIVAR_SHAPE].forEach(function (P) {
+            if (!P || !P.length) { return; }
+            c.beginPath(); P.forEach(function (p, q) { var x = (p[0] - X0) * k, y = (p[1] - Z0) * k; if (q) { c.lineTo(x, y); } else { c.moveTo(x, y); } }); c.closePath(); c.fill();
+        });
+        var px = c.getImageData(0, 0, N, N).data, D = new Float32Array(N * N), INF = 1e9;
+        for (i = 0; i < N * N; i++) { D[i] = px[i * 4] > 127 ? 0 : INF; }
+        var R2 = Math.SQRT2;
+        for (j = 0; j < N; j++) { for (i = 0; i < N; i++) { var o = j * N + i, d = D[o]; if (!d) { continue; }
+            if (i > 0) { d = Math.min(d, D[o - 1] + 1); } if (j > 0) { d = Math.min(d, D[o - N] + 1); if (i > 0) { d = Math.min(d, D[o - N - 1] + R2); } if (i < N - 1) { d = Math.min(d, D[o - N + 1] + R2); } } D[o] = d; } }
+        for (j = N - 1; j >= 0; j--) { for (i = N - 1; i >= 0; i--) { var o2 = j * N + i, d2 = D[o2]; if (!d2) { continue; }
+            if (i < N - 1) { d2 = Math.min(d2, D[o2 + 1] + 1); } if (j < N - 1) { d2 = Math.min(d2, D[o2 + N] + 1); if (i < N - 1) { d2 = Math.min(d2, D[o2 + N + 1] + R2); } if (i > 0) { d2 = Math.min(d2, D[o2 + N - 1] + R2); } } D[o2] = d2; } }
+        var out = new Uint8Array(N * N * 4), B = this.DEEP_BOXES, m = SZ / N;
+        for (j = 0; j < N; j++) { var wz = Z0 + (j + 0.5) * m; for (i = 0; i < N; i++) {
+            var o3 = j * N + i, wx = X0 + (i + 0.5) * m, dm = D[o3] >= INF ? 4000 : D[o3] * m;
+            var dep = Math.min(1, Math.pow(dm / 320, 0.6)), b, q2, murk = 0;
+            for (q2 = 0; q2 < B.length; q2++) { b = B[q2];
+                var inX = Math.min(wx - b[0], b[2] - wx), inZ = Math.min(wz - b[1], b[3] - wz), w = Math.max(0, Math.min(1, Math.min(inX, inZ) / b[4]));
+                if (w > 0) { dep = Math.max(dep, 0.72 * w * Math.min(1, 0.35 + dm / 12)); murk = Math.max(murk, w); } }
+            out[o3 * 4] = px[o3 * 4]; out[o3 * 4 + 1] = Math.round(dep * 255); out[o3 * 4 + 2] = Math.round(murk * 255); out[o3 * 4 + 3] = 255; } }
+        var t = new THREE.DataTexture(out, N, N, THREE.RGBAFormat);
+        t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true;
+        this._coastRect = [X0, Z0, 1 / SZ];
+        return t;
+    },
     _surface: function () {
         var self = this, SZ = 13000, SEG = 260, OX = -2800, OZ = -900;
         var g = new THREE.PlaneGeometry(SZ, SZ, SEG, SEG);
@@ -26830,6 +26863,7 @@ var Ocean = {
             uFogNear: { value: 130 }, uFogFar: { value: 420 },
             uRough: { value: 1 }
         };
+        U.uCoast = { value: this._coastTex(SZ, OX, OZ) }; U.uCoastR = { value: new THREE.Vector3(this._coastRect[0], this._coastRect[1], this._coastRect[2]) };   /* v365 */
         var mat = new THREE.ShaderMaterial({
             uniforms: U, transparent: true, depthWrite: true,
             polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4,
@@ -26851,14 +26885,15 @@ var Ocean = {
             fragmentShader: [
                 'uniform float uTime; uniform float uRough; uniform float uNight; uniform float uDay;',
                 'uniform vec3 uZenith; uniform vec3 uHorizon; uniform vec3 uSunDir; uniform vec3 uSunCol; uniform vec3 uMoonDir;',
-                'uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uFogC; uniform float uFogNear; uniform float uFogFar;',
+                'uniform vec3 uShallow; uniform vec3 uDeep; uniform vec3 uFogC; uniform float uFogNear; uniform float uFogFar; uniform sampler2D uCoast; uniform vec3 uCoastR;',
                 'varying vec3 vW; varying float vD; varying float vL; varying float vDist;',
                 this.GLSL_NOISE,
                 'vec2 rip(vec2 p) { float e = 0.25; float c = ofbm(p); return vec2(ofbm(p + vec2(e, 0.0)) - c, ofbm(p + vec2(0.0, e)) - c) / e; }',
                 'void main() {',
                 '  if (vL > 0.97) discard;',
+                '  vec4 cst = texture2D(uCoast, (vW.xz - uCoastR.xy) * uCoastR.z); float vDf = cst.g;',
                 '  vec3 V = normalize(cameraPosition - vW);',
-                '  vec2 g; float amp = mix(0.3, 1.0, smoothstep(0.0, 0.3, vD)) * uRough;',
+                '  vec2 g; float amp = mix(0.3, 1.0, smoothstep(0.0, 0.3, vDf)) * uRough;',
                 '  swell(vW.xz, uTime, amp, g);',
                 /* wind ripples, faded out with distance so they never alias */
                 '  float near = 1.0 - smoothstep(40.0, 260.0, vDist);',
@@ -26877,11 +26912,12 @@ var Ocean = {
                 '  spec += vec3(0.75, 0.8, 0.95) * (pow(md, 500.0) * 1.6 + pow(md, 60.0) * 0.05) * uNight;',
                 /* the water itself: green over the sand, blue-grey offshore,
                    and brighter where a crest faces the light */
-                '  vec3 body = mix(uShallow, uDeep, smoothstep(0.0, 0.55, vD));',
+                '  vec3 body = mix(uShallow, uDeep, smoothstep(0.0, 0.55, vDf));',
+                '  body = mix(body, vec3(0.07, 0.15, 0.13), cst.b * 0.55);',
                 '  body *= uDay * (0.85 + 0.3 * clamp(dot(N, normalize(uSunDir + vec3(0.0, 0.6, 0.0))), 0.0, 1.0));',
                 '  vec3 col = mix(body, sky, F * 0.72) + spec;',
                 /* clear in the shallows (you see the shelf), opaque offshore */
-                '  float a = mix(0.42, 0.96, smoothstep(0.0, 0.2, vD));',
+                '  float a = mix(0.42, 0.96, smoothstep(0.0, 0.2, vDf));',
                 '  a = max(a, F);',
                 '  float fg = 1.0 - exp(-1.6 * max(0.0, vDist - uFogNear) / max(1.0, uFogFar - uFogNear));',
                 
