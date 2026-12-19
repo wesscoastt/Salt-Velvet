@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v360';
+SV.BUILDNO = 'v361';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -63287,7 +63287,7 @@ var Races = {
     _busy: function () {
         return (typeof Missions !== 'undefined' && (Missions.state === 'running' || Missions.talking)) ||
                (typeof Cinema !== 'undefined' && Cinema.playing) ||
-               (typeof Wanted !== 'undefined' && Wanted.level > 0);
+               (typeof Wanted !== 'undefined' && Wanted.stars > 0);
     },
 
     update: function (dt) {
@@ -63362,7 +63362,7 @@ var Races = {
         R.t += dt;
         var pv = R.v;
         /* forfeit: out of the car, a wreck, or the law */
-        if (!Player.driving || Vehicles.active !== pv || pv.engineDead || (typeof Wanted !== 'undefined' && Wanted.level >= 2) || Player.isDead()) {
+        if (!Player.driving || Vehicles.active !== pv || pv.engineDead || (typeof Wanted !== 'undefined' && Wanted.stars >= 2) || Player.isDead()) {
             this._end('RACE FORFEITED', 'THE STAKE IS GONE', 0); return;
         }
         if (!R.go) {
@@ -63521,6 +63521,255 @@ var Races = {
     deserialize: function (d) { if (d) { this.won = (d.won || []).slice(); this.best = d.best || {}; } }
 };
 SV.registerModule('races', Races);
+
+/* ------------------------------------------------------------------ protection ---
+   v361: the Moretti books. Every walk-in shop on the island pays something to somebody; these
+   four books are the family's. Go to the till, put your hand out (the TALK/USE key), and the
+   envelope comes across the counter - once a day. Now and then somebody has decided this is
+   the week they stop paying: stand there with your gun out until they remember why they pay.
+   Collect a whole book in one day and the book is square: a bonus from Uncle Sal. */
+var Rackets = {
+    BOOKS: [
+        { id: 'harbor', name: 'THE HARBOR BOOK', at: [40, 0] },
+        { id: 'broadway', name: 'THE BROADWAY BOOK', at: [20, 200] },
+        { id: 'strand', name: 'THE STRAND BOOK', at: [-180, 120] },
+        { id: 'east', name: 'THE EAST BOOK', at: [320, 120] }
+    ],
+    PAY: { jeweler: 150, funeral: 120, poolhall: 110, socialclub: 120, pawn: 100, radiotv: 90, menswear: 90, tailor: 80, hatter: 70,
+           drugstore: 70, records: 60, cigars: 60, diner: 60, texmex: 60, coney: 50, seafood: 70, chandlery: 70, optician: 70,
+           tattoo: 50, barber: 40, grocery: 50, bakery: 40, pasticceria: 50, florist: 40, icecream: 40, washateria: 40, toys: 50,
+           bookshop: 40, gym: 60 },
+    SQUARE: 250, REFUSE: 0.22, LEAN_T: 2.2,
+    shops: [], last: {}, squared: [], books: {}, built: false, _p: '', lean: null, total: 0,
+
+    init: function () { },
+    _day: function () { return (typeof Sky !== 'undefined' && Sky.DAY_LENGTH) ? Math.floor(SV.clock.elapsed / Sky.DAY_LENGTH) : 0; },
+
+    _build: function () {
+        this.built = true;
+        var i, s, b, bd, k, self = this;
+        for (i = 0; i < Interiors.sites.length; i++) {
+            s = Interiors.sites[i];
+            if (!this.PAY[s.kind]) { continue; }
+            b = null; bd = 1e9;
+            for (k = 0; k < this.BOOKS.length; k++) {
+                var B = this.BOOKS[k], d = (B.at[0] - s.x) * (B.at[0] - s.x) + (B.at[1] - s.z) * (B.at[1] - s.z);
+                if (d < bd) { bd = d; b = B; }
+            }
+            this.shops.push({ site: s, book: b.id, pay: this.PAY[s.kind] });
+            (this.books[b.id] = this.books[b.id] || []).push(s.kind);
+            if (typeof UI !== 'undefined' && UI.POI) { UI.POI.push([s.x, s.z, 'money', 'PROTECTION \u00b7 ' + s.name + ' \u00b7 ' + b.name, 'rk_' + s.kind]); }
+        }
+    },
+
+    _shopAt: function (site) { var i; for (i = 0; i < this.shops.length; i++) { if (this.shops[i].site === site) { return this.shops[i]; } } return null; },
+
+    update: function (dt) {
+        if (!this.built) { if (typeof Interiors !== 'undefined' && Interiors.sites && Interiors.sites.length && typeof World !== 'undefined' && World.baked) { this._build(); } return; }
+        if (!dt) { return; }
+        if (this.lean) { this._lean(dt); return; }
+        var site = Interiors._near, S = site ? this._shopAt(site) : null, day = this._day();
+        var busy = (typeof Missions !== 'undefined' && (Missions.state === 'running' || Missions.talking)) || (typeof Races !== 'undefined' && Races.R);
+        var ready = S && !busy && this.last[S.site.kind] !== day;
+        var key = Input.say ? Input.say('action') : 'E';
+        var p = '';
+        if (S && !busy) {
+            var base = Interiors.SERVICE[site.kind] ? Interiors.SERVICE[site.kind].text + (Interiors.SERVICE[site.kind].cost ? '  $' + Interiors.SERVICE[site.kind].cost : '') : site.name;
+            p = base + '   \u00b7   ' + (ready ? key + '  COLLECT FOR THE FAMILY' : 'PAID UP TODAY');
+        }
+        if (p !== this._p) { this._p = p; if (p || S) { SV.bus.emit('vehicle:prompt', p); } }
+        if (ready && Input.pressed('action')) {
+            Input.eat('action');
+            if (Math.random() < this.REFUSE) { this._refuse(S); } else { this._collect(S, 1); }
+        }
+    },
+
+    _collect: function (S, mult) {
+        var day = this._day(), pay = Math.round(S.pay * mult);
+        this.last[S.site.kind] = day;
+        Missions.money += pay; this.total += pay;
+        if (typeof SFX !== 'undefined' && SFX.cash) { try { SFX.cash(); } catch (e) { } }
+        var book = this.books[S.book], got = 0, i, B = null;
+        for (i = 0; i < book.length; i++) { if (this.last[book[i]] === day) { got++; } }
+        for (i = 0; i < this.BOOKS.length; i++) { if (this.BOOKS[i].id === S.book) { B = this.BOOKS[i]; } }
+        if (got === book.length) {
+            Missions.money += this.SQUARE;
+            if (this.squared.indexOf(S.book) < 0) { this.squared.push(S.book); }
+            SV.bus.emit('banner:show', { title: B.name + ' IS SQUARE', sub: '$' + pay + ' FROM ' + S.site.name + '  \u00b7  UNCLE SAL SENDS $' + this.SQUARE });
+        } else {
+            SV.bus.emit('banner:show', { title: S.site.name, sub: '$' + pay + ' FOR THE FAMILY  \u00b7  ' + B.name + '  ' + got + ' OF ' + book.length + ' TODAY' });
+        }
+        this._p = null;
+    },
+
+    _refuse: function (S) {
+        var LINES = ['Not this week, Mr. Moretti. Business is bad.', 'The Maceo boys already came by. I paid them.', 'I talked to my cousin at the courthouse. I don\u2019t pay anymore.',
+                     'You people bleed me dry. Get out of my store.', 'Come back Friday. I swear on my mother.'];
+        this.lean = { S: S, t: 0, give: 25 };
+        SV.bus.emit('dialogue:line', { who: S.site.name, line: LINES[Math.floor(Math.random() * LINES.length)] });
+        SV.bus.emit('mission:objective', { text: 'LEAN ON HIM', sub: 'Draw your gun and hold it on him until he pays.' });
+    },
+    _lean: function (dt) {
+        var L = this.lean, site = L.S.site, sv = Interiors.SERVICE[site.kind];
+        var t = sv ? Interiors.world(site.frame, sv.till[0] * site.frame.W, sv.till[1] * site.frame.D - 1.0) : [site.x, site.z];
+        var dx = Player.pos.x - t[0], dz = Player.pos.z - t[1], near = dx * dx + dz * dz < 6 * 6;
+        L.give -= dt;
+        if (!near || L.give <= 0 || Player.driving || Player.isDead()) {
+            this.lean = null;
+            SV.bus.emit('mission:objective', { text: '' });
+            SV.bus.emit('hud:note', { text: 'HE KEEPS HIS MONEY TODAY' });
+            this.last[site.kind] = this._day();
+            return;
+        }
+        if (Player.drawn && Player.aiming) {   /* a gun out and on him */
+            L.t += dt;
+            if (L.t >= this.LEAN_T) {
+                this.lean = null;
+                SV.bus.emit('mission:objective', { text: '' });
+                SV.bus.emit('dialogue:line', { who: site.name, line: 'All right! All right. It\u2019s all there. And a little extra, for your trouble.' });
+                this._collect(L.S, 1.5);
+            }
+        } else { L.t = Math.max(0, L.t - dt * 0.5); }
+    },
+
+    serialize: function () { return { squared: this.squared.slice(), total: this.total }; },
+    deserialize: function (d) { if (d) { this.squared = (d.squared || []).slice(); this.total = d.total || 0; } }
+};
+SV.registerModule('rackets', Rackets);
+
+/* ------------------------------------------------------------------ vigilante ---
+   v361: in any police car, stopped, hold the horn: the radio gives you a car to stop. Run it
+   down - wreck it or box it in - and the next call comes in faster and meaner. Lose it,
+   take too long or leave the car and the shift is over. */
+var Vigilante = {
+    CALLS: ['A stolen car heading out of the Strand', 'Two men who just held up a liquor store', 'A drunk who put a milk truck through a window',
+            'The Maceo runner with the day\u2019s numbers', 'A hit-and-run on Broadway', 'A car full of rifles off the causeway', 'A bail jumper from Texas City',
+            'Three sailors who stole an admiral\u2019s car', 'A bookmaker skipping town with the bank', 'Somebody shooting at the Seawall lamps'],
+    best: 0, S: null, _hold: 0, _p: '', built: true,
+
+    init: function () { },
+    _isCop: function (v) { return !!(v && ((v.livery && v.livery.police) || v.unit)); },
+    _busy: function () {
+        return (typeof Missions !== 'undefined' && (Missions.state === 'running' || Missions.talking)) || (typeof Races !== 'undefined' && Races.R) ||
+               (typeof Cinema !== 'undefined' && Cinema.playing) || (typeof Wanted !== 'undefined' && Wanted.stars > 0);
+    },
+
+    update: function (dt) {
+        if (!dt || typeof Vehicles === 'undefined') { return; }
+        var v = Player.driving ? Vehicles.active : null;
+        if (this.S) { this._run(dt, v); return; }
+        var can = v && this._isCop(v) && !this._busy() && Math.abs(v.speed()) < 2;
+        var p = can ? 'VIGILANTE  \u00b7  HOLD ' + (Input.say ? Input.say('action') : 'E') + ' TO TAKE A CALL' : '';
+        if (p !== this._p) { this._p = p; SV.bus.emit('vehicle:prompt', p); }
+        if (can && Input.down('action')) { this._hold += dt; if (this._hold > 1.0) { this._hold = 0; this._p = ''; SV.bus.emit('vehicle:prompt', ''); this._start(v); } }
+        else { this._hold = 0; }
+    },
+
+    _start: function (v) {
+        this.S = { v: v, level: 0, cash: 0, off: 0 };
+        SV.bus.emit('banner:show', { title: 'VIGILANTE', sub: 'THE RADIO IS YOURS TONIGHT' });
+        this._call();
+    },
+
+    /* the next suspect: a traffic car a few blocks off, out of sight if it can be */
+    _call: function () {
+        var S = this.S, P = S.v.pos, best = null, bs = -1e9, i, q;
+        var pool = Vehicles.list.filter(function (c) { return c.traffic && !c.dormant && c.driver === 'ai' && !c.chase && !c.engineDead && !(c.livery && c.livery.police) && !c.unit && c !== S.v; });
+        for (i = 0; i < pool.length; i++) {
+            q = pool[i];
+            var d = q.pos.distanceTo(P), sc = -Math.abs(d - 180);
+            if (d > 70 && sc > bs) { bs = sc; best = q; }
+        }
+        if (!best) { this._over('NO CALLS', 'THE RADIO IS QUIET TONIGHT'); return; }
+        S.level++;
+        S.q = best; S.t = 0; S.lim = Math.max(70, 150 - S.level * 6); S.stopT = 0; S.lostT = 0;
+        best.driver = 'ai'; best.chase = true; best.hostile = true; best.repair();
+        S.node = null; S.prev = null;
+        var line = this.CALLS[(S.level - 1) % this.CALLS.length];
+        SV.bus.emit('dialogue:line', { who: 'DISPATCH', line: 'All units. ' + line + '. Look for a ' + String(best.spec.name || 'sedan').toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); }) + '. Level ' + S.level + '.' });
+        if (typeof Radio !== 'undefined' && Radio._static) { try { Radio._static(); } catch (e) { } }
+    },
+
+    /* the suspect runs: junction to junction, always the way that takes it furthest from you */
+    _flee: function (dt) {
+        var S = this.S, q = S.q, N = Traffic.nodes, i, P = S.v.pos;
+        if (!N || !N.length) { Police._steerTo(q, q.pos.x * 2 - P.x, q.pos.z * 2 - P.z, 20, undefined, dt); return; }
+        if (!S.node) {
+            var bd = 1e9;
+            for (i = 0; i < N.length; i++) { var d = (N[i].x - q.pos.x) * (N[i].x - q.pos.x) + (N[i].z - q.pos.z) * (N[i].z - q.pos.z); if (d < bd) { bd = d; S.node = N[i]; } }
+        }
+        var dx = S.node.x - q.pos.x, dz = S.node.z - q.pos.z;
+        if (dx * dx + dz * dz < 12 * 12) {
+            var at = S.node, nx = null, ns = -1e9;
+            for (i = 0; i < at.out.length; i++) {
+                var o = at.out[i].to;
+                if (o === S.prev && at.out.length > 1) { continue; }
+                var sc = Math.sqrt((o.x - P.x) * (o.x - P.x) + (o.z - P.z) * (o.z - P.z)) + Math.random() * 60;
+                if (sc > ns) { ns = sc; nx = o; }
+            }
+            S.prev = at; S.node = nx || S.prev;
+        }
+        var cap = 17 + Math.min(12, S.level * 1.4);
+        /* slow for the corner at the junction ahead */
+        var dn = Math.sqrt((S.node.x - q.pos.x) * (S.node.x - q.pos.x) + (S.node.z - q.pos.z) * (S.node.z - q.pos.z));
+        cap = Math.min(cap, Math.sqrt(11 * 11 + 2 * 6 * Math.max(0, dn - 8)));
+        Police._steerTo(q, S.node.x, S.node.z, cap, undefined, dt);
+    },
+
+    _run: function (dt, v) {
+        var S = this.S, q = S.q;
+        if (!v || v !== S.v) { S.off += dt; if (S.off > 25) { this._over('SHIFT OVER', 'YOU LEFT THE CAR'); return; } }
+        else { S.off = 0; }
+        if (Player.isDead()) { this._over('SHIFT OVER', ''); return; }
+        if (!q) { return; }
+        S.t += dt;
+        var d = q.pos.distanceTo(Player.pos);
+        /* the suspect is done: wrecked, or stopped with you on top of it */
+        if (q.engineDead || (q.tires && (q.tires[0] + q.tires[1] + q.tires[2] + q.tires[3]) < 2.6)) { this._caught(); return; }
+        if (Math.abs(q.speed()) < 1.5 && d < 12) { S.stopT += dt; if (S.stopT > 2.5) { this._caught(); return; } } else { S.stopT = 0; }
+        S.lostT = d > 420 ? S.lostT + dt : 0;
+        if (S.lostT > 8) { this._over('SUSPECT LOST', 'LEVEL ' + S.level); return; }
+        if (S.t > S.lim) { this._over('OUT OF TIME', 'LEVEL ' + S.level); return; }
+        this._flee(dt);
+        if (((S.t * 2) | 0) !== S._tick) {
+            S._tick = (S.t * 2) | 0;
+            SV.bus.emit('mission:waypoint', { active: true, x: q.pos.x, z: q.pos.z });
+            SV.bus.emit('mission:objective', { text: 'VIGILANTE  \u00b7  LEVEL ' + S.level, sub: 'Stop the suspect.  ' + Math.max(0, Math.ceil(S.lim - S.t)) + 's  \u00b7  $' + S.cash + ' this shift' });
+        }
+    },
+
+    _caught: function () {
+        var S = this.S, pay = 50 * S.level + (S.level % 5 === 0 ? 500 : 0);
+        S.cash += pay; Missions.money += pay;
+        if (typeof SFX !== 'undefined' && SFX.cash) { try { SFX.cash(); } catch (e) { } }
+        SV.bus.emit('banner:show', { title: 'SUSPECT STOPPED', sub: '$' + pay + (S.level % 5 === 0 ? '  \u00b7  COMMENDATION' : '') + '  \u00b7  LEVEL ' + S.level });
+        if (S.level > this.best) { this.best = S.level; }
+        this._release(S.q);
+        S.q = null;
+        var self = this;
+        setTimeout(function () { if (self.S === S) { self._call(); } }, 3500);
+    },
+    _release: function (q) {
+        if (!q) { return; }
+        q.chase = false; q.hostile = false;
+        if (q.driver === 'ai' && !q.engineDead && typeof Civilians !== 'undefined' && Civilians._trafficCars) {
+            var idx = Civilians._trafficCars().indexOf(q);
+            try { if (idx >= 0 && !Traffic._attach(q, Traffic.ctl[idx])) { Traffic._respawn(q, Traffic.ctl[idx], idx); } } catch (e) { }
+        }
+    },
+    _over: function (title, sub) {
+        var S = this.S; this.S = null;
+        if (S) { this._release(S.q); if (S.level - 1 > this.best) { this.best = S.level - 1; } }
+        SV.bus.emit('banner:show', { title: title, sub: (sub ? sub + '  \u00b7  ' : '') + '$' + (S ? S.cash : 0) + ' THIS SHIFT  \u00b7  BEST LEVEL ' + this.best });
+        SV.bus.emit('mission:objective', { text: '' });
+        SV.bus.emit('mission:waypoint', { active: false });
+    },
+
+    serialize: function () { return { best: this.best }; },
+    deserialize: function (d) { if (d) { this.best = d.best || 0; } }
+};
+SV.registerModule('vigilante', Vigilante);
+
 
 
 /* ------------------------------------------------------------------ the Coral Room chips ---
