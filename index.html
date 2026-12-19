@@ -12623,7 +12623,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v371';
+SV.BUILDNO = 'v372';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -41924,6 +41924,8 @@ var Blaze = {
     _m4: new THREE.Matrix4(), _q: new THREE.Quaternion(), _s: new THREE.Vector3(), _p: new THREE.Vector3(), _e: new THREE.Euler(),
     update: function (dt) {
         if (!dt || !this.fires.length) { return; }
+        for (var hz = 0; hz < this.fires.length; hz++) { var HF = this.fires[hz], hv = !this.hidden; HF.mesh.visible = hv; HF.smoke.visible = hv; HF.ePts.visible = hv; }
+        if (this.hidden) { if (!this._lamp) { this._lights.forEach(function (L) { L.intensity = 0; }); } return; }   /* v372: a flashback may be using a light as its lamp */
         this._t += dt; this._U.uT.value = this._t;
         var cam = Game.camera, i, j, F, P = Player.pos, R = Math.random, cp = cam.position;
         for (i = 0; i < this.fires.length; i++) {
@@ -56611,6 +56613,7 @@ var Missions = {
         this._defineChapterTen();
         this._defineChapterEleven();
         this._defineChapterTwelve();
+        this._addFlashbacks();   /* v372 */
         this._defineOddJobs();
         (function (M) {   /* v174: the Don at the back table of the Cinnamon - m01's booth scene had no cast */
             var st = null; M.JOBS.m01_small_favour.steps.forEach(function (s) { if (s.text === 'GO INTO THE CINNAMON') { st = s; } });
@@ -56664,6 +56667,96 @@ var Missions = {
         foyle: { name: 'NETTIE FOYLE', pal: { dress: true, sleeves: true, coat: 0xe8e8e4, shirt: 0xf4f2ec, hair: 0x8a6a42, skin: 0xe0b894, noHat: true } },
         moody: { name: 'SKEETER MOODY', pal: { shirtsleeves: true, coat: 0xc8342a, trousers: 0xe8e2d0, noHat: true, kit: 'pomp', skin: 0xd4a57c, hair: 0xb5956a } },
         pruitt: { name: 'ADELINE PRUITT', pal: { dress: true, sleeves: true, coat: 0x3a2a3a, shirt: 0xe8e2d4, kit: 'shawl', shawl: 0x6a5a6a, hair: 0xc8c8c4, skin: 0xe0b894, noHat: true } }
+    },
+    /* v372: flashbacks. In chapter nine everybody tells Vinny the night of April 12, 1943 - now the
+       picture goes there while they tell it: Wharf Road under the lamp, black and white, in the rain,
+       the same staging as the prologue. Shots carry flash: { cast, time, weather }; Cinema does the rest. */
+    _flashShots: function (kind) {
+        var Q = this._roadPt(24, -200), self = this;
+        var q = function (dx, y, dz) { return [Q[0] + dx, y, Q[1] + dz]; }, qp = function (dx, dz) { return [Q[0] + dx, Q[1] + dz]; };
+        if (!this.CAST.tommaso) {
+            this.CAST.tommaso = { name: 'TOMMASO MORETTI', pal: (typeof Intro !== 'undefined' && Intro.PAL) ? Intro.PAL.tommaso : { shirtsleeves: true, coat: 0x6a6e74, trousers: 0x3a3a42, kit: 'cap' } };
+            this.CAST.navy43 = { name: 'LT. HARGROVE, USN', pal: { coat: 0xe8e8e2, trousers: 0xe8e8e2, kit: 'sailor', tie: 0x141414, skin: 0xd8ab84, hair: 0x5a4632 } };
+        }
+        var T = qp(-2.8, -1.5), B = qp(-5.8, 0.5), CAR = { spec: 'corwin', at: qp(-7.5, 3.2), yaw: Math.PI / 2 };
+        var night = { time: 0.93, weather: 'rain' };
+        var LAMP = q(-4.2, 5.4, -0.4);
+        var mk = function (o, cast, car) { o.flash = { time: night.time, weather: night.weather, cast: cast, car: car || null, lamp: LAMP }; return o; };
+        var C = function (k, at, face, e) { return self._castAt(k, at[0], at[1], face[0], face[1], e); };
+        if (kind === 'jack') {
+            var cj = [C('tommaso', T, B), C('benny', B, T, { gun: true })];
+            return [
+                mk({ from: q(7, 1.7, 6.5), to: q(4.5, 1.55, 5.2), look: q(-5, 1.4, 0), hold: 6.2, card: 'APRIL 12, 1943', sub: 'AS JACK MALDERA TELLS IT',
+                     who: 'JACK MALDERA', line: 'Benny did the talking. Tommy shook his head, like a man turning down a second coffee.', narrate: true }, cj, CAR),
+                mk({ from: q(-2.6, 1.45, 6.4), to: q(-3.2, 1.45, 6.1), look: q(-7.6, 1.25, 3.2), hold: 4.6,
+                     who: 'JACK MALDERA', line: 'Salvatore watched it from my car, with the window down. He never said a word.', narrate: true }, cj, CAR)
+            ];
+        }
+        if (kind === 'benny') {
+            var cb = [C('tommaso', T, B), C('benny', B, T, { gun: true, aim: true })];
+            return [
+                mk({ from: q(-6.55, 1.66, 1.9), to: q(-6.35, 1.64, 1.72), look: q(-2.8, 1.5, -1.5), hold: 4.4, card: 'APRIL 12, 1943', sub: 'AS BENNY CORTESE TELLS IT',
+                     who: 'TOMMASO MORETTI', line: 'Benny. Go home.' }, cb, CAR),
+                mk({ from: q(-3.7, 1.58, -0.5), to: q(-3.95, 1.58, -0.25), look: q(-5.8, 1.5, 0.5), hold: 3.8,
+                     who: 'BENNY CORTESE', line: 'I didn’t go home.', narrate: true }, cb, CAR)
+            ];
+        }
+        if (kind === 'kitchen') {
+            var ck = [C('tommaso', T, CAR.at), C('benny', B, T, { gun: true, aim: true })];
+            return [
+                mk({ from: q(-11.6, 1.55, 3.9), to: q(-11.2, 1.55, 3.7), look: q(-3.2, 1.35, -1.2), hold: 6.4, card: 'APRIL 12, 1943', sub: 'AS SALVATORE TELLS IT',
+                     who: 'DON SALVATORE', line: 'Through the rain I could see his face. He was not looking at Benny. He was looking at the car.', narrate: true }, ck, CAR),
+                mk({ from: q(-4.3, 1.62, -0.6), to: q(-4.1, 1.62, -0.8), look: q(-2.8, 1.56, -1.5), hold: 3.6,
+                     who: 'DON SALVATORE', line: 'He was looking at me.', narrate: true }, ck, CAR)
+            ];
+        }
+        if (kind === 'customs') {
+            var P = this._roadPt(150, -206), A = [P[0] + 1.7, P[1] + 0.3], N = [P[0] + 0.9, P[1] - 1.5], TT = [P[0], P[1]];
+            var cc = [C('tommaso', TT, A), C('ambrose', A, TT), C('navy43', N, TT)];
+            var day = function (o) { o.flash = { time: 0.45, weather: 'overcast', cast: cc }; return o; };
+            return [
+                day({ from: [P[0] - 3.4, 1.66, P[1] + 2.2], to: [P[0] - 3.0, 1.64, P[1] + 1.9], look: [P[0] + 0.9, 1.5, P[1]], hold: 6.0, card: 'PIER 21, APRIL 1943', sub: 'THE STEWARD’S COUNTERSIGN',
+                      who: 'TOMMASO MORETTI', line: 'Four thousand sacks, it says. The scale says three thousand one hundred. I don’t sign for sugar that isn’t there.' }),
+                day({ from: [P[0] - 0.4, 1.7, P[1] - 0.6], to: [P[0] - 0.2, 1.7, P[1] - 0.45], look: [A[0], 1.6, A[1]], hold: 3.2, who: 'MARCO AMBROSE', line: 'Nobody weighs them, Mr. Moretti.' }),
+                day({ from: [A[0] - 0.6, 1.68, A[1] + 0.9], to: [A[0] - 0.75, 1.68, A[1] + 0.75], look: [TT[0], 1.58, TT[1]], hold: 3.0, who: 'TOMMASO MORETTI', line: 'I weigh them.' })
+            ];
+        }
+        return [];
+    },
+    /* put a flashback into a scene (or a scene-maker) after the shot with this line */
+    _spliceFlash: function (sc, line, kind) {
+        if (!sc || !sc.shots) { return false; }
+        for (var i = 0; i < sc.shots.length; i++) {
+            if (sc.shots[i].line && sc.shots[i].line.indexOf(line) === 0) {
+                var F = this._flashShots(kind);
+                Array.prototype.splice.apply(sc.shots, [i + 1, 0].concat(F));
+                return true;
+            }
+        }
+        return false;
+    },
+    _addFlashbacks: function () {
+        var self = this, J = this.JOBS, n = 0;
+        var each = function (id, line, kind) {
+            var job = J[id];
+            if (!job) { return; }
+            job.steps.forEach(function (st) {
+                if (st.scene && self._spliceFlash(st.scene, line, kind)) { n++; }
+                if (typeof st.sceneAt === 'function' && !st.sceneAt._flash) {
+                    var orig = st.sceneAt;
+                    st.sceneAt = function () { var sc = orig.apply(this, arguments); self._spliceFlash(sc, line, kind); return sc; };
+                    st.sceneAt._flash = true;
+                    n++;
+                }
+            });
+        };
+        try {
+            each('m33_jack', 'Then he sat in my car', 'jack');
+            each('m34_customs', '"Refused - weight incorrect', 'customs');
+            each('m35_benny', 'He said, "Benny, go home."', 'benny');
+            each('m36_kitchen', 'I sat in the car because', 'kitchen');
+        } catch (e) { }
+        this._flashCount = n;
     },
     _castAt: function (key, x, z, fx, fz, extra) {
         var C = this.CAST[key], o = { name: C.name, pal: C.pal, at: [x, z], face: [fx, fz] }, k;
@@ -65921,6 +66014,7 @@ var Cinema = {
             if (pv.vel) { pv.vel.set(0, 0, 0); } if (typeof pv.spin === 'number') { pv.spin = 0; } pv.handbrake = true;
         }
         this._spawnCast(scene);
+        scene.shots.forEach(function (sh) { if (sh.flash && sh.flash.cast && typeof KyndPeople !== 'undefined' && KyndPeople.ready) { sh.flash.cast.forEach(function (c) { KyndPeople.ready(c.pal || {}); }); } });   /* v372: bake the past early */
         SV.bus.emit('cinema:start', { letterbox: scene.letterbox !== false });
         this._begin();
         return true;
@@ -65934,6 +66028,7 @@ var Cinema = {
     stop: function () {
         if (!this.playing) { return; }
         this.playing = false;
+        this._flashSet(null, true);   /* v372 */
         this._clearCast();
         this.scene = null;
         this.camera.fov = this._savedFov || 62;
@@ -65951,9 +66046,80 @@ var Cinema = {
         }
     },
 
+    /* v372: into and out of a flashback - black and white, the night (or day) and weather it wants,
+       its own people on their marks; the present (Vinny, the mission's people, any fire) out of sight */
+    _fb: null,
+    _flashSet: function (s, stopping) {
+        var on = !!(s && s.flash), i, L;
+        if (on && !this._fb) {
+            this._fb = { w: Sky.weather, wt: Sky._weatherT, d: Sky.dayT, cast: null };
+            if (typeof Intro !== 'undefined' && Intro._grade) { Intro._grade('bw'); }
+            if (typeof Blaze !== 'undefined') { Blaze.hidden = true; }
+        }
+        if (on) {
+            Sky.weather = s.flash.weather || 'rain'; Sky._weatherT = 600;
+            Sky.dayT = Sky.DAY_LENGTH * (s.flash.time !== undefined ? s.flash.time : 0.93);
+            if (this._fb.cast !== s.flash.cast) {
+                this._fb.cast = s.flash.cast;
+                this._clearCast(); this._spawnCast({ cast: s.flash.cast || [] });
+            }
+            this._flashCar(s.flash.car);
+            this._flashLamp(s.flash.lamp);
+            this._hidePresent();
+        } else if (this._fb) {
+            this._flashCar(null);
+            this._flashLamp(null);
+            var F = this._fb; this._fb = null;
+            Sky.weather = F.w; Sky._weatherT = F.wt; Sky.dayT = F.d;
+            if (typeof Intro !== 'undefined' && Intro._grade) { Intro._grade(null); }
+            if (typeof Blaze !== 'undefined') { Blaze.hidden = false; }
+            if (Player.rig && Player.rig.root) { Player.rig.root.visible = true; }
+            if (typeof Civilians !== 'undefined' && Civilians.list) { for (i = 0; i < Civilians.list.length; i++) { L = Civilians.list[i]; if (L._fbHid && L.rig) { L.rig.root.visible = true; L._fbHid = false; } } }
+            this._clearCast();
+            if (!stopping && this.scene) { this._spawnCast(this.scene); }
+        }
+    },
+    /* a parked car in the past: a traffic car borrowed, put on its mark, a driver at the wheel */
+    _flashCar: function (want) {
+        var F = this._fb, v = F && F.car;
+        if (v && (!want || F.carSpec !== want.spec)) {
+            v.chase = false; v.lightMode = 0; v._scripted = false; F.car = null;
+            var idx = (typeof Civilians !== 'undefined' && Civilians._trafficCars) ? Civilians._trafficCars().indexOf(v) : -1;
+            if (idx >= 0 && typeof Traffic !== 'undefined') { try { Traffic._respawn(v, Traffic.ctl[idx], idx); } catch (e) { } }
+            v = null;
+        }
+        if (!want || !F) { return; }
+        if (!v) {
+            var L = Vehicles.list, i;
+            for (i = 0; i < L.length && !v; i++) { if (L[i].traffic && L[i].spec === Vehicles.SPECS[want.spec] && !(L[i].livery && L[i].livery.police) && L[i] !== Vehicles.active) { v = L[i]; } }
+            if (!v) { return; }
+            v.dormant = false; v.root.visible = true; if (v.repair) { v.repair(); } v.driver = 'ai'; v.chase = true; v.lightMode = 1;
+            F.car = v; F.carSpec = want.spec;
+        }
+        v.dormant = false; v.root.visible = true; v._scripted = true; v.pos.set(want.at[0], 0, want.at[1]); v.yaw = want.yaw; v.vel.set(0, 0, 0); v.throttle = 0; v.brake = 1;
+        v._updateVisual(0.016, 0); v._updateColliderBox();
+    },
+    /* the streetlamp over the spot: one of the fire's pooled lights (dark when nothing burns), so no recompile */
+    _flashLamp: function (at) {
+        if (typeof Blaze === 'undefined' || !Blaze._lightsUp) { return; }
+        Blaze._lightsUp();
+        var L = Blaze._lights[0];
+        if (!L) { return; }
+        if (at) { L.position.set(at[0], at[1], at[2]); L.color.setHex(0xffe6c4); L.distance = 15; L.decay = 2; L.intensity = 3.4; Blaze._lamp = true; }
+        else if (Blaze._lamp) { Blaze._lamp = false; L.color.setHex(0xff7a2a); L.intensity = 0; }
+    },
+    _hidePresent: function () {
+        var i, L;
+        if (this._fb && this._fb.car) { var cs = this.scene && this.scene.shots[this.shot]; if (cs && cs.flash && cs.flash.car) { this._flashCar(cs.flash.car); } }
+        if (Player.rig && Player.rig.root) { Player.rig.root.visible = false; }
+        if (typeof Civilians !== 'undefined' && Civilians.list) {
+            for (i = 0; i < Civilians.list.length; i++) { L = Civilians.list[i]; if (L.rig && L.rig.root.visible) { L.rig.root.visible = false; L._fbHid = true; } }
+        }
+    },
     _begin: function () {
         var s = this.scene.shots[this.shot];
         if (!s) { return; }
+        this._flashSet(s);   /* v372 */
         this._spoke = false;
         SV.bus.emit('cinema:card', { title: s.card || '', sub: s.sub || '' });
         /* a shot with a line speaks immediately; narration waits a beat so
@@ -65980,6 +66146,7 @@ var Cinema = {
             s = this.scene.shots[this.shot];
         }
         this._animateCast(dt);
+        if (this._fb && s.flash) { Sky.dayT = Sky.DAY_LENGTH * (s.flash.time !== undefined ? s.flash.time : 0.93); this._hidePresent(); }   /* v372 */
 
         this.t += dt;
         var k = SV.util.clamp(this.t / s.hold, 0, 1);
