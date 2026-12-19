@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v363';
+SV.BUILDNO = 'v364';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -59110,6 +59110,8 @@ var Missions = {
                     if (typeof Cinema === 'undefined') { return; }
                     Cinema.play(self._endTitles(), function () {
                         SV.bus.emit('banner:show', { title: 'THE ISLAND IS YOURS', sub: 'EVERY STREET HAS A STORY' });
+                        /* v364: what is left */
+                        setTimeout(function () { if (typeof Completion !== 'undefined') { SV.bus.emit('hud:note', { text: 'THE ISLAND IS ' + Completion.pct() + '% YOURS  \u00b7  RACES, THE FAMILY\u2019S BOOKS, ODD JOBS AND THE POLICE RADIO ARE STILL OUT THERE  \u00b7  SEE THE VINNY PAGE' }); } }, 9000);
                         if (typeof Police !== 'undefined' && Police.setActive) { Police.setActive(true); }
                     });
                 }, 2600);
@@ -63807,7 +63809,7 @@ var Vigilante = {
         if (!dt || typeof Vehicles === 'undefined') { return; }
         var v = Player.driving ? Vehicles.active : null;
         if (this.S) { this._run(dt, v); return; }
-        var can = v && this._isCop(v) && !this._busy() && Math.abs(v.speed()) < 2;
+        var can = v && this._isCop(v) && !this._busy() && Math.abs(v.speed()) < 2 && !(typeof Races !== 'undefined' && Races._offerC);
         var p = can ? 'VIGILANTE  \u00b7  HOLD ' + (Input.say ? Input.say('action') : 'E') + ' TO TAKE A CALL' : '';
         if (p !== this._p) { this._p = p; SV.bus.emit('vehicle:prompt', p); }
         if (can && Input.down('action')) { this._hold += dt; if (this._hold > 1.0) { this._hold = 0; this._p = ''; SV.bus.emit('vehicle:prompt', ''); this._start(v); } }
