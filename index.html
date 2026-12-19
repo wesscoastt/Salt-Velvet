@@ -9167,7 +9167,9 @@ function hat1959(d       , hw        , band                                )    
     });
     return;
   }
-  if (hw === 'fedora') {
+  if (hw === 'fedora' || hw === 'panama') {
+    // the Panama: the same snap-brim shape in cream straw, a black band
+    const pan = hw === 'panama', hf = pan ? col('#e9e0c8') : felt, hk = pan ? KIND.straw : KIND.wool;
     const seat = 0.19;
     const pts = band(seat);
     const rAvg = pts.reduce((s, p) => s + Math.hypot(p.x, p.z), 0) / pts.length;
@@ -9184,7 +9186,7 @@ function hat1959(d       , hw        , band                                )    
         if (t >= 0.92) { y -= 0.022 * (1 - Math.abs(Math.sin(th)) * 0.6); r *= 0.7; }
         return hp(Math.sin(th) * r, y, Math.cos(th) * r * 1.1 - 0.006, out);
       },
-      paint: (_th, t) => (t > 0.02 && t < 0.2 ? { c: col('#141414'), kind: KIND.velvet } : { c: felt, kind: KIND.wool }),
+      paint: (_th, t) => (t > 0.02 && t < 0.2 ? { c: col('#141414'), kind: KIND.velvet } : { c: hf, kind: hk }),
       weights: headW,
     });
     grid(d.B.garment, {
@@ -9200,7 +9202,7 @@ function hat1959(d       , hw        , band                                )    
         const rr = t > 1.03 ? r - 0.004 : r;
         return hp(Math.sin(th) * rr, y, Math.cos(th) * rr * 1.1 - 0.006, out);
       },
-      paint: () => ({ c: shade(felt, 0.92), kind: KIND.wool }),
+      paint: () => ({ c: shade(hf, 0.92), kind: hk }),
       weights: headW,
     });
     return;
@@ -9283,6 +9285,7 @@ function hairCoverFor(h        )                                                
       return 'coif';
     case 'straw_hat':
     case 'felt_cap':
+    case 'panama':
     case 'fedora':
     case 'stetson':
     case 'flat_cap':
@@ -9354,10 +9357,10 @@ function buildHeadwear(d       )       {
     }
     return;
   }
-  if (hw === 'fedora' || hw === 'stetson' || hw === 'flat_cap' || hw === 'police_cap' || hw === 'pillbox') return hat1959(d, hw, band);
+  if (hw === 'fedora' || hw === 'panama' || hw === 'stetson' || hw === 'flat_cap' || hw === 'police_cap' || hw === 'pillbox') return hat1959(d, hw, band);
   if (hw === 'straw_hat') {
     const straw = col('#d6b56a');
-    const seat = 0.215;
+    const seat = 0.196;
     const pts = band(seat);
     const rAvg = pts.reduce((s, p) => s + Math.hypot(p.x, p.z), 0) / pts.length;
     // Crown of the hat.
@@ -9381,7 +9384,7 @@ function buildHeadwear(d       )       {
       wrapU: true,
       at: (th, t, out) => {
         const k = Math.min(1, t);
-        const r = lerp(rAvg + 0.004, rAvg + 0.1, k);
+        const r = lerp(rAvg + 0.004, rAvg + 0.078, k);
         const y = seat + 0.004 - k * k * 0.03 - (t > 1 ? 0.006 : 0) + Math.sin(th * 3) * 0.004 * k;
         const rr = t > 1.03 ? r - 0.004 : r;
         return hp(Math.sin(th) * rr, y, Math.cos(th) * rr * 1.08 - 0.006, out);
@@ -9395,7 +9398,7 @@ function buildHeadwear(d       )       {
       wrapU: true,
       flip: true,
       at: (th, t, out) => {
-        const r = lerp(rAvg + 0.004, rAvg + 0.1, t);
+        const r = lerp(rAvg + 0.004, rAvg + 0.078, t);
         const y = seat - 0.002 - t * t * 0.03 + Math.sin(th * 3) * 0.004 * t;
         return hp(Math.sin(th) * r, y, Math.cos(th) * r * 1.08 - 0.006, out);
       },
@@ -12620,7 +12623,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v368';
+SV.BUILDNO = 'v369';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -33623,7 +33626,7 @@ var Wardrobe = {
         hatter: [
             { id: 'h_fedora', name: 'Felt fedora', price: 12, set: { headwear: 'fedora' } },
             { id: 'h_stetson', name: 'Stetson, cattleman crease', price: 22, set: { headwear: 'stetson' } },
-            { id: 'h_straw', name: 'Panama straw', price: 9, set: { headwear: 'straw_hat' } },
+            { id: 'h_straw', name: 'Panama straw', price: 9, set: { headwear: 'panama' } },
             { id: 'h_cap', name: 'Tweed flat cap', price: 4, set: { headwear: 'flat_cap' } },
             { id: 'h_felt', name: 'Wool cap', price: 3, set: { headwear: 'felt_cap' } },
             { id: 'h_none', name: 'No hat', price: 0, set: { headwear: 'none' } }
@@ -43593,7 +43596,7 @@ var KyndPeople = {
             look.headwear = pal.noHat ? 'none' : (has('cap') ? 'flat_cap' : 'fedora');
             /* v253: the country - a Stetson on a cattleman, a straw hat on a farmer or a fisherman; suspenders on the work shirt */
             if (has('cowboy')) { look.headwear = 'stetson'; }
-            if (has('straw')) { look.headwear = 'straw_hat'; }
+            if (has('straw')) { look.headwear = shirtOnly ? 'straw_hat' : 'panama'; }   /* v369: a suit takes a Panama, a work shirt the wide field hat */
             if (has('priest')) { look.outfit = 'suit'; look.accent = '#16161a'; look.headwear = 'none'; }
             /* v262: the department - the uniform and the peaked cap, not a navy suit and a fedora */
             if (pal.police || pal.band === 0xb8a050) { look.outfit = 'police'; look.headwear = pal.noHat ? 'none' : 'police_cap'; look.accent = '#141820'; look.trim = this.hex(pal.shirt, 0xb8c4d4); }
@@ -66396,6 +66399,7 @@ var Intro = {
         var s = this._shots[this.shot];
         if (!s) { this.stop(); return; }
 
+        if (this._hooks) { if (this._fr === SV.clock.frames) { return; } this._fr = SV.clock.frames; }   /* v369 */
         this.t += dt;
         if (this.shot === 0 && this.t > s.hold - 0.3 && !this._bodiesReady()) { this.t = s.hold - 0.3; this._waited = (this._waited || 0) + dt; }
         var k = SV.util.clamp(this.t / s.hold, 0, 1);
@@ -67594,8 +67598,15 @@ var Game = {
             antialias: (this.quality === 'high'),
             powerPreference: 'high-performance',
             alpha: false,
-            stencil: false
+            stencil: false,
+            logarithmicDepthBuffer: true   /* v369 */
         });
+        THREE.ShaderMaterial.prototype.onBeforeCompile = function (sh) {   /* v369: custom shaders write log depth too */
+            if (sh.vertexShader.indexOf('logdepthbuf') >= 0) { return; }
+            var end = function (src, ins) { var i = src.lastIndexOf('}'); return i < 0 ? src : src.slice(0, i) + ins + src.slice(i); };
+            sh.vertexShader = '#include <logdepthbuf_pars_vertex>\n' + end(sh.vertexShader, '\n#ifdef USE_LOGDEPTHBUF\n#ifdef USE_LOGDEPTHBUF_EXT\nvFragDepth = 1.0 + gl_Position.w; vIsPerspective = projectionMatrix[2][3] == -1.0 ? 1.0 : 0.0;\n#else\ngl_Position.z = log2(max(1e-6, gl_Position.w + 1.0)) * logDepthBufFC - 1.0; gl_Position.z *= gl_Position.w;\n#endif\n#endif\n');
+            sh.fragmentShader = '#include <logdepthbuf_pars_fragment>\n' + end(sh.fragmentShader, '\n#include <logdepthbuf_fragment>\n');
+        };
         /* 'med' now renders at native resolution instead of 1.5x supersample -
            on a 3x-dpr phone that alone is more than double the fragment work
            for no resolution the panel can even show past 1x on most of these
