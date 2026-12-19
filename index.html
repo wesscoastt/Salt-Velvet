@@ -12623,7 +12623,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v370';
+SV.BUILDNO = 'v371';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -41760,25 +41760,60 @@ SV.registerModule('landmarks', Landmarks);
    smoke rolling off the top, and heat that hurts if you stand in it. One
    instanced draw call for the flames; the smoke reuses Combat's chips. */
 var Blaze = {
+    /* v371: a building fire, not rows of lamps. Noise-driven tongues that lick up out of the
+       burning windows and off the roof in clusters, a dark column of smoke that climbs and
+       spreads downwind, embers, and a flickering firelight on everything round it. */
     fires: [],
-    _geo: null,
-    _mat: null,
+    _geo: null, _fMat: null, _sMat: null, _eMat: null, _lights: [], _t: 0,
+    _NOISE: 'float bh(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}' +
+            'float bn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(bh(i),bh(i+vec2(1.0,0.0)),f.x),mix(bh(i+vec2(0.0,1.0)),bh(i+vec2(1.0,1.0)),f.x),f.y);}' +
+            'float bf(vec2 p){float s=0.0,a=0.5;for(int i=0;i<4;i++){s+=a*bn(p);p*=2.03;a*=0.5;}return s;}',
     init: function () {
         var g = new THREE.PlaneGeometry(1, 1.6);
         g.translate(0, 0.8, 0);
         this._geo = g;
-        var cv = document.createElement('canvas'); cv.width = 64; cv.height = 128;
-        var c = cv.getContext('2d'), gr = c.createRadialGradient(32, 96, 4, 32, 80, 60);
-        gr.addColorStop(0, 'rgba(255,250,210,1)'); gr.addColorStop(0.25, 'rgba(255,190,70,0.95)');
-        gr.addColorStop(0.6, 'rgba(230,80,20,0.55)'); gr.addColorStop(1, 'rgba(120,20,0,0)');
-        c.fillStyle = gr;
-        c.beginPath(); c.moveTo(32, 2); c.quadraticCurveTo(60, 70, 54, 104); c.quadraticCurveTo(32, 128, 10, 104); c.quadraticCurveTo(4, 70, 32, 2); c.fill();
+        this._sGeo = new THREE.PlaneGeometry(1, 1);
+        var U = { uT: { value: 0 } };
+        this._U = U;
+        var vs = 'attribute float aPh; attribute float aHot; varying vec2 vUv; varying float vPh; varying float vHot;' +
+                 'void main(){ vUv = uv; vPh = aPh; vHot = aHot; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }';
+        this._fMat = new THREE.ShaderMaterial({
+            uniforms: U, vertexShader: vs, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+            fragmentShader: 'uniform float uT; varying vec2 vUv; varying float vPh; varying float vHot;' + this._NOISE +
+                'void main(){ vec2 uv = vUv; float t = uT * 1.7 + vPh;' +
+                ' float ns = bf(vec2(uv.x * 3.0 + vPh * 1.7, uv.y * 2.4 - t * 1.9));' +
+                ' float x = (uv.x - 0.5) * 2.0 + (ns - 0.5) * 1.1 * uv.y + sin(t * 1.3 + uv.y * 4.0) * 0.12 * uv.y;' +
+                ' float wdt = mix(0.9, 0.06, pow(uv.y, 0.75));' +
+                ' float body = 1.0 - smoothstep(wdt * 0.45, wdt, abs(x));' +
+                ' float fade = smoothstep(0.0, 0.1, uv.y) * (1.0 - smoothstep(0.35, 1.0, uv.y + (ns - 0.5) * 0.6));' +
+                ' float f = body * fade * (0.45 + ns * 1.0);' +
+                ' vec3 col = mix(vec3(0.7, 0.1, 0.01), vec3(1.0, 0.5, 0.1), smoothstep(0.12, 0.5, f));' +
+                ' col = mix(col, vec3(1.0, 0.88, 0.55), smoothstep(0.55, 0.95, f) * (1.0 - uv.y * 0.8));' +
+                ' float a = smoothstep(0.06, 0.45, f) * vHot;' +
+                ' gl_FragColor = vec4(col * 1.35, a); }'
+        });
+        this._sMat = new THREE.ShaderMaterial({
+            uniforms: U, transparent: true, depthWrite: false, side: THREE.DoubleSide,
+            vertexShader: 'attribute float aPh; attribute float aA; attribute float aAge; varying vec2 vUv; varying float vPh; varying float vA; varying float vAge;' +
+                'void main(){ vUv = uv; vPh = aPh; vA = aA; vAge = aAge; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.0); }',
+            fragmentShader: 'uniform float uT; varying vec2 vUv; varying float vPh; varying float vA; varying float vAge;' + this._NOISE +
+                'void main(){ vec2 p = vUv - 0.5; float ns = bf(vUv * 2.6 + vec2(vPh, vPh * 0.7 - uT * 0.12));' +
+                ' float r = length(p) * 2.0 + (ns - 0.5) * 0.7;' +
+                ' float a = (1.0 - smoothstep(0.25, 0.95, r)) * vA;' +
+                ' vec3 col = mix(vec3(0.07, 0.062, 0.055), vec3(0.26, 0.23, 0.2), ns);' +
+                ' col += vec3(0.75, 0.28, 0.06) * pow(max(0.0, 1.0 - vAge * 1.7), 2.0) * (0.5 + ns);' +
+                ' gl_FragColor = vec4(col, a * 0.82); }'
+        });
+        this._eMat = new THREE.PointsMaterial({ color: 0xffa040, size: 0.14, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending });
         /* a failed or abandoned job takes its fires with it */
         var self = this;
         SV.bus.on('mission:failed', function () { self.stopAll(); });
         SV.bus.on('game:restart', function () { self.stopAll(); });
-        this._mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false,
-                                                  blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false });
+    },
+    /* two firelights, always in the scene (dark until a fire wants them) so no shader recompiles */
+    _lightsUp: function () {
+        if (this._lights.length || typeof World === 'undefined' || !World.scene) { return; }
+        for (var i = 0; i < 2; i++) { var L = new THREE.PointLight(0xff7a2a, 0, 34, 2); World.scene.add(L); this._lights.push(L); }
     },
     /* set the nearest real building near (x, z) alight; returns the fire */
     onBuilding: function (x, z, r) {
@@ -41793,65 +41828,169 @@ var Blaze = {
             if (d < bd) { bd = d; best = b; }
         }
         if (!best) { best = new THREE.Box3(new THREE.Vector3(x - 5, 0, z - 5), new THREE.Vector3(x + 5, 6, z + 5)); }
+        else {
+            /* the storeys above are their own boxes: burn the whole height */
+            best = best.clone();
+            if (best.min.y < 12) { best.min.y = 0; }   /* an upper storey's box: the fire starts at the street */
+            for (i = 0; i < World.colliders.length; i++) {
+                b = World.colliders[i].box;
+                if (!b || World.colliders[i].vehicleId) { continue; }
+                var ox = Math.min(b.max.x, best.max.x) - Math.max(b.min.x, best.min.x), oz = Math.min(b.max.z, best.max.z) - Math.max(b.min.z, best.min.z);
+                if (ox > (best.max.x - best.min.x) * 0.6 && oz > (best.max.z - best.min.z) * 0.6 && b.min.y < best.max.y + 0.5 && b.max.y < 40) { best.max.y = Math.max(best.max.y, b.max.y); }
+            }
+        }
         return this.start(best);
     },
     start: function (box) {
-        var pts = [], b = box, w = b.max.x - b.min.x, d = b.max.z - b.min.z, h = b.max.y, k, n;
-        /* along each wall at the windows and the foot, and across the roof */
-        var edge = function (x0, z0, x1, z1, y, nx, nz) {
-            var L = Math.hypot(x1 - x0, z1 - z0), m = Math.max(2, Math.round(L / 2.2)), j;
-            for (j = 0; j < m; j++) { var t = (j + 0.5) / m; pts.push([x0 + (x1 - x0) * t + nx * 0.3, y, z0 + (z1 - z0) * t + nz * 0.3, 1.2 + Math.random() * 1.4]); }
+        this._lightsUp();
+        var pts = [], b = box, w = b.max.x - b.min.x, d = b.max.z - b.min.z, y0 = b.min.y, h = b.max.y - y0, k, n, R = Math.random;
+        var small = h < 2.5;
+        /* a cluster of tongues: a big one in the middle, smaller ones round it */
+        var clump = function (x, y, z, size, nx, nz) {
+            var m = 3 + Math.floor(R() * 3), j;
+            for (j = 0; j < m; j++) {
+                var s = size * (j === 0 ? 1 : 0.5 + R() * 0.45), sp = size * 0.8, lat = (R() - 0.5) * 2 * sp;
+                pts.push([x + nz * lat + nx * 0.55, y + (j === 0 ? 0 : -R() * size * 0.3), z - nx * lat + nz * 0.55, s, 0.75 + R() * 0.25]);
+            }
         };
-        var ys = [0.1, Math.min(h * 0.45, 4.2), h - 0.3];
-        for (k = 0; k < ys.length; k++) {
-            edge(b.min.x, b.max.z, b.max.x, b.max.z, ys[k], 0, 1); edge(b.min.x, b.min.z, b.max.x, b.min.z, ys[k], 0, -1);
-            edge(b.min.x, b.min.z, b.min.x, b.max.z, ys[k], -1, 0); edge(b.max.x, b.min.z, b.max.x, b.max.z, ys[k], 1, 0);
+        if (small) {
+            for (n = 0; n < 3; n++) { clump(b.min.x + w * (0.2 + R() * 0.6), b.max.y - 0.2, b.min.z + d * (0.2 + R() * 0.6), 1.0 + R() * 0.6, 0, 0); }
+        } else {
+            /* the windows that have gone: storeys at 3.6 m, bays every 3.5-5 m, about half alight */
+            var wall = function (x0, z0, x1, z1, nx, nz) {
+                var L = Math.hypot(x1 - x0, z1 - z0), s, fl, ux = (x1 - x0) / L, uz = (z1 - z0) / L;
+                for (fl = 0; fl * 3.6 + 1.2 < h - 0.8; fl++) {
+                    for (s = 1.5 + R() * 1.5; s < L - 1; s += 3.5 + R() * 1.5) {
+                        if (R() > 0.5) { continue; }
+                        clump(x0 + ux * s, y0 + fl * 3.6 + 1.0, z0 + uz * s, 1.3 + R() * 1.1 + fl * 0.15, nx, nz);
+                    }
+                }
+            };
+            wall(b.min.x, b.max.z, b.max.x, b.max.z, 0, 1); wall(b.max.x, b.min.z, b.min.x, b.min.z, 0, -1);
+            wall(b.min.x, b.min.z, b.min.x, b.max.z, -1, 0); wall(b.max.x, b.max.z, b.max.x, b.min.z, 1, 0);
+            /* the roof going up: clusters along the parapet and through the middle */
+            var nr = Math.max(3, Math.min(14, Math.round(w * d / 40)));
+            for (n = 0; n < nr; n++) {
+                var rx = b.min.x + R() * w, rz = b.min.z + R() * d, side = Math.floor(R() * 5);   /* four parapets, or the middle */
+                if (side === 0) { rx = b.min.x + 0.8; } else if (side === 1) { rx = b.max.x - 0.8; } else if (side === 2) { rz = b.min.z + 0.8; } else if (side === 3) { rz = b.max.z - 0.8; }
+                clump(rx, b.max.y - 0.3, rz, 2.4 + R() * 2.2, 0, 0);
+            }
         }
-        for (n = 0; n < Math.min(30, Math.round(w * d / 14)); n++) {
-            pts.push([b.min.x + Math.random() * w, h, b.min.z + Math.random() * d, 2 + Math.random() * 2.4]);
-        }
-        var mesh = new THREE.InstancedMesh(this._geo, this._mat, pts.length);
-        mesh.frustumCulled = false;
-        mesh.renderOrder = 3;
+        var geo = this._geo.clone(), ph = new Float32Array(pts.length), hot = new Float32Array(pts.length);
+        for (k = 0; k < pts.length; k++) { ph[k] = R() * 40; hot[k] = pts[k][4]; }
+        geo.setAttribute('aPh', new THREE.InstancedBufferAttribute(ph, 1));
+        geo.setAttribute('aHot', new THREE.InstancedBufferAttribute(hot, 1));
+        var mesh = new THREE.InstancedMesh(geo, this._fMat, pts.length);
+        mesh.frustumCulled = false; mesh.renderOrder = 4;
         World.scene.add(mesh);
-        var F = { box: b, pts: pts, mesh: mesh, t: 0, smokeT: 0, ph: pts.map(function () { return Math.random() * 10; }) };
+        /* the smoke column */
+        var NS = small ? 16 : 40, sGeo = this._sGeo.clone(), sA = new Float32Array(NS), sAge = new Float32Array(NS), sPh = new Float32Array(NS);
+        for (k = 0; k < NS; k++) { sPh[k] = R() * 30; }
+        sGeo.setAttribute('aPh', new THREE.InstancedBufferAttribute(sPh, 1));
+        var aA = new THREE.InstancedBufferAttribute(sA, 1), aAge = new THREE.InstancedBufferAttribute(sAge, 1);
+        aA.setUsage(THREE.DynamicDrawUsage); aAge.setUsage(THREE.DynamicDrawUsage);
+        sGeo.setAttribute('aA', aA); sGeo.setAttribute('aAge', aAge);
+        var smoke = new THREE.InstancedMesh(sGeo, this._sMat, NS);
+        smoke.frustumCulled = false; smoke.renderOrder = 3;
+        World.scene.add(smoke);
+        var life = small ? 4.5 : 8, puffs = [];
+        for (k = 0; k < NS; k++) { puffs.push({ age: k / NS, x: 0, y: 0, z: 0, s: 1 }); }
+        /* embers */
+        var NE = small ? 20 : 70, ePos = new Float32Array(NE * 3), eGeo = new THREE.BufferGeometry(), embers = [];
+        eGeo.setAttribute('position', new THREE.BufferAttribute(ePos, 3));
+        var ePts = new THREE.Points(eGeo, this._eMat);
+        ePts.frustumCulled = false; ePts.renderOrder = 4;
+        World.scene.add(ePts);
+        for (k = 0; k < NE; k++) { embers.push({ t: R() * 3, life: 1.5 + R() * 2, x: 0, y: -999, z: 0, vx: 0, vy: 0, vz: 0 }); }
+        var F = { box: b, pts: pts, mesh: mesh, smoke: smoke, puffs: puffs, life: life, small: small, embers: embers, ePts: ePts,
+                  t: 0, ph: Array.prototype.slice.call(ph), wind: [0.9 + R() * 0.6, 0.3 * (R() - 0.5)] };
+        for (k = 0; k < puffs.length; k++) { this._puff(F, puffs[k]); puffs[k].age = k / NS; }
         this.fires.push(F);
         return F;
+    },
+    _puff: function (F, p) {
+        var b = F.box, R = Math.random;
+        p.x = b.min.x + (0.2 + R() * 0.6) * (b.max.x - b.min.x); p.z = b.min.z + (0.2 + R() * 0.6) * (b.max.z - b.min.z);
+        p.y = b.max.y + (F.small ? 0.4 : 1.2); p.s = F.small ? 1.0 + R() * 0.6 : 2.2 + R() * 1.6; p.age = 0; p.sp = 0.8 + R() * 0.5;
     },
     stop: function (F) {
         var i = this.fires.indexOf(F);
         if (i >= 0) { this.fires.splice(i, 1); }
-        if (F && F.mesh) { World.scene.remove(F.mesh); }
+        if (!F) { return; }
+        [F.mesh, F.smoke, F.ePts].forEach(function (m) { if (m) { World.scene.remove(m); if (m.geometry) { m.geometry.dispose(); } } });
+        if (!this.fires.length) { this._lights.forEach(function (L) { L.intensity = 0; }); }
     },
     stopAll: function () { while (this.fires.length) { this.stop(this.fires[0]); } },
     _m4: new THREE.Matrix4(), _q: new THREE.Quaternion(), _s: new THREE.Vector3(), _p: new THREE.Vector3(), _e: new THREE.Euler(),
     update: function (dt) {
         if (!dt || !this.fires.length) { return; }
-        var cam = Game.camera, i, j, F, P = Player.pos;
+        this._t += dt; this._U.uT.value = this._t;
+        var cam = Game.camera, i, j, F, P = Player.pos, R = Math.random, cp = cam.position;
         for (i = 0; i < this.fires.length; i++) {
             F = this.fires[i]; F.t += dt;
+            /* the tongues: face the lens, breathe, lean with the wind */
             for (j = 0; j < F.pts.length; j++) {
-                var p = F.pts[j], ph = F.ph[j], fl = 0.75 + 0.25 * Math.sin(F.t * 9 + ph) + 0.12 * Math.sin(F.t * 23 + ph * 3);
+                var p = F.pts[j], ph = F.ph[j], fl = 0.82 + 0.18 * Math.sin(F.t * 7 + ph) + 0.08 * Math.sin(F.t * 19 + ph * 3);
                 this._p.set(p[0], p[1], p[2]);
-                this._e.set(0, Math.atan2(cam.position.x - p[0], cam.position.z - p[2]), Math.sin(F.t * 3 + ph) * 0.12);
+                this._e.set(0, Math.atan2(cp.x - p[0], cp.z - p[2]), Math.sin(F.t * 2.3 + ph) * 0.1 - F.wind[0] * 0.08);
                 this._q.setFromEuler(this._e);
-                this._s.set(p[3] * (0.8 + 0.2 * fl), p[3] * fl * 1.3, 1);
+                this._s.set(p[3] * (0.85 + 0.15 * fl), p[3] * fl * 1.25, 1);
                 this._m4.compose(this._p, this._q, this._s);
                 F.mesh.setMatrixAt(j, this._m4);
             }
             F.mesh.instanceMatrix.needsUpdate = true;
-            F.smokeT -= dt;
-            if (F.smokeT <= 0 && typeof Combat !== 'undefined') {
-                F.smokeT = 0.12;
-                var b = F.box;
-                Combat.burst(this._p.set(b.min.x + Math.random() * (b.max.x - b.min.x), b.max.y + 1, b.min.z + Math.random() * (b.max.z - b.min.z)), 0x2a2622, 2, 0.5);
+            /* the smoke: rises, slows, swells and leans downwind */
+            var aA = F.smoke.geometry.attributes.aA, aAge = F.smoke.geometry.attributes.aAge;
+            for (j = 0; j < F.puffs.length; j++) {
+                var q = F.puffs[j];
+                q.age += dt / F.life;
+                if (q.age >= 1) { this._puff(F, q); }
+                var a = q.age, rise = (F.small ? 2.2 : 3.4) * q.sp * (1 - a * 0.5);
+                q.y += rise * dt; q.x += F.wind[0] * dt * (0.4 + a * 1.6); q.z += F.wind[1] * dt * (0.4 + a * 1.6);
+                var sz = q.s * (1 + a * (F.small ? 2.5 : 3.4));
+                this._p.set(q.x, q.y, q.z);
+                this._e.set(0, Math.atan2(cp.x - q.x, cp.z - q.z), a * 2 + j);
+                this._q.setFromEuler(this._e);
+                this._s.set(sz, sz, 1);
+                this._m4.compose(this._p, this._q, this._s);
+                F.smoke.setMatrixAt(j, this._m4);
+                aA.array[j] = Math.min(1, a * 8) * (1 - a) * (1 - a) * 1.6;
+                aAge.array[j] = a;
             }
+            F.smoke.instanceMatrix.needsUpdate = true; aA.needsUpdate = true; aAge.needsUpdate = true;
+            /* embers: thrown up off the flames, drifting downwind */
+            var pos = F.ePts.geometry.attributes.position;
+            for (j = 0; j < F.embers.length; j++) {
+                var e = F.embers[j];
+                e.t += dt;
+                if (e.t > e.life) {
+                    var src = F.pts[Math.floor(R() * F.pts.length)];
+                    e.t = 0; e.life = 1.2 + R() * 2.2; e.x = src[0] + (R() - 0.5); e.y = src[1] + src[3] * 0.8; e.z = src[2] + (R() - 0.5);
+                    e.vx = F.wind[0] * 0.6 + (R() - 0.5) * 1.4; e.vy = 2 + R() * 3; e.vz = F.wind[1] + (R() - 0.5) * 1.4;
+                }
+                e.x += (e.vx + Math.sin(e.t * 5 + j) * 0.6) * dt; e.y += e.vy * dt; e.z += e.vz * dt; e.vy *= 1 - 0.35 * dt;
+                pos.array[j * 3] = e.x; pos.array[j * 3 + 1] = e.t < e.life * 0.95 ? e.y : -999; pos.array[j * 3 + 2] = e.z;
+            }
+            pos.needsUpdate = true;
             /* the heat: close to the walls hurts, inside hurts a lot */
             var bx = F.box, dx = Math.max(bx.min.x - P.x, 0, P.x - bx.max.x), dz = Math.max(bx.min.z - P.z, 0, P.z - bx.max.z);
             if (dx < 1.2 && dz < 1.2 && !Player.driving && Player.takeDamage) {
                 F.hurtT = (F.hurtT || 0) - dt;
                 if (F.hurtT <= 0) { F.hurtT = 0.5; Player.takeDamage(dx === 0 && dz === 0 ? 6 : 2, 'torso'); }
             }
+        }
+        /* firelight on the nearest two fires, on the side facing the camera, flickering */
+        var near = this.fires.slice().sort(function (A, B) {
+            var a = A.box.getCenter(Blaze._p).distanceToSquared(cp), b2 = B.box.getCenter(Blaze._p).distanceToSquared(cp); return a - b2;
+        });
+        for (j = 0; j < this._lights.length; j++) {
+            var L = this._lights[j], N = near[j];
+            if (!N) { L.intensity = 0; continue; }
+            var c = N.box.getCenter(this._p), hw = (N.box.max.x - N.box.min.x) / 2 + 2, hd = (N.box.max.z - N.box.min.z) / 2 + 2;
+            var tx = cp.x - c.x, tz = cp.z - c.z, tl = Math.max(0.01, Math.hypot(tx, tz));
+            L.position.set(c.x + SV.util.clamp(tx / tl * hw * 1.5, -hw, hw), N.box.min.y + Math.min(4, (N.box.max.y - N.box.min.y) * 0.5), c.z + SV.util.clamp(tz / tl * hd * 1.5, -hd, hd));
+            L.distance = N.small ? 14 : 36;
+            L.intensity = (N.small ? 1.6 : 3.2) * (0.78 + 0.14 * Math.sin(this._t * 11 + j) + 0.08 * Math.sin(this._t * 27 + j * 2) + 0.06 * Math.random());
         }
     },
     serialize: function () { return {}; },
@@ -67518,7 +67657,7 @@ var Glare = {
             { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } });
         this.mOut = this._sh(
             'uniform sampler2D tScene, tB1, tB2; uniform float uK; varying vec2 vUv;\n' +
-            'void main() { vec3 s = texture2D(tScene, vUv).rgb;\n' +
+            'void main() { vec3 s = clamp(texture2D(tScene, vUv).rgb, 0.0, 1.0);   /* v371 */\n' +
             '  vec3 g = texture2D(tB1, vUv).rgb * 0.5 + texture2D(tB2, vUv).rgb * 0.5;\n' +
             '  vec3 c = s + g * uK * (1.0 - 0.5 * s);\n' +
             '  gl_FragColor = vec4(c, 1.0);\n' +
