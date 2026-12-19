@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v358';
+SV.BUILDNO = 'v359';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -19276,7 +19276,8 @@ var City = {
         if (J.house) { return this._houseWindows(J, grid, lit, dark); }   /* v358 */
         var w = J.w, h = J.h, d = J.d, x = J.x, y = J.y, z = J.z;
         if (h < 5.5 || (w < 6 && d < 6)) { return 0; }
-        var storeys = Math.max(1, Math.min(8, Math.floor((h - 1.2) / this.STOREY)));
+        var storeys = Math.max(1, Math.min(8, Math.floor((h - 1.2) / this.STOREY))), SH = this.STOREY;
+        if (storeys < 8 && (h - 1.2) / this.STOREY - storeys > 0.55) { storeys++; SH = Math.min(this.STOREY, (h - (J.noGround ? 1.0 : 1.9) - 1.65) / (storeys - 1)); }   /* v359 */
         var faces = [
             { ax: 'x', span: w, off: d / 2, nx: 0, nz: 1 },
             { ax: 'x', span: w, off: -d / 2, nx: 0, nz: -1 },
@@ -19299,12 +19300,12 @@ var City = {
             var gf = street && !J.noGround;
             if (gf) { made += this._groundFloor(F, x, y, z, cols, grid); }
             for (sI = gf ? 1 : 0; sI < storeys && made < cap; sI++) {
-                wy = y + (J.noGround ? 1.0 : 1.9) + sI * this.STOREY;
+                wy = y + (J.noGround ? 1.0 : 1.9) + sI * SH;
                 if (wy + 1.4 > y + h) { break; }
                 for (c = 0; c < cols && made < cap; c++) {
                     /* off-street faces: every other bay, staggered - at one
                        in four a side wall read as blank and unfinished */
-                    if (!street && ((c + sI + f) % 2) !== 0) { continue; }
+                    if (!street && (sI === 0 || storeys < 2) && ((c + sI + f) % 2) !== 0) { continue; }   /* v359: every bay upstairs */
                     t = (c + 0.5) / cols - 0.5;
                     if (F.ax === 'x') { wx = x + t * F.span; wz = z + F.off; }
                     else { wz = z + t * F.span; wx = x + F.off; }
