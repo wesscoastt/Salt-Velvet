@@ -12623,7 +12623,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v369';
+SV.BUILDNO = 'v370';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -47673,7 +47673,7 @@ var Vehicles = {
             if (v.dormant) { continue; }
             v.update(dt);
             /* any car shoved or driven off the land goes in, not just his */
-            if (!v._sinking && v !== this.active && typeof Water !== 'undefined' &&
+            if (!v._sinking && v !== this.active && v.pos.x < 8000 && !v._scripted && typeof Water !== 'undefined' &&   /* v370: not in the parked lot, not under a script */
                     Water.isWater(v.pos.x, v.pos.z) && (Water.nearestShore(v.pos.x, v.pos.z) || { dist: 99 }).dist > 4.5) {
                 v._sinking = true; v._sinkT = 0; v.engineDead = true;
                 if (v.driver === 'ai') {
@@ -66348,7 +66348,7 @@ var Intro = {
     _releaseCar: function () {
         if (!this._car) { return; }
         var v = this._car.v;
-        v.chase = false; v.lightMode = 0; v._doorWant = 0; v._hoodWant = undefined;
+        v.chase = false; v.lightMode = 0; v._doorWant = 0; v._hoodWant = undefined; v._scripted = false;
         var idx = Civilians._trafficCars().indexOf(v);
         if (idx >= 0) { Traffic._respawn(v, Traffic.ctl[idx], idx); }
         this._car = null;
@@ -66452,6 +66452,7 @@ var Intro = {
         /* the scripted car along its path */
         if (this._car && !this._car.frozen) {
             var C = this._car, cp = C.c.path, cv = C.v;
+            cv._scripted = true; if (cv._sinking) { cv._sinking = false; cv._sinkT = 0; cv.root.rotation.set(0, cv.yaw, 0); }   /* v370 */
             var ck = SV.util.clamp(this.t / C.c.dur, 0, 1), ce = C.c.stopAt ? Math.min(1, ck / C.c.stopAt) : ck;
             ce = C.c.stopAt ? 1 - Math.pow(1 - ce, 2.2) : ce;
             var cx = cp[0][0] + (cp[1][0] - cp[0][0]) * ce, cz = cp[0][1] + (cp[1][1] - cp[0][1]) * ce;
@@ -66767,6 +66768,7 @@ var Trailer = {
     },
     _drive: function (C, t, dt) {
         var cp = C.c.path, cv = C.v, U = SV.util;
+        cv._scripted = true; if (cv._sinking) { cv._sinking = false; cv._sinkT = 0; cv.root.rotation.set(0, cv.yaw, 0); }   /* v370 */
         var ck = U.clamp(t / C.c.dur, 0, 1);
         var cx = cp[0][0] + (cp[1][0] - cp[0][0]) * ck, cz = cp[0][1] + (cp[1][1] - cp[0][1]) * ck;
         var dx = cp[1][0] - cp[0][0], dz = cp[1][1] - cp[0][1];
@@ -66849,7 +66851,7 @@ var Trailer = {
         var i;
         for (i = 0; i < this._cars.length; i++) {
             var v = this._cars[i].v;
-            v.chase = false; v.siren = false; v.lightMode = 0; v._doorWant = 0; v._hoodWant = undefined;
+            v.chase = false; v.siren = false; v.lightMode = 0; v._doorWant = 0; v._hoodWant = undefined; v._scripted = false;
             if (this._cars[i].dead) { v.engineDead = false; if (v.repair) { v.repair(); } }
             if (v.traffic && typeof Civilians !== 'undefined' && typeof Traffic !== 'undefined') {
                 var idx = Civilians._trafficCars().indexOf(v);
