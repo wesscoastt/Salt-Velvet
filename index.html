@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v359';
+SV.BUILDNO = 'v360';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -63157,6 +63157,371 @@ var Stunts = {
     deserialize: function (d) { if (d && d.done) { this.done = d.done.slice(); } }
 };
 SV.registerModule('stunts', Stunts);
+
+/* ------------------------------------------------------------------ street races ---
+   v360: five courses on the island's grid and the mainland's. Pull up at the chequered line,
+   stop, put your money down: three local hot-rodders line up behind you, and the winner
+   takes the pot. Win each once for the house bonus. Leave the car, wreck it, or get caught
+   and you forfeit the stake. */
+var Races = {
+    /* name, corner points (a closed loop, driven in order), laps, stake, where */
+    COURSES: [
+        { id: 'downtown', name: 'DOWNTOWN NIGHTS', pts: [[-230, 0], [140, 0], [140, 185], [-230, 185]], laps: 2, stake: 200, where: 'POSTOFFICE ROW' },
+        { id: 'wharf', name: 'THE WHARF RUN', pts: [[250, -200], [250, 0], [-330, 0], [-330, -200]], laps: 2, stake: 250, where: 'WHARF 9' },
+        { id: 'seawall', name: 'SEAWALL SPRINT', pts: [[-330, 300], [140, 300], [140, 0], [-330, 0]], laps: 2, stake: 350, where: 'THE SEAWALL' },
+        { id: 'stewart', name: 'STEWART ROAD', pts: [[-880, 200], [-880, -40], [-1600, -40], [-1600, 200]], laps: 2, stake: 500, where: 'SIXTY-FIRST STREET' },
+        { id: 'cadiz', name: 'THE CADIZ MILE', pts: [[-880, -1420], [-880, -1690], [-1560, -1690], [-1560, -1420]], laps: 2, stake: 750, where: 'CADIZ FLATS' }
+    ],
+    RIVALS: ['SONNY TERRANOVA', 'BUDDY LEBLANC', 'RAY "PISTON" PRUITT', 'LITTLE JOE OKAFOR', 'DUTCH HALVORSEN', 'CARMINE ZITO'],
+    BONUS: 500, START_IN: 60,
+    won: [], best: {}, built: false, R: null, _t: 0, _offer: null,
+
+    init: function () { },
+
+    /* ---- the courses ---- */
+    _prep: function (C) {
+        var P = C.pts, n = P.length, i, L = 0;
+        C.seg = [];
+        for (i = 0; i < n; i++) {
+            var a = P[i], b = P[(i + 1) % n], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.sqrt(dx * dx + dz * dz);
+            C.seg.push({ a: a, b: b, l: l, s0: L, ux: dx / l, uz: dz / l });
+            L += l;
+        }
+        C.len = L;
+        /* the line is START_IN metres into the first leg, the grid behind it */
+        C.s0 = this.START_IN;
+        var p = this._at(C, C.s0);
+        C.line = p;
+        C.yaw = Math.atan2(C.seg[0].ux, C.seg[0].uz);
+    },
+    _at: function (C, s) {
+        s = ((s % C.len) + C.len) % C.len;
+        var i, S;
+        for (i = 0; i < C.seg.length; i++) { S = C.seg[i]; if (s <= S.s0 + S.l) { break; } }
+        var t = s - S.s0;
+        return { x: S.a[0] + S.ux * t, z: S.a[1] + S.uz * t, ux: S.ux, uz: S.uz, i: i };
+    },
+    /* the progress along the loop of a point, searched near a previous guess */
+    _proj: function (C, x, z, guess) {
+        var best = guess, bd = 1e9, i, S, k;
+        var gi = this._at(C, guess).i;
+        for (k = -1; k <= 1; k++) {
+            S = C.seg[(gi + k + C.seg.length) % C.seg.length];
+            var t = SV.util.clamp((x - S.a[0]) * S.ux + (z - S.a[1]) * S.uz, 0, S.l);
+            var px = S.a[0] + S.ux * t, pz = S.a[1] + S.uz * t, d = (px - x) * (px - x) + (pz - z) * (pz - z);
+            if (d < bd) { bd = d; best = S.s0 + t; }
+        }
+        /* unwrap round the start of the loop so progress only climbs */
+        var g = ((guess % C.len) + C.len) % C.len, base = guess - g, s = base + best;
+        if (s - guess > C.len / 2) { s -= C.len; } else if (guess - s > C.len / 2) { s += C.len; }
+        return { s: s, off: Math.sqrt(bd) };
+    },
+
+    _build: function () {
+        this.built = true;
+        var self = this, i, C;
+        var ck = document.createElement('canvas'); ck.width = 64; ck.height = 16;
+        var g = ck.getContext('2d'), x, y;
+        for (x = 0; x < 16; x++) { for (y = 0; y < 4; y++) { g.fillStyle = (x + y) % 2 ? '#111' : '#f2efe6'; g.fillRect(x * 4, y * 4, 4, 4); } }
+        var tex = new THREE.CanvasTexture(ck); tex.magFilter = THREE.NearestFilter;
+        var lineM = new THREE.MeshLambertMaterial({ map: tex, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+        var pole = new THREE.MeshLambertMaterial({ color: 0x3a3a36 });
+        var flag = new THREE.MeshLambertMaterial({ map: tex, side: THREE.DoubleSide });
+        this._gateM = new THREE.MeshBasicMaterial({ color: 0xffc860, transparent: true, opacity: 0.32, depthWrite: false, side: THREE.DoubleSide });
+        for (i = 0; i < this.COURSES.length; i++) {
+            C = this.COURSES[i];
+            this._prep(C);
+            var G = new THREE.Group();
+            /* the road's own width: the gate's poles stand on the kerbs, never in a lane */
+            var nr = Roads.nearest(C.line.x, C.line.z), rw = (nr && nr.seg && Roads.CLASS[nr.seg[4]]) ? Roads.CLASS[nr.seg[4]].w : 11;
+            var lt = tex.clone(); lt.needsUpdate = true; lt.wrapS = THREE.RepeatWrapping; lt.repeat.set(rw / 9, 1);
+            var ln = new THREE.Mesh(new THREE.PlaneGeometry(rw, 1.5), new THREE.MeshLambertMaterial({ map: lt, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+            ln.rotation.x = -Math.PI / 2; ln.position.y = 0.08; G.add(ln);
+            var px = rw / 2 + 0.9;
+            for (var sd = -1; sd <= 1; sd += 2) {
+                var p = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 5.4, 8), pole);
+                p.position.set(sd * px, 2.7, 0); p.castShadow = true; G.add(p);
+                var f = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 0.55), flag);
+                f.position.set(sd * px + sd * 0.47, 5.0, 0); f.rotation.y = Math.PI / 2; G.add(f);
+            }
+            /* the banner strung over the road: the course's name between two rows of chequers */
+            var bc = document.createElement('canvas'); bc.width = 1024; bc.height = 96;
+            var bg = bc.getContext('2d'), q;
+            bg.fillStyle = '#efe4c4'; bg.fillRect(0, 0, 1024, 96);
+            for (q = 0; q < 64; q++) { bg.fillStyle = q % 2 ? '#141414' : '#efe4c4'; bg.fillRect(q * 16, 0, 16, 12); bg.fillStyle = q % 2 ? '#efe4c4' : '#141414'; bg.fillRect(q * 16, 84, 16, 12); }
+            bg.fillStyle = '#8a1c14'; bg.font = 'bold 50px Georgia, serif'; bg.textAlign = 'center'; bg.textBaseline = 'middle';
+            bg.fillText(C.name, 512, 49);
+            var bt = new THREE.CanvasTexture(bc);
+            if (THREE.sRGBEncoding) { bt.encoding = THREE.sRGBEncoding; }
+            var bn = new THREE.Mesh(new THREE.PlaneGeometry(px * 2, px * 2 * 96 / 1024 * 1.6), new THREE.MeshLambertMaterial({ map: bt, side: THREE.DoubleSide }));
+            bn.position.set(0, 4.6, 0); bn.rotation.y = Math.PI; G.add(bn);   /* reads to the cars coming up to the line */
+            var rope = new THREE.Mesh(new THREE.BoxGeometry(px * 2, 0.03, 0.03), pole);
+            rope.position.set(0, 4.6 + px * 2 * 96 / 1024 * 0.8 + 0.02, 0); G.add(rope);
+            G.position.set(C.line.x, 0, C.line.z);
+            G.rotation.y = C.yaw;
+            World.scene.add(G);
+            C.g = G;
+            if (typeof UI !== 'undefined' && UI.POI) {
+                UI.POI.push([C.line.x, C.line.z, 'race', 'STREET RACE \u00b7 ' + C.name + ' \u00b7 $' + C.stake, 'race_' + C.id]);
+                if (UI.POI_COLOURS && !UI.POI_COLOURS.race) { UI.POI_COLOURS.race = '#f0d060'; }
+            }
+        }
+        /* the gate that marks the next corner */
+        this._gate = new THREE.Mesh(new THREE.CylinderGeometry(7, 7, 6, 28, 1, true), this._gateM);
+        this._gate.visible = false;
+        World.scene.add(this._gate);
+        if (typeof Vehicles !== 'undefined' && Vehicles._beginExit && !Vehicles._raceWrap) {
+            var BE = Vehicles._beginExit;
+            Vehicles._raceWrap = true;
+            Vehicles._beginExit = function (v) {
+                if (self._offerC && !self.R && Missions.money >= self._offerC.stake) {
+                    var C = self._offerC; self._offerC = null; self._offer = null; SV.bus.emit('vehicle:prompt', '');
+                    self._start(C, v);
+                    return;
+                }
+                return BE.apply(this, arguments);
+            };
+        }
+    },
+
+    _busy: function () {
+        return (typeof Missions !== 'undefined' && (Missions.state === 'running' || Missions.talking)) ||
+               (typeof Cinema !== 'undefined' && Cinema.playing) ||
+               (typeof Wanted !== 'undefined' && Wanted.level > 0);
+    },
+
+    update: function (dt) {
+        if (!this.built) { if (typeof World !== 'undefined' && World.baked && World.scene) { this._build(); } return; }
+        if (!dt) { return; }
+        this._t += dt;
+        if (this.R) { this._run(dt); return; }
+        /* stopped at a start line in a car? offer the race */
+        var v = Player.driving && typeof Vehicles !== 'undefined' ? Vehicles.active : null, i, C, near = null;
+        if (v) {
+            for (i = 0; i < this.COURSES.length; i++) {
+                C = this.COURSES[i];
+                var dx = v.pos.x - C.line.x, dz = v.pos.z - C.line.z;
+                if (dx * dx + dz * dz < 12 * 12) { near = C; break; }
+            }
+        }
+        if (near && !this._busy() && Math.abs(v.speed()) < 3) {
+            var money = typeof Missions !== 'undefined' ? Missions.money : 0;
+            var key = Input.say ? Input.say('interact') : 'E';
+            var label = money >= near.stake ? 'STREET RACE \u00b7 ' + near.name + '  \u00b7  STAKE $' + near.stake + '  \u00b7  ' + key + ' TO RACE'
+                                            : 'STREET RACE \u00b7 ' + near.name + '  \u00b7  YOU NEED $' + near.stake;
+            if (this._offer !== label) { this._offer = label; SV.bus.emit('vehicle:prompt', label); }
+            /* the car's own handler takes the key (it is the get-out key): Vehicles._beginExit asks us first */
+            this._offerC = money >= near.stake ? near : null;
+        } else { this._offerC = null; if (this._offer) { this._offer = null; SV.bus.emit('vehicle:prompt', ''); } }
+    },
+
+    /* ---- a race ---- */
+    _start: function (C, pv) {
+        var self = this, i;
+        Missions.money -= C.stake;
+        /* three of the quickest cars on the road */
+        var pool = Vehicles.list.filter(function (q) {
+            return q.traffic && !q.dormant && !(q.livery && q.livery.police) && !q.unit && q !== pv && q.driver === 'ai' && !q.engineDead && !q.chase;
+        }).sort(function (a, b) { return (b.spec.topSpeed || 0) - (a.spec.topSpeed || 0); });
+        if (pool.length < 3) {
+            pool = pool.concat(Vehicles.list.filter(function (q) { return q.traffic && q.dormant && !(q.livery && q.livery.police) && !q.unit && q !== pv; }));
+        }
+        var R = this.R = { C: C, v: pv, ai: [], t: 0, go: false, lap: 0, cp: 1, sP: C.s0, done: false, stake: C.stake, finished: [], place: 0 };
+        /* the grid: the player on the line, the rivals two by two behind */
+        var slots = [[-2.4, 0], [2.4, -7], [-2.4, -14], [2.4, -21]];
+        this._place(pv, C, slots[0]);
+        for (i = 0; i < Math.min(3, pool.length); i++) {
+            var q = pool[i];
+            q.dormant = false; q.root.visible = true; q.repair(); q.abandoned = false;
+            q.driver = 'ai'; q.chase = true; q.hostile = false;
+            this._place(q, C, slots[i + 1]);
+            R.ai.push({ v: q, s: C.s0 + slots[i + 1][1], lap: 0, name: this.RIVALS[(i + C.stake / 50) % this.RIVALS.length], skill: [1.0, 0.95, 0.9][i], done: false, stuck: 0 });
+        }
+        R.n = R.ai.length + 1;
+        this._gate.visible = false;
+        SV.bus.emit('banner:show', { title: C.name, sub: R.n + ' CARS  \u00b7  ' + C.laps + ' LAPS  \u00b7  POT $' + (C.stake * R.n) });
+        SV.bus.emit('mission:objective', { text: 'STREET RACE', sub: 'Get ready.' });
+        R.count = 4.2;
+    },
+    _place: function (v, C, slot) {
+        var p = this._at(C, C.s0 + slot[1]), sx = p.uz, sz = -p.ux;
+        v.pos.set(p.x + sx * slot[0], 0, p.z + sz * slot[0]);
+        v.yaw = Math.atan2(p.ux, p.uz);
+        v.vel.set(0, 0, 0); v.yawRate = 0;
+        v._updateVisual(0.016, 0); v._updateColliderBox();
+        v._hold = { x: v.pos.x, z: v.pos.z, yaw: v.yaw };
+    },
+    _hold: function (v) {
+        var H = v._hold; if (!H) { return; }
+        v.pos.x = H.x; v.pos.z = H.z; v.yaw = H.yaw; v.vel.set(0, 0, 0); v.yawRate = 0;
+        v.throttle = 0; v.brake = 1;
+    },
+
+    _run: function (dt) {
+        var R = this.R, C = R.C, i, A;
+        R.t += dt;
+        var pv = R.v;
+        /* forfeit: out of the car, a wreck, or the law */
+        if (!Player.driving || Vehicles.active !== pv || pv.engineDead || (typeof Wanted !== 'undefined' && Wanted.level >= 2) || Player.isDead()) {
+            this._end('RACE FORFEITED', 'THE STAKE IS GONE', 0); return;
+        }
+        if (!R.go) {
+            this._hold(pv); for (i = 0; i < R.ai.length; i++) { this._hold(R.ai[i].v); }
+            var c0 = Math.ceil(R.count - 0.2);
+            R.count -= dt;
+            var c1 = Math.ceil(R.count - 0.2);
+            if (c1 !== c0 || R.t < dt * 1.5) {
+                if (c1 >= 1 && c1 <= 3) { SV.bus.emit('hud:note', { text: String(c1) }); this._beep(440); }
+            }
+            if (R.count <= 0.2) {
+                R.go = true;
+                pv._hold = null; for (i = 0; i < R.ai.length; i++) { R.ai[i].v._hold = null; }
+                SV.bus.emit('hud:note', { text: 'GO!' }); this._beep(880);
+                this._next();
+            }
+            return;
+        }
+        /* the player: corners must be passed in turn */
+        var cpS = this._cpS(R.cp, R.lap);
+        var cp = this._at(C, cpS), dx = pv.pos.x - cp.x, dz = pv.pos.z - cp.z;
+        if (dx * dx + dz * dz < 15 * 15) {
+            R.cp++;
+            if (R.cp > C.seg.length) { R.cp = 1; }
+            if (R.cp === 1) {
+                R.lap++;
+                if (R.lap >= C.laps) { this._finish(); return; }
+                SV.bus.emit('hud:note', { text: 'LAP ' + (R.lap + 1) + ' OF ' + C.laps });
+            }
+            this._next();
+        }
+        R.sP = this._proj(C, pv.pos.x, pv.pos.z, R.sP).s;
+        /* the rivals */
+        var playerProg = Math.min(R.sP, R.lap * C.len + cpS);
+        for (i = 0; i < R.ai.length; i++) {
+            A = R.ai[i];
+            if (A.done) { A.v.throttle = 0; A.v.brake = 0.6; A.v.steer = 0; continue; }
+            this._drive(A, C, dt, playerProg);
+            var total = (A.s - C.s0);
+            if (total >= C.len * C.laps) {
+                A.done = true; R.finished.push(A.name);
+                SV.bus.emit('hud:note', { text: A.name + ' FINISHES ' + ['FIRST', 'SECOND', 'THIRD', 'FOURTH'][R.finished.length - 1] });
+            }
+        }
+        /* the standings */
+        var mine = playerProg, pos = 1 + R.finished.length;
+        for (i = 0; i < R.ai.length; i++) { A = R.ai[i]; if (!A.done && A.s > mine) { pos++; } }
+        if (pos !== R.pos || ((R.t * 2) | 0) !== R._tick) {
+            R._tick = (R.t * 2) | 0;
+            if (pos !== R.pos) { R.pos = pos; }
+            SV.bus.emit('mission:objective', { text: 'STREET RACE  \u00b7  ' + ['1ST', '2ND', '3RD', '4TH'][pos - 1] + ' OF ' + R.n, sub: 'Lap ' + Math.min(C.laps, R.lap + 1) + ' of ' + C.laps + '  \u00b7  ' + this._clock(R.t) });
+        }
+        if (R.t > 600) { this._end('RACE CALLED OFF', 'TOO LONG - THE STAKE IS GONE', 0); }
+    },
+    _cpS: function (cp, lap) {
+        var C = this.R.C;
+        /* checkpoint k is the k-th corner after the line; the line itself closes the lap */
+        var s = cp < C.seg.length ? C.seg[cp].s0 : C.len + C.s0;
+        if (s < C.s0) { s += C.len; }
+        return s;
+    },
+    _next: function () {
+        var R = this.R, C = R.C, p = this._at(C, this._cpS(R.cp, R.lap));
+        SV.bus.emit('mission:waypoint', { active: true, x: p.x, z: p.z });
+        this._gate.position.set(p.x, 3, p.z);
+        this._gate.visible = true;
+    },
+    _clock: function (t) { var m = Math.floor(t / 60), s = Math.floor(t % 60); return m + ':' + (s < 10 ? '0' : '') + s; },
+
+    /* a rival: chase a point down the course, brake for the next corner */
+    _drive: function (A, C, dt, playerProg) {
+        var v = A.v, sp = v.speed();
+        A.s = this._proj(C, v.pos.x, v.pos.z, A.s).s;
+        var look = 7 + Math.max(0, sp) * 0.55, tgt = this._at(C, A.s + look);
+        var dx = tgt.x - v.pos.x, dz = tgt.z - v.pos.z;
+        var err = SV.util.angleDelta(v.yaw, Math.atan2(dx, dz));
+        /* the next corner: how far, how sharp */
+        var here = this._at(C, A.s), nxt = C.seg[(here.i + 1) % C.seg.length];
+        var cur = C.seg[here.i], dc = cur.s0 + cur.l - (((A.s % C.len) + C.len) % C.len);
+        var turn = Math.acos(SV.util.clamp(cur.ux * nxt.ux + cur.uz * nxt.uz, -1, 1));
+        var vc = SV.util.clamp(27 - turn * 11, 9.5, 32) * A.skill;
+        var top = (v.spec.topSpeed || 28) * A.skill;
+        var cap = Math.min(top, Math.sqrt(vc * vc + 2 * 6.5 * Math.max(0, dc - 5)));
+        /* keep it close: a little slower when well ahead, a little quicker behind */
+        var gap = playerProg - (A.s);
+        cap *= SV.util.clamp(1 + gap / 900, 0.86, 1.1);
+        v.steer = SV.util.clamp(err * 2.2, -1, 1);
+        v.handbrake = false; v.reverseIn = 0;
+        if (sp < cap - 0.3) { v.throttle = Math.abs(err) > 1.0 ? 0.45 : 1; v.brake = 0; }
+        else if (sp > cap + 0.5) { v.throttle = 0; v.brake = SV.util.clamp((sp - cap) / 3, 0.25, 1); }
+        else { v.throttle = 0.3; v.brake = 0; }
+        /* nose in a wall: back off and go again */
+        A.stuck = (Math.abs(sp) < 0.6 && v.throttle > 0.3) ? A.stuck + dt : 0;
+        if (A.stuck > 1.6) { A.rev = 1.1; A.stuck = 0; }
+        if (A.rev > 0) { A.rev -= dt; v.throttle = 0; v.brake = 0; v.reverseIn = 0.7; v.steer = -v.steer; }
+        /* no headway for six seconds (pinned on a lamp post, a parked car, a kerb), or lost off the course:
+           put it back on the road a little further on, pointing the right way */
+        if (A.best === undefined || A.s > A.best + 3) { A.best = A.s; A.idle = 0; } else { A.idle = (A.idle || 0) + dt; }
+        var pr = this._proj(C, v.pos.x, v.pos.z, A.s);
+        if (A.idle > 6) { A.idle = 0; A.s += 6; A.rev = 0; pr.off = 99; }
+        if (pr.off > 40) {
+            var p = this._at(C, A.s);
+            v.pos.set(p.x, 0, p.z); v.yaw = Math.atan2(p.ux, p.uz); v.vel.set(p.ux * 8, 0, p.uz * 8);
+            v._updateVisual(0.016, 0); v._updateColliderBox();
+        }
+    },
+
+    _finish: function () {
+        var R = this.R, C = R.C, place = R.finished.length + 1, pay = 0, first = this.won.indexOf(C.id) < 0;
+        var t = R.t, rec = !this.best[C.id] || t < this.best[C.id];
+        if (rec) { this.best[C.id] = Math.round(t * 10) / 10; }
+        if (place === 1) {
+            pay = C.stake * R.n + (first ? this.BONUS : 0);
+            if (first) { this.won.push(C.id); }
+            this._end('YOU WIN', 'THE POT: $' + (C.stake * R.n) + (first ? '  \u00b7  FIRST WIN BONUS $' + this.BONUS : '') + '  \u00b7  ' + this._clock(t) + (rec ? '  \u00b7  COURSE RECORD' : ''), pay);
+        } else if (place === 2) {
+            this._end('SECOND', 'YOUR STAKE BACK: $' + C.stake + '  \u00b7  ' + this._clock(t), C.stake);
+        } else {
+            this._end(['', '', '', 'THIRD', 'FOURTH'][place + 1] || 'BEATEN', 'THE STAKE IS GONE  \u00b7  ' + this._clock(t), 0);
+        }
+    },
+
+    _end: function (title, sub, pay) {
+        var R = this.R, i, v;
+        this.R = null;
+        if (pay > 0 && typeof Missions !== 'undefined') { Missions.money += pay; if (typeof SFX !== 'undefined' && SFX.cash) { try { SFX.cash(); } catch (e) { } } }
+        SV.bus.emit('banner:show', { title: title, sub: sub });
+        SV.bus.emit('mission:objective', { text: '' });
+        SV.bus.emit('mission:waypoint', { active: false });
+        this._gate.visible = false;
+        if (R) {
+            if (R.v) { R.v._hold = null; }
+            /* the rivals go back to being traffic */
+            for (i = 0; i < R.ai.length; i++) {
+                v = R.ai[i].v; v._hold = null; v.chase = false; v.hostile = false;
+                if (v.driver === 'ai' && typeof Civilians !== 'undefined' && Civilians._trafficCars && typeof Traffic !== 'undefined') {
+                    var idx = Civilians._trafficCars().indexOf(v);
+                    try { if (idx >= 0 && !Traffic._attach(v, Traffic.ctl[idx])) { Traffic._respawn(v, Traffic.ctl[idx], idx); } } catch (e) { }
+                }
+            }
+        }
+        if (typeof SV.save === 'function') { try { SV.save(); } catch (e) { } }
+    },
+
+    _beep: function (f) {
+        if (typeof Sfx === 'undefined' || !Sfx.ctx || !Sfx.busSfx) { return; }
+        try {
+            var C = Sfx.ctx, t = C.currentTime, o = C.createOscillator(), g = C.createGain();
+            o.type = 'square'; o.frequency.value = f;
+            g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.18, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + (f > 600 ? 0.6 : 0.25));
+            o.connect(g); g.connect(Sfx.busSfx); o.start(t); o.stop(t + 0.65);
+        } catch (e) { }
+    },
+
+    serialize: function () { return { won: this.won.slice(), best: this.best }; },
+    deserialize: function (d) { if (d) { this.won = (d.won || []).slice(); this.best = d.best || {}; } }
+};
+SV.registerModule('races', Races);
+
 
 /* ------------------------------------------------------------------ the Coral Room chips ---
    v259: hidden collectibles. In '58 a croupier at the Coral Room walked out with a pocket of
