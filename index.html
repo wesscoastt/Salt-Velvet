@@ -12614,7 +12614,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v361';
+SV.BUILDNO = 'v362';
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -56174,6 +56174,18 @@ var Missions = {
         tolliver: { name: 'CLEVE TOLLIVER', pal: { shirtsleeves: true, coat: 0x8a6a4a, trousers: 0x3a4a6a, hat: 0xb8946a, kit: 'cowboy', skin: 0xc8946a, hair: 0x5a4a3a } },
         holt: { name: 'DUB HOLT', pal: { shirtsleeves: true, coat: 0xd8d4c8, trousers: 0x3a4250, hat: 0x2a3a5a, kit: 'cap', skin: 0xe0b894, hair: 0x8c8c88 } },
         boudreaux: { name: 'TI-JEAN BOUDREAUX', pal: { shirtsleeves: true, coat: 0xe8e2d0, trousers: 0x4a4a44, hat: 0x7a2a22, kit: 'cap', skin: 0xb8865e, hair: 0x2a1e14 } },
+        brandt: { name: 'OLLIE BRANDT', pal: { shirtsleeves: true, coat: 0x6a6a48, trousers: 0x4a4a36, hat: 0x5a5a3a, kit: 'cap', skin: 0xe0b894, hair: 0x9a9a96 } },
+        vidrine: { name: 'LORRAINE VIDRINE', pal: { dress: true, sleeves: true, coat: 0x2a6a6a, shirt: 0xf0ece0, hair: 0x6a2a1a, skin: 0xe0b894, noHat: true } },
+        freeman: { name: 'AMOS FREEMAN', pal: { coat: 0x2a2a30, trousers: 0x2a2a30, hat: 0x1c1c20, tie: 0x6a1a1a, shirt: 0xf0ece0, skin: 0x5a4030, hair: 0x6a6a66 } },
+        kessler: { name: 'HAL KESSLER', pal: { coat: 0x5a3a24, trousers: 0x5a5a4a, noHat: true, kit: 'pomp', skin: 0xe0b894, hair: 0x8a6a42, tie: 0x2a3a5a } },
+        laffite: { name: 'MARGUERITE LAFFITE', pal: { dress: true, sleeves: true, coat: 0x1c1c1e, shirt: 0xe8e2d4, kit: 'shawl', shawl: 0x3a2a3a, hair: 0xc8c8c4, skin: 0xd4a57c, noHat: true } },
+        tanner: { name: 'BUZZ TANNER', pal: { shirtsleeves: true, coat: 0xe8d8a8, trousers: 0x6a5a48, hat: 0xd8c890, kit: 'straw', skin: 0xc8946a, hair: 0x6b4a2c } },
+        delgado: { name: 'ROSA DELGADO', pal: { dress: true, sleeves: true, coat: 0x8a2a3a, shirt: 0xf0ece0, hair: 0x1a1410, skin: 0xb8865e, noHat: true } },
+        price: { name: 'WENDELL PRICE', pal: { coat: 0x3a3a44, trousers: 0x3a3a44, hat: 0x2a2a30, tie: 0x4a1a2a, shirt: 0xf0ece0, skin: 0xe0b894, hair: 0xb8b8b4 } },
+        pappas: { name: 'NICO PAPPAS', pal: { shirtsleeves: true, coat: 0xf0ece0, trousers: 0x2a2a30, noHat: true, kit: 'heavy', skin: 0xc09872, hair: 0x2a2a28 } },
+        odom: { name: 'LOU ODOM', pal: { shirtsleeves: true, coat: 0x5a6a7a, trousers: 0x3a3a42, hat: 0x2a2a30, kit: 'cap', skin: 0x6a4a34, hair: 0x2a1e14 } },
+        foyle: { name: 'NETTIE FOYLE', pal: { dress: true, sleeves: true, coat: 0xe8e8e4, shirt: 0xf4f2ec, hair: 0x8a6a42, skin: 0xe0b894, noHat: true } },
+        moody: { name: 'SKEETER MOODY', pal: { shirtsleeves: true, coat: 0xc8342a, trousers: 0xe8e2d0, noHat: true, kit: 'pomp', skin: 0xd4a57c, hair: 0xb5956a } },
         pruitt: { name: 'ADELINE PRUITT', pal: { dress: true, sleeves: true, coat: 0x3a2a3a, shirt: 0xe8e2d4, kit: 'shawl', shawl: 0x6a5a6a, hair: 0xc8c8c4, skin: 0xe0b894, noHat: true } }
     },
     _castAt: function (key, x, z, fx, fz, extra) {
@@ -56496,6 +56508,138 @@ var Missions = {
         /* the establishing shots look at the place: Holt's from the road, the bait camp from up the shore */
         this.JOBS.x_full_service.opening.shots[0]._est.a = Math.PI - 0.45;
         this.JOBS.x_crab_war.opening.shots[0]._est.a = -0.75;
+        /* ---- v362: twelve more strangers, one for every new district that had nobody ---- */
+        var job = function (id, where, name, giver, castKey, at, brief, pay, open, fightAt, fightText, fightSub, tails, back, extra) {
+            var G = self._clear(at[0], at[1], 2), V = [G[0] - 2.2, G[1] + 2.2], F = self._clear(fightAt[0], fightAt[1], 2.5);
+            var steps = [{ type: 'fight', text: fightText, sub: fightSub, at: F, radius: 45, spawns: ring(F, 15) }];
+            if (tails) { steps.push({ type: 'escape', text: 'THEY CALLED THEIR FRIENDS', sub: tails + ' cars are coming. {Lose them.}', tails: tails, loseDist: 150, loseTime: 5, at: null }); }
+            steps.push({ type: 'reach', text: 'BACK TO ' + giver.split(' ').slice(-1)[0], sub: 'Go back to {' + giver.replace(/\b([A-Z])([A-Z\u2019']+)/g, function (m, a, b) { return a + b.toLowerCase(); }) + '}.', at: G, radius: 7,
+                         scene: meet(castKey, G, back, undefined, undefined, V) });
+            self.JOBS[id] = { id: id, number: 0, chapter: 'ODD JOB \u00b7 ' + where, name: name, odd: true, giver: giver, marker: [G[0] + 3, G[1]],
+                              brief: brief, pay: pay, opening: meet(castKey, G, open, 'ODD JOB', name, V), steps: steps };
+            if (extra) { extra(self.JOBS[id]); }
+        };
+
+        job('x_surplus', 'FORT CROCKETT', 'ARMY SURPLUS', 'OLLIE BRANDT', 'brandt', [-722, 252],
+            'The Army left Fort Crockett with its rifles still in the casemate. Somebody has found the key.', 300, [
+                ['OLLIE BRANDT', 'Sergeant Brandt, retired. I look after the fort for the Army. The Army forgot it has a fort.'],
+                ['OLLIE BRANDT', 'Thirty Springfields in the old casemate, greased and crated since Korea. Last night there were twenty.'],
+                ['VINCENT MORETTI', 'Who has the key?'],
+                ['OLLIE BRANDT', 'Me, and a fella from the Maceo club who bought me a great many beers. They\u2019re down at the battery now.']
+            ], [-772, 300], 'RIFLE THIEVES AT THE BATTERY', 'Stop {the men loading the crates} at the old battery.', 0, [
+                ['OLLIE BRANDT', 'Twenty Springfields, all present. The Army will never know. The Army never knows anything.'],
+                ['OLLIE BRANDT', 'Three hundred out of the coffee fund. I\u2019m off the beer.']
+            ]);
+        job('x_jukebox', 'SIXTY-FIRST STREET', 'THE JUKEBOX MAN', 'LORRAINE VIDRINE', 'vidrine', [-905, 150],
+            'Lorraine Vidrine put her own jukebox in her caf\u00e9. The man who rents them out says nobody does that.', 350, [
+                ['LORRAINE VIDRINE', 'I bought my own jukebox. Paid cash. Wurlitzer, bubble tubes, the whole business.'],
+                ['LORRAINE VIDRINE', 'The man who rents them to every bar on Sixty-First came by with two boys and a crowbar.'],
+                ['VINCENT MORETTI', 'And you told him no.'],
+                ['LORRAINE VIDRINE', 'I told him a great deal more than no. They\u2019re loading it on a truck behind the feed store right now.']
+            ], [-1000, 214], 'THE JUKEBOX BOYS', 'Take {the jukebox} back off the boys behind the feed store.', 2, [
+                ['LORRAINE VIDRINE', 'Not a scratch on her. You want a song? First one\u2019s free. They\u2019re all free. It\u2019s my jukebox.'],
+                ['LORRAINE VIDRINE', 'Three-fifty, and your coffee\u2019s on the house till Christmas.']
+            ]);
+        job('x_revival', 'LINDALE', 'THE REVIVAL TENT', 'AMOS FREEMAN', 'freeman', [-1262, 150],
+            'Pastor Freeman\u2019s revival is drawing more people than the Lindale lodge likes.', 300, [
+                ['AMOS FREEMAN', 'Brother. We\u2019ve had the tent up on the lot nine nights. Four hundred souls on Thursday.'],
+                ['AMOS FREEMAN', 'Some men from the lodge say a tent is a fire hazard. They\u2019ve brought kerosene to show me how.'],
+                ['VINCENT MORETTI', 'And you want me to turn the other cheek for you.'],
+                ['AMOS FREEMAN', 'I want you to turn theirs. Gently, if the Lord permits. Firmly, if He\u2019s busy.']
+            ], [-1310, 110], 'MEN WITH KEROSENE', 'Run {the lodge men} off the revival lot.', 0, [
+                ['AMOS FREEMAN', 'They ran like the Pharaoh\u2019s army. I may use that on Sunday.'],
+                ['AMOS FREEMAN', 'The collection plate was generous this week. Three hundred. Don\u2019t tell the deacons.']
+            ]);
+        job('x_mail_plane', 'SCHOLES HEIGHTS', 'THE MAIL PLANE', 'HAL KESSLER', 'kessler', [-2036, 318],
+            'Hal Kessler flies the night mail out of Scholes Field. Tonight somebody wants the mail more than he does.', 400, [
+                ['HAL KESSLER', 'I fly the night mail to Houston. Six sacks, mostly Sears catalogues and letters to mothers.'],
+                ['HAL KESSLER', 'Tonight there\u2019s a seventh sack. Bank bonds. And four men by the hangar who don\u2019t look like they write to their mothers.'],
+                ['VINCENT MORETTI', 'You want me to see them off.'],
+                ['HAL KESSLER', 'I want to take off without a hole in my wing. The government frowns on holes.']
+            ], [-2088, 296], 'MEN BY THE HANGAR', 'Clear {the men at the hangar} before the mail goes.', 2, [
+                ['HAL KESSLER', 'Seven sacks, one pilot, no holes. That\u2019s the best night the U.S. Mail has had all year.'],
+                ['HAL KESSLER', 'Four hundred. The bank was very grateful. Banks usually aren\u2019t.']
+            ]);
+        job('x_buried', 'PIRATES\u2019 COVE', 'BURIED', 'MARGUERITE LAFFITE', 'laffite', [-3290, 282],
+            'Every summer somebody digs for Jean Lafitte\u2019s gold. This summer they are digging up Marguerite\u2019s yard.', 250, [
+                ['MARGUERITE LAFFITE', 'Laffite. Two Fs. My great-great-grandfather burned this island down in 1821 and never once came back for his gold.'],
+                ['MARGUERITE LAFFITE', 'Every summer, some fool with a map from a cereal box. This summer, five fools with shovels and pistols.'],
+                ['VINCENT MORETTI', 'Is there any gold?'],
+                ['MARGUERITE LAFFITE', 'There is my azaleas. Go and tell them that, down by the dunes.']
+            ], [-3360, 330], 'TREASURE HUNTERS', 'Run {the diggers} off the dunes.', 0, [
+                ['MARGUERITE LAFFITE', 'They left their shovels. Good shovels. My azaleas thank you.'],
+                ['MARGUERITE LAFFITE', 'Two-fifty. Not pirate gold. Pirate gold doesn\u2019t exist. This does.']
+            ]);
+        job('x_no_vacancy', 'WEST BEACH', 'NO VACANCY', 'BUZZ TANNER', 'tanner', [-5480, 214],
+            'A motorcycle club from Beaumont checked into the Sea Spray Motor Court and checked everyone else out.', 400, [
+                ['BUZZ TANNER', 'Sea Spray Motor Court. Fourteen rooms, a pool, a Coke machine. Last week a club from Beaumont rode in.'],
+                ['BUZZ TANNER', 'They took all fourteen rooms, the pool, and the Coke machine. They haven\u2019t paid for any of it.'],
+                ['VINCENT MORETTI', 'How many?'],
+                ['BUZZ TANNER', 'Five, and the big one counts twice. They\u2019re down by the bar at the end of the road.']
+            ], [-5420, 246], 'THE BEAUMONT CLUB', 'Check {the Beaumont boys} out of the Sea Spray.', 2, [
+                ['BUZZ TANNER', 'Fourteen rooms, and every one of \u2019em vacant. Never been so happy to see vacant.'],
+                ['BUZZ TANNER', 'Four hundred. And the Coke machine\u2019s fixed - you kicked it on the way past.']
+            ]);
+        job('x_sunday_best', 'MAGNOLIA PARK', 'SUNDAY BEST', 'ROSA DELGADO', 'delgado', [-1046, -1462],
+            'Rosa Delgado made eleven wedding dresses for June. Somebody stole the truck they were in.', 300, [
+                ['ROSA DELGADO', 'Eleven wedding dresses. Eleven brides in June. I sewed every bead by hand, Se\u00f1or.'],
+                ['ROSA DELGADO', 'My nephew left the truck running to buy cigarettes. When he came out, no truck. No dresses. No nephew - I sent him away.'],
+                ['VINCENT MORETTI', 'Any idea who?'],
+                ['ROSA DELGADO', 'The Ybarra boys sell everything they steal at the rail yard by Pelican Road. Everything.']
+            ], [-1300, -1830], 'THE YBARRA BOYS', 'Get {the dresses} back from the Ybarras at the rail yard.', 0, [
+                ['ROSA DELGADO', 'All eleven! Not a single bead! Madre de Dios, you are a saint in a terrible hat.'],
+                ['ROSA DELGADO', 'Three hundred. And when you marry, I make the dress for free.']
+            ]);
+        job('x_judges_car', 'OLEANDER', 'THE JUDGE\u2019S CAR', 'WENDELL PRICE', 'price', [-1378, -1438],
+            'Judge Price\u2019s new Cadillac was stolen from his own driveway. He would rather not explain why it had a briefcase in it.', 450, [
+                ['WENDELL PRICE', 'Judge Wendell Price. You will not have heard of me. That is what I pay people for.'],
+                ['WENDELL PRICE', 'Last night my Cadillac left my driveway without me. In the trunk was a briefcase I would very much like back, unopened.'],
+                ['VINCENT MORETTI', 'What\u2019s in the briefcase, Judge?'],
+                ['WENDELL PRICE', 'Nothing a court would enjoy. The car is at a chop shop on Dock Road. The briefcase is what I am paying for.']
+            ], [-1500, -1966], 'THE CHOP SHOP ON DOCK ROAD', 'Get the briefcase out of {the chop shop}.', 2, [
+                ['WENDELL PRICE', 'Unopened. I can tell. You have an honest face, and a very short memory.'],
+                ['WENDELL PRICE', 'Four-fifty. Should you ever come before my bench, I shall not know you.']
+            ]);
+        job('x_pie_money', 'CADIZ FLATS', 'PIE MONEY', 'NICO PAPPAS', 'pappas', [-940, -1716],
+            'The Acropolis Diner has been held up three Fridays running. Nico Pappas would like to keep the fourth Friday.', 250, [
+                ['NICO PAPPAS', 'Acropolis Diner. Best pie in Cadiz Flats. Only pie in Cadiz Flats, but still the best.'],
+                ['NICO PAPPAS', 'Three Fridays, three hold-ups. Same boys, same masks, same Plymouth. They\u2019re parked by the grain sheds, counting my money.'],
+                ['VINCENT MORETTI', 'And you want it back.'],
+                ['NICO PAPPAS', 'I want Friday back. The money, also, if it\u2019s no trouble.']
+            ], [-1030, -1770], 'THE FRIDAY BOYS', 'Find {the Friday boys} by the grain sheds.', 0, [
+                ['NICO PAPPAS', 'Three Fridays of pie money. You know how much pie that is?'],
+                ['NICO PAPPAS', 'Two-fifty, and a slice of lemon meringue whenever you want, for the rest of your life. Which, in your business, I hope is long.']
+            ]);
+        job('x_hiring_hall', 'HARBORSIDE', 'THE HIRING HALL', 'LOU ODOM', 'odom', [782, -100],
+            'Big Lou Odom runs the shape-up at Pier 38. A shipping line has brought in its own men, and its own clubs.', 350, [
+                ['LOU ODOM', 'Lou Odom, I run the shape-up on Thirty-Eight. Every man here has a card and a family.'],
+                ['LOU ODOM', 'Gulf & Southern brought in their own crew this morning. Strangers from Lake Charles, with ax handles.'],
+                ['VINCENT MORETTI', 'You want them gone before the next ship.'],
+                ['LOU ODOM', 'I want them on the next ship. Leaving. They\u2019re down by the cotton compress.']
+            ], [860, -56], 'THE AX-HANDLE CREW', 'Send {the strangers} back to Lake Charles.', 0, [
+                ['LOU ODOM', 'Every one of my men is working tonight. That\u2019s a good night on the waterfront.'],
+                ['LOU ODOM', 'Three-fifty from the hall. The union thanks you. The union\u2019s never heard of you.']
+            ]);
+        job('x_bad_water', 'BAYPORT', 'BAD WATER', 'NETTIE FOYLE', 'foyle', [240, -1934],
+            'Nurse Foyle has eleven children in her clinic who drank from the same creek. A tank truck has been parking by it at night.', 400, [
+                ['NETTIE FOYLE', 'Eleven children with the same rash, the same cough. Every one of them swims in Taylor Bayou.'],
+                ['NETTIE FOYLE', 'A tank truck from the chemical plant parks by the bayou at night and leaves lighter than it came.'],
+                ['VINCENT MORETTI', 'Have you told the plant?'],
+                ['NETTIE FOYLE', 'I told the plant. The plant sent four men to tell me I was hysterical. They\u2019re by the outfall now.']
+            ], [306, -1888], 'THE MEN AT THE OUTFALL', 'Stop {the tank truck crew} at the bayou.', 2, [
+                ['NETTIE FOYLE', 'I photographed the truck. The Chronicle will have it Sunday. Riley says he\u2019ll make sure.'],
+                ['NETTIE FOYLE', 'Four hundred - it was for a new autoclave. I find the children need this more.']
+            ]);
+        job('x_beach_party', 'EAST BEACH', 'SHORE LEAVE', 'SKEETER MOODY', 'moody', [1246, 72],
+            'Twenty sailors from a destroyer are on East Beach with a keg, and the lifeguard is nineteen.', 250, [
+                ['SKEETER MOODY', 'I\u2019m the lifeguard. I\u2019m nineteen. There\u2019s about twenty sailors on my beach with a keg.'],
+                ['SKEETER MOODY', 'They threw my chair in the Gulf. Then they threw me in after it.'],
+                ['VINCENT MORETTI', 'Where\u2019s the shore patrol?'],
+                ['SKEETER MOODY', 'Drinking with \u2019em. The mean ones are down by the jetty.']
+            ], [1236, 112], 'THE MEAN ONES BY THE JETTY', 'Break up {the party} by the jetty.', 0, [
+                ['SKEETER MOODY', 'They went back to the ship singing. Mostly the same song.'],
+                ['SKEETER MOODY', 'Two-fifty. It\u2019s the whole summer\u2019s tips. Worth it.']
+            ]);
     },
 
     _defineChapterTwo: function () {
