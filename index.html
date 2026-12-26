@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SALT AND VELVET (ALPHA 1) — Port Halcyon, 1959</title>
+<title>SALT AND VELVET (ALPHA 2) — Port Halcyon, 1959</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1172,7 +1172,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
 </head>
 <body>
 <div id="loader"><div class="ld-t">SALT</div><div class="ld-a">&amp;</div><div class="ld-t">VELVET</div>
-<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">ALPHA 1 &middot; BUILD 376</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
+<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">ALPHA 2 &middot; BUILD 377</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
 <script data-quip>(function(){var T=["The Port Authority reminds you: what falls in the harbor stays in the harbor.","Shrimp boats don’t check papers. Neither do the shrimp.","The Bolivar ferry is free. Getting off it is negotiable.","Every cop on this island has a price. Most of them have two.","Mass is at ten. The Don notices who is late.","The Santa Fe will take you to the mainland. Nobody promised to bring you back.","Hurricane season runs June to November. So does everything else.","If the radio says it is quiet on the waterfront, it isn’t.","Never order the fish at a place called the Dead Mullet.","Never trust a man in a clean hat at a cattle auction.","The Chamber of Commerce would like to remind visitors that gambling is illegal in Texas. Good luck at the tables."];var e=document.getElementById('ldQuip');if(e){e.textContent=T[Math.floor(Math.random()*T.length)];}})();</script>
 <canvas id="gl"></canvas>
 
@@ -1320,7 +1320,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
       <span><b>ENTER</b> OR <b>CLICK</b> &nbsp;SELECT</span>
       <span><b>&#8593; &#8595;</b> &nbsp;MOVE</span>
     </div>
-    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">ALPHA 1 &middot; BUILD 376</div>
+    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">ALPHA 2 &middot; BUILD 377</div>
     <div id="tapToStart" class="on">&#9834; &nbsp;CLICK ANYWHERE FOR SOUND</div>
   </div>
   <div class="btn" id="startBtn" style="display:none">Begin</div>
@@ -3210,7 +3210,30 @@ function hasBody(key        )          {
   return bodyCache.has(key);
 }
 
-function bakeBody(look                , stage           )                                                                                                                                                                                                               {
+/** v377: what the modelled head hides never leaves the builder: the kit's own head, hair and eyes, and (bathers apart) the bare body. */
+const CUT_HEAD = ['neck', 'head', 'jaw', 'mouthL', 'mouthR', 'browL', 'browR', 'lids', 'eyeL', 'eyeR', 'hairBack', 'hairL', 'hairR', 'lidsM', 'lidsE'];
+function cutBody(parts, swim) {
+  delete parts.hair; delete parts.eye;
+  if (!swim) { delete parts.bare; delete parts.feet; }
+  const p = parts.skin;
+  if (!p || !p.index || !p.attrs.skinIndex || !p.attrs.skinWeight) return;
+  const isH = {}, sI = p.attrs.skinIndex.array, sW = p.attrs.skinWeight.array, nv = sI.length / 4, hd = new Uint8Array(nv), I = p.index, keep = [];
+  CUT_HEAD.forEach((n) => { if (BI[n] !== undefined) isH[BI[n]] = 1; });
+  for (let v = 0; v < nv; v++) { let w = 0; for (let c = 0; c < 4; c++) if (isH[Math.round(sI[v * 4 + c])]) w += sW[v * 4 + c]; hd[v] = w > 0.5 ? 1 : 0; }
+  const map = new Int32Array(nv).fill(-1), from = [];
+  for (let t = 0; t < I.length; t += 3) {
+    if (hd[I[t]] && hd[I[t + 1]] && hd[I[t + 2]]) continue;
+    for (let c = 0; c < 3; c++) { const v = I[t + c]; if (map[v] < 0) { map[v] = from.length; from.push(v); } keep.push(map[v]); }
+  }
+  for (const k in p.attrs) {
+    const a = p.attrs[k], s = a.size, out = new a.array.constructor(from.length * s);
+    for (let i = 0; i < from.length; i++) for (let c = 0; c < s; c++) out[i * s + c] = a.array[from[i] * s + c];
+    a.array = out;
+  }
+  p.index = from.length > 65535 ? new Uint32Array(keep) : new Uint16Array(keep);
+}
+
+function bakeBody(look                , stage           , cut)                                                                                                                                                                                                               {
   const b = acquireBody(fullLook(look, stage), stage);
   b.refs = Math.max(0, b.refs - 1);
   const parts                                                                                                                                       = {};
@@ -3223,6 +3246,8 @@ function bakeBody(look                , stage           )                       
     }
     parts[name] = { attrs, index: g.index ? (g.index.array                     ) : null };
   }
+  if (cut) cutBody(parts, look.outfit === 'swim');
+  bodyCache.delete(b.key);
   return { key: b.key, m: b.m, face: b.face, skin: b.skin, parts };
 }
 
@@ -3234,7 +3259,7 @@ function primeBody(data                             )       {
   };
   for (const [name, p] of Object.entries(data.parts)) {
     const g = new THREE.BufferGeometry();
-    for (const [an, a] of Object.entries(p.attrs)) g.setAttribute(an, new (T[a.type] || THREE.Float32BufferAttribute)(a.array, a.size));
+    for (const [an, a] of Object.entries(p.attrs)) g.setAttribute(an, new THREE.BufferAttribute(a.array, a.size));
     if (p.index) g.setIndex(new ((p.index                                     ).constructor.name === 'Uint32Array' ? THREE.Uint32BufferAttribute : THREE.Uint16BufferAttribute)(p.index, 1));
     g.computeBoundingSphere();
     geos[name            ] = g;
@@ -12624,8 +12649,34 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v376';
-SV.STAGE = 'ALPHA 1 \u00b7 BUILD 376';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
+SV.BUILDNO = 'v377';
+
+/* v377: once a model is on the graphics card, the copy kept in main memory is only needed by code that reads
+   it again. Walls keep their positions (bullets are traced against them); hats, heads and cars keep everything. */
+SV.mem = {
+    saved: 0, worldDone: false,
+    _gone: function () { var a = this.array; if (a && a.length) { SV.mem.saved += a.byteLength; this.array = new a.constructor(0); } this._up = true; },
+    _mark: function () { this._up = true; },
+    drop: function (a) {
+        if (!a || a.isInterleavedBufferAttribute || a.version > 0 || !a.array || !a.array.length || a._keep) { return; }
+        if (a._up) { this._gone.call(a); } else { a.onUpload(this._gone); }
+    },
+    mark: function (g) { var k; for (k in g.attributes) { if (g.attributes[k].onUpload && !g.attributes[k]._up) { g.attributes[k].onUpload(this._mark); } } },
+    /* the town's merged pieces, just before the first frame of play is drawn */
+    world: function () {
+        this.worldDone = true;
+        var hit = new Set(World.hitMeshes), D = World.detail.concat(World.baked || []), seen = new Set(), i, m, g, k;
+        for (i = 0; i < D.length; i++) {
+            m = D[i]; g = m.geometry; if (!g || seen.has(g)) { continue; } seen.add(g);
+            if (!g.boundingSphere) { g.computeBoundingSphere(); } if (!g.boundingBox) { g.computeBoundingBox(); }
+            for (k in g.attributes) { if (k !== 'position' || !hit.has(m)) { this.drop(g.attributes[k]); } }
+        }
+        /* if the graphics driver resets, those copies are not there to send again: save, and load afresh */
+        var cv = Game.renderer && Game.renderer.domElement;
+        if (cv) { cv.addEventListener('webglcontextrestored', function () { try { SV.Save.save(); } catch (e) { } window.location.reload(); }); }
+    }
+};
+SV.STAGE = 'ALPHA 2 \u00b7 BUILD 377';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -44169,7 +44220,7 @@ var KPerf = {
             if (SI) { w = -1; for (j = 0; j < SI.itemSize; j++) { var sw = SW.array[i * SW.itemSize + j]; if (sw > w) { w = sw; b = SI.array[i * SI.itemSize + j]; } } }
             k = ((x * 1024 + y) * 1024 + z) * 64 + b;
             if (C) { k = k * 27 + Math.min(2, Math.floor(C.getX(i) * 2.99)) * 9 + Math.min(2, Math.floor(C.getY(i) * 2.99)) * 3 + Math.min(2, Math.floor(C.getZ(i) * 2.99)); }
-            if (KD) { k = k + '|' + Math.round(KD.array[i * KD.itemSize]); }
+            if (KD) { k = k * 16 + Math.round(KD.array[i * KD.itemSize]); }
             j = map.get(k); if (j === undefined) { map.set(k, i); j = i; } rep[i] = j;
         }
         var out = [], groups = [], G = g.groups.length ? g.groups : [{ start: 0, count: n, materialIndex: 0 }], q, a, d, e, s;
@@ -44206,10 +44257,29 @@ var KPerf = {
         }
         if (ok) { K._tier = t; }
     },
+    /* v377: one small step at a time, make everybody's two further-off bodies ahead of need; then their arrays can go (SV.mem) */
+    _sn: 0,
+    slim: function (list) {
+        if (!SV.mem || (++this._sn % 3)) { return; }
+        var i, j, K, M, m, t, left;
+        for (i = 0; i < list.length; i++) {
+            K = list[i]._kynd; if (!K || !K.av || !K.on || K._slim) { continue; }
+            M = this.parts(K); left = false;
+            for (j = 0; j < M.length && !left; j++) {
+                m = M[j]; if (!m.isSkinnedMesh || m.name === 'hat' || m.name === 'hair') { continue; }
+                if (m.geometry !== m._full && m.geometry !== m._lite) { m._full = m.geometry; }
+                for (t = 1; t < 3 && !left; t++) { if (!m._full.userData['lo' + t]) { this.budget = 1; this.lite(m._full, t); left = true; } }
+            }
+            if (left) { return; }
+            for (j = 0; j < M.length; j++) { m = M[j]; if (m.isSkinnedMesh && m.name !== 'hat' && m.name !== 'hair') { for (t in m._full.attributes) { SV.mem.drop(m._full.attributes[t]); } } }
+            K._slim = true;
+        }
+    },
     /* before the bodies are posed: who can the camera see, and how big are they */
     look: function (list) {
         var cam = (typeof Game !== 'undefined') ? Game.camera : null, all = !cam || KyndPeople._inScene(), i, r, K, p, d, out, S = this.stats, pr = typeof Player !== 'undefined' ? Player.rig : null, z, t;
         if (!this._fr) { this._fr = new THREE.Frustum(); this._m = new THREE.Matrix4(); this._sp = new THREE.Sphere(); this._v = new THREE.Vector3(); }
+        this.slim(list);   /* v377 */
         S.out = S.mid = S.low = 0; this.budget = 3;
         if (cam) { cam.updateMatrixWorld(); this._fr.setFromProjectionMatrix(this._m.multiplyMatrices(cam.projectionMatrix, this._m.copy(cam.matrixWorld).invert())); z = Math.tan(cam.fov * Math.PI / 360) / 0.577; }
         for (i = 0; i < list.length; i++) {
@@ -44268,6 +44338,7 @@ var KyndPeople = {
     _pump: function () {
         if (this._busy || !this._bq.length || !this.worker) { return; }
         var job = this._bq.shift(); this._busy = job.id;
+        job.cut = typeof QHeads !== 'undefined' && QHeads.ready();   /* v377 */
         this.worker.postMessage(job);
     },
     _qa: null, _qb: null, _qc: null, _qi: null,
@@ -44282,7 +44353,7 @@ var KyndPeople = {
             this.BI = K('render/kyndBody.ts').BI;
             var shim = document.getElementById('kyndShim'), kit = document.getElementById('kyndKit');
             var src = 'self.window = self;\nimportScripts(' + JSON.stringify(this.LIBS).slice(1, -1) + ');\n' + shim.textContent + '\n' + kit.textContent +
-                '\nvar KA = KyndKit.req("render/KyndAvatar.ts");\nonmessage = function (e) { try { postMessage({ id: e.data.id, data: KA.bakeBody(e.data.look, e.data.stage) }); } catch (err) { postMessage({ id: e.data.id, error: String(err) }); } };';
+                '\nvar KA = KyndKit.req("render/KyndAvatar.ts");\nonmessage = function (e) { try { var d = KA.bakeBody(e.data.look, e.data.stage, e.data.cut), T = new Set(), n, a, P; for (n in d.parts) { P = d.parts[n]; for (a in P.attrs) { T.add(P.attrs[a].array.buffer); } if (P.index) { T.add(P.index.buffer); } } postMessage({ id: e.data.id, data: d }, Array.from(T)); } catch (err) { postMessage({ id: e.data.id, error: String(err) }); } };';
             var self = this;
             this.worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
             this.worker.onmessage = function (e) { self._baked(e.data); };
@@ -44407,6 +44478,7 @@ var KyndPeople = {
             K.hidden.push(o);
         });
         K.av = av;
+        av.root.traverse(function (o) { if (o.isSkinnedMesh && SV.mem) { SV.mem.mark(o.geometry); } });   /* v377 */
         K.on = null;
         this.list.push(rig);
         /* a body that arrives in the middle of a scene waits for the cut: nobody changes mid-shot */
@@ -57675,6 +57747,32 @@ var Missions = {
                      who: 'DON SALVATORE', line: 'He was looking at me.', narrate: true }, ck, CAR)
             ];
         }
+        if (kind === 'cried' || kind === 'cried2') {
+            /* v377: Lena at the table, Salvatore stood where Vinny will stand sixteen years later */
+            if (!this.CAST.lena43) {
+                this.CAST.lena43 = { name: 'LENA MORETTI', pal: { dress: true, sleeves: true, coat: 0x5a4a5a, shirt: 0xe8e2d4, hair: 0x2e2118, skin: 0xd4a57c, noHat: true } };
+                this.CAST.sal43 = { name: 'SALVATORE BEVILACQUA', pal: { coat: 0x26262a, trousers: 0x26262a, hair: 0x2a2420, skin: 0xc09872, tie: 0x141414, shirt: 0xe8e2d4, noHat: true } };
+            }
+            var KL = [297.8, 162.3], KS = [299.6, 163.4];
+            var cm = this._cast43 || (this._cast43 = [C('lena43', KL, KS, { pose: 'seated' }), C('sal43', KS, KL)]);
+            var kit = function (o) { o.flash = { time: 0.93, weather: 'rain', cast: cm, lamp: [298.6, 2.75, 162.5, 0.46] }; return o; };
+            if (kind === 'cried2') {
+                return [
+                    kit({ from: [298.05, 1.52, 162.2], to: [298.3, 1.54, 162.4], look: [299.6, 1.6, 163.4], hold: 4.6, card: 'APRIL 13, 1943', sub: 'AS LENA ALWAYS KNEW IT',
+                          who: 'SALVATORE BEVILACQUA', line: 'I was not there, Lena. I swear to you. I was not there.' }),
+                    kit({ from: [299.55, 1.62, 163.2], to: [299.3, 1.56, 163.05], look: [297.8, 1.2, 162.3], hold: 4.0,
+                          who: 'LENA MORETTI', line: 'I had not asked him where he was.', narrate: true })
+                ];
+            }
+            return [
+                kit({ from: [301.5, 1.4, 160.7], to: [301.2, 1.38, 160.95], look: [298.7, 1.25, 162.85], hold: 6.0, card: 'APRIL 13, 1943', sub: 'AS LENA MORETTI TELLS IT',
+                      who: 'LENA MORETTI', line: 'Four in the morning. The rain had come in with him. I had the lamp lit, because your father was late.', narrate: true }),
+                kit({ from: [297.05, 1.5, 161.55], to: [297.2, 1.5, 161.7], look: [299.6, 1.6, 163.4], hold: 4.6,
+                      who: 'SALVATORE BEVILACQUA', line: 'Lena. Sit down, Lena. It is Tommaso.' }),
+                kit({ from: [300.35, 1.72, 163.45], to: [300.1, 1.66, 163.32], look: [297.8, 1.22, 162.3], hold: 5.4,
+                      who: 'LENA MORETTI', line: 'I was already sitting. He told me to sit down, and I was already sitting.', narrate: true })
+            ];
+        }
         if (kind === 'customs') {
             var P = this._roadPt(150, -206), A = [P[0] + 1.7, P[1] + 0.3], N = [P[0] + 0.9, P[1] - 1.5], TT = [P[0], P[1]];
             var cc = [C('tommaso', TT, A), C('ambrose', A, TT), C('navy43', N, TT)];
@@ -57716,10 +57814,12 @@ var Missions = {
             });
         };
         try {
+            each('m08_lena', 'The night your father died, Salvatore came', 'cried');   /* v377 */
             each('m33_jack', 'Then he sat in my car', 'jack');
             each('m34_customs', '"Refused - weight incorrect', 'customs');
             each('m35_benny', 'He said, "Benny, go home."', 'benny');
             each('m36_kitchen', 'I sat in the car because', 'kitchen');
+            each('m36_kitchen', 'I knew, Salvatore. Not what.', 'cried2');   /* v377 */
         } catch (e) { }
         this._flashCount = n;
     },
@@ -65700,6 +65800,129 @@ var IslandNews = {
 };
 SV.registerModule('islandnews', IslandNews);
 
+/* ===== letters home ===== */
+/* v377: the post. A mailbox by the step of Vinny's room in Little Trapani. As the story goes on people write
+   to him - the ones who would rather not say it to his face. The flag is up while something is unread. */
+var Post = {
+    AT: null, read: [], open: false, _p: '', _t: 0, mesh: null, flag: null,
+    /* after: the job that has to be finished before it comes */
+    LETTERS: [
+        { id: 'l_landlady', after: null, from: 'Mrs. A. Tedesco, downstairs', date: 'May 3',
+          body: ['Mr. Moretti,', 'Rent is eleven dollars, Fridays, in the coffee can. The radio is yours to use until ten. The last man who had this room left owing me and I hear he is in the bay, so please understand I am not a hard woman but I am an experienced one.', 'Your mother telephoned the store to ask if the bed is dry. It is dry.'], sign: 'A. Tedesco' },
+        { id: 'l_ma', after: 'm05_the_strand', from: 'Ma', date: 'May 17',
+          body: ['Vincenzo,', 'You live across town and I am writing you a letter. That should tell you something.', 'There is gravy Sunday. I am not asking. I put your plate out the whole time you were in Korea and I felt foolish every night, and I would do it again.', 'Bring the good shirt and I will turn the collar.'], sign: 'Your mother' },
+        { id: 'l_army', after: 'm09_calypso', from: 'E. Kowalski, Toledo, Ohio', date: 'June 9',
+          body: ['Vin,', 'Got your address off the V.F.W. I am married, if you can believe it, and I sell awnings. Nobody here asks what we did at the reservoir and I do not bring it up.', 'You carried me eleven miles. I tell the wife it was two, because she would only worry about what kind of man does eleven.', 'If that town of yours goes bad on you, there is a couch in Toledo.'], sign: 'Eddie' },
+        { id: 'l_fontaine', after: 'm17_sunday_best', from: 'Fontaine’s Gymnasium, Bayou Row', date: 'July 6',
+          body: ['Young Moretti,', 'Your locker is still your locker. I have not given it away, though I have been asked, and by better left hands than yours.', 'Your father held the heavy bag for me in 1938. He talked the whole time. He never once told me who to hit.', 'Door opens at six.'], sign: 'Fontaine' },
+        { id: 'l_rosalie', after: 'm24_the_gate', from: 'No return address', date: 'August 14',
+          body: ['Vinny,', 'I am writing this in the ledger room because it is the only door in the house that locks from the inside.', 'You keep asking me what I want to do about my family, as if it were a question about the weather. I want to add up a column and have it come out to the number that is written at the bottom. That is all I have ever wanted.', 'Burn this. You will not burn it. I know you.'], sign: 'R.' },
+        { id: 'l_riley', after: 'm34_customs', from: 'Port Halcyon Police Department', date: 'September 11',
+          body: ['Moretti,', 'I am not supposed to send this, so I did not. Enclosed is one page out of the file on your father, copied by hand, because the machine keeps a count.', '“Found on deceased: a union card, forty cents, and a boy’s baseball glove, new, with the tag on.”', 'I thought somebody ought to tell you about the glove.'], sign: 'Riley' },
+        { id: 'l_don', after: 'm45_last_envelope', from: 'S. Bevilacqua, posted before his death', date: 'October 2',
+          body: ['Vincenzo,', 'I asked Rosalie to correct the spelling. She says there is only one m in “my mistake.”', 'I leave you nothing. I thought about it for a long time and it is the only decent thing I have to give you: not one dollar, not one chair, no name over a door.', 'The lilies want water in the evening. Not in the morning. Everybody makes that mistake.'], sign: 'Salvatore' },
+        { id: 'l_ma2', after: 'm46_the_wheel', from: 'Ma', date: 'October 9',
+          body: ['Vincenzo,', 'Three plates on Sunday. I have counted twice.', 'Tell her not to bring anything. Tell her she may bring bread.'], sign: 'Your mother' }
+    ],
+    init: function () { },
+    _here: function (L) { return !L.after || (typeof Missions !== 'undefined' && Missions.completed.indexOf(L.after) >= 0); },
+    unread: function () { var s = this; return this.LETTERS.filter(function (L) { return s._here(L) && s.read.indexOf(L.id) < 0; }); },
+    got: function () { var s = this; return this.LETTERS.filter(function (L) { return s._here(L); }); },
+    build: function () {
+        var P = SafeHouse.POS, x = P.x - 4.35, z = P.z - 5.0, G = new THREE.Group(), m = function (c) { return new THREE.MeshLambertMaterial({ color: c }); };
+        var add = function (g, c, px, py, pz, rx) { var o = new THREE.Mesh(g, m(c)); o.position.set(px, py, pz); if (rx) { o.rotation.x = rx; } o.castShadow = true; G.add(o); return o; };
+        add(new THREE.BoxGeometry(0.09, 1.08, 0.09), 0x5a4632, 0, 0.54, 0);
+        add(new THREE.BoxGeometry(0.24, 0.16, 0.46), 0x8a9094, 0, 1.16, 0);
+        add(new THREE.CylinderGeometry(0.12, 0.12, 0.46, 18), 0x8a9094, 0, 1.24, 0, Math.PI / 2);
+        add(new THREE.BoxGeometry(0.2, 0.17, 0.012), 0x6c7276, 0, 1.17, -0.235);
+        this.flag = new THREE.Group(); this.flag.position.set(0.13, 1.2, -0.05);
+        var a = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.22, 0.025), m(0xb8322a)); a.position.y = 0.11; this.flag.add(a);
+        a = new THREE.Mesh(new THREE.BoxGeometry(0.012, 0.07, 0.11), m(0xb8322a)); a.position.set(0, 0.2, -0.04); this.flag.add(a);
+        G.add(this.flag); G.position.set(x, World.groundY ? World.groundY(x, z) : 0, z);
+        World.scene.add(G); this.mesh = G; this.AT = { x: x, z: z };
+        try { this._front(P); } catch (e) { if (window.console) { console.warn('front', e); } }
+    },
+    /* the room was a bare box with a blank door and window: boards, a panelled door under a tin hood, sash windows with
+       curtains, corner boards and a cornice, the number, a flower box */
+    _front: function (P) {
+        var g = new THREE.Group(), x = P.x, z = P.z, F = z - 3.0, i, s, TR = 0xe6dcc4, BD = 0x5d4f3e;
+        var b = function (w, h, d, px, py, pz, c, rx) { var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshLambertMaterial({ color: c })); o.position.set(px, py, pz); if (rx) { o.rotation.x = rx; } g.add(o); return o; };
+        for (i = 1; i < 22; i++) {   /* the shadow line under each board */
+            b(7.5, 0.016, 0.03, x, i * 0.2, F - 0.008, BD);
+            b(0.03, 0.016, 6.0, x - 3.758, i * 0.2, z, BD); b(0.03, 0.016, 6.0, x + 3.758, i * 0.2, z, BD);
+        }
+        for (s = -1; s < 2; s += 2) { b(0.16, 4.4, 0.16, x + s * 3.72, 2.2, F + 0.02, TR); b(0.16, 4.4, 0.16, x + s * 3.72, 2.2, z + 2.98, TR); }
+        b(7.9, 0.26, 0.14, x, 4.22, F - 0.05, TR); b(7.7, 0.22, 0.05, x, 0.11, F - 0.02, 0x6e675c);
+        /* the door: frame, four panels, a light over it, the knob and the number */
+        var D = x - 1.5, Z = z - 3.17;
+        b(0.14, 2.62, 0.1, D - 0.87, 1.31, Z + 0.04, TR); b(0.14, 2.62, 0.1, D + 0.87, 1.31, Z + 0.04, TR); b(1.98, 0.16, 0.12, D, 2.54, Z + 0.04, TR);
+        for (i = 0; i < 4; i++) { b(0.52, i < 2 ? 0.7 : 1.0, 0.03, D + (i % 2 ? 0.34 : -0.34), i < 2 ? 0.55 : 1.62, Z + 0.01, 0x4c3a2c); }
+        b(0.07, 0.07, 0.09, D + 0.68, 1.06, Z - 0.03, 0xc8a050); b(0.3, 0.16, 0.02, D, 2.3, Z - 0.01, 0xd8c890);
+        /* a tin hood on two brackets */
+        b(2.3, 0.05, 1.05, D, 3.0, Z - 0.42, 0x6a3a30, -0.24); b(0.06, 0.06, 0.8, D - 0.95, 2.76, Z - 0.34, TR, 0.5); b(0.06, 0.06, 0.8, D + 0.95, 2.76, Z - 0.34, TR, 0.5);
+        /* sash windows: the lit one on the street, one on each side */
+        var win = function (cx, cy, cz, side, glass) {
+            var q = function (w, h, u, v, out, c) { return side ? b(0.05 + out, h, w, cx + side * (0.02 + out / 2), cy + v, cz + u, c) : b(w, h, 0.05 + out, cx + u, cy + v, cz - 0.02 - out / 2, c); };
+            if (glass) { q(1.1, 1.4, 0, 0, 0, 0x2e3a40); }
+            q(0.12, 1.66, -0.76 * (side ? 0.78 : 1), 0, 0.05, TR); q(0.12, 1.66, 0.76 * (side ? 0.78 : 1), 0, 0.05, TR);
+            q(side ? 1.4 : 1.74, 0.13, 0, 0.79, 0.07, TR); q(side ? 1.5 : 1.86, 0.1, 0, -0.78, 0.14, TR);
+            q(side ? 1.1 : 1.44, 0.06, 0, 0, 0.03, TR); q(0.035, 1.4, 0, 0, 0.015, TR);
+            q(0.26, 1.3, -0.5 * (side ? 0.78 : 1), 0.02, 0.005, 0xefe2c0); q(0.26, 1.3, 0.5 * (side ? 0.78 : 1), 0.02, 0.005, 0xefe2c0);
+        };
+        win(x + 1.6, 2.9, z - 3.1, 0, false); win(x - 3.76, 2.4, z + 0.6, -1, true); win(x + 3.76, 2.4, z + 0.6, 1, true);
+        b(1.5, 0.2, 0.24, x + 1.6, 1.98, z - 3.27, 0x5a3a26);
+        for (i = 0; i < 9; i++) { b(0.13, 0.16 + (i % 3) * 0.05, 0.14, x + 1.0 + i * 0.15, 2.14, z - 3.27, i % 2 ? 0x4a7a3a : 0xc23a34); }
+        var m = SV.util.mergeGroup(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+        World.scene.add(g); if (m) { m.castShadow = true; m.receiveShadow = true; }
+    },
+    update: function (dt) {
+        if (typeof SafeHouse === 'undefined' || !World.scene || typeof Missions === 'undefined') { return; }
+        if (!this.mesh) { this.build(); }
+        this._t -= dt; if (this._t <= 0) { this._t = 0.7; this._n = this.unread().length; }
+        var want = this._n ? 0 : -Math.PI / 2; this.flag.rotation.x += (want - this.flag.rotation.x) * Math.min(1, (dt || 0) * 5);
+        if (this.open) { return; }
+        var dx = Player.pos.x - this.AT.x, dz = Player.pos.z - this.AT.z;
+        var busy = Player.driving || Player.isDead() || Missions.talking || (typeof Game !== 'undefined' && Game.paused) || (typeof Cinema !== 'undefined' && Cinema.playing);
+        var near = !busy && dx * dx + dz * dz < 1.7 * 1.7;
+        var p = near ? (Input.say ? Input.say('action') : 'E') + '  ' + (this._n ? 'READ THE POST  \u00b7  ' + this._n : 'OLD LETTERS') : '';
+        if (p !== this._p) { this._p = p; if (!p && SafeHouse.inRange) { SafeHouse._showPrompt(); } else { SV.bus.emit('vehicle:prompt', p); } }
+        if (near && Input.pressed('action')) { Input.eat('action'); this._n ? this.show(this.unread()) : this.show(this.got().slice().reverse()); }
+    },
+    _css: function () {
+        var s = document.createElement('style');
+        s.textContent = '#postV{position:fixed;inset:0;z-index:70;display:none;align-items:center;justify-content:center;background:rgba(8,6,5,.78)}#postV.on{display:flex}' +
+            '#postV .pl{width:min(560px,88vw);max-height:84vh;overflow:auto;box-sizing:border-box;padding:38px 46px 30px;color:#2a2018;transform:rotate(-.6deg);box-shadow:0 18px 60px rgba(0,0,0,.6);' +
+            'background:linear-gradient(#0000 96%,rgba(70,90,130,.16) 96%) 0 12px/100% 30px,radial-gradient(120% 90% at 30% 10%,#f3ead2,#e2d3ae)}' +
+            '#postV .fr{font:400 11px/1.4 Georgia,serif;letter-spacing:.12em;color:#7a6648;display:flex;justify-content:space-between;gap:20px;margin-bottom:18px}' +
+            '#postV p{font:italic 400 18px/30px Georgia,"Times New Roman",serif;margin:0 0 15px}#postV .sg{font:italic 400 24px/30px "Segoe Script","Bradley Hand",Georgia,serif;text-align:right;margin-top:6px}' +
+            '#postV .ft{font:400 11px/1 Georgia,serif;letter-spacing:.12em;color:#cdbb95;position:absolute;bottom:26px;left:0;right:0;text-align:center}';
+        document.head.appendChild(s);
+    },
+    show: function (L) {
+        if (!L.length) { return; }
+        if (!this.el) { this._css(); this.el = document.createElement('div'); this.el.id = 'postV'; document.body.appendChild(this.el); }
+        var self = this, i = 0, esc = function (t) { return String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;'); };
+        this.open = true; this._p = ''; SV.bus.emit('vehicle:prompt', '');
+        this._was = typeof Game !== 'undefined' ? Game.paused : false; if (typeof Game !== 'undefined') { Game.paused = true; } if (Input.releaseLock) { Input.releaseLock(); }
+        var draw = function () {
+            var l = L[i]; if (self.read.indexOf(l.id) < 0) { self.read.push(l.id); }
+            self.el.innerHTML = '<div class="pl"><div class="fr"><span>' + esc(l.from) + '</span><span>' + esc(l.date) + ', 1959</span></div>' +
+                l.body.map(function (t) { return '<p>' + esc(t) + '</p>'; }).join('') + '<div class="sg">' + esc(l.sign) + '</div></div>' +
+                '<div class="ft">' + (i < L.length - 1 ? 'CLICK OR ENTER: NEXT LETTER (' + (i + 1) + ' OF ' + L.length + ')' : 'CLICK OR ENTER: PUT IT AWAY') + '</div>';
+        };
+        var next = function (e) { if (e) { e.preventDefault(); e.stopImmediatePropagation(); } if (++i < L.length) { draw(); } else { done(); } };
+        var key = function (e) { if (e.repeat) { return; } if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); done(); } else if (e.key === 'Enter' || e.key === ' ' || e.key === 'e' || e.key === 'E') { next(e); } };
+        var done = function () {
+            window.removeEventListener('keydown', key, true); self.el.onclick = null; self.el.className = '';
+            setTimeout(function () { self.open = false; self._t = 0; if (typeof Game !== 'undefined') { Game.paused = self._was; } if (Input.requestLock) { Input.requestLock(); } }, 250);
+        };
+        this.close = done; draw(); this.el.className = 'on'; this.el.onclick = next; window.addEventListener('keydown', key, true);
+    },
+    serialize: function () { return { read: this.read }; },
+    deserialize: function (d) { this.read = d && d.read ? d.read.slice() : []; }
+};
+SV.registerModule('post', Post);
+
 /* the radio airs the side stories at its news breaks, after any story bulletin still owed */
 (function () {
     if (typeof RadioTalk === 'undefined') { return; }
@@ -67105,7 +67328,7 @@ var Cinema = {
         Blaze._lightsUp();
         var L = Blaze._lights[0];
         if (!L) { return; }
-        if (at) { L.position.set(at[0], at[1], at[2]); L.color.setHex(0xffe6c4); L.distance = 15; L.decay = 2; L.intensity = 3.4; Blaze._lamp = true; }
+        if (at) { L.position.set(at[0], at[1], at[2]); L.color.setHex(0xffe6c4); L.distance = 15; L.decay = 2; L.intensity = at[3] || 3.4; Blaze._lamp = true; }
         else if (Blaze._lamp) { Blaze._lamp = false; L.color.setHex(0xff7a2a); L.intensity = 0; }
     },
     _hidePresent: function () {
@@ -69243,6 +69466,7 @@ var Game = {
             if (!this.started) { this._idleCamera(dt); if (typeof KyndPeople !== 'undefined') { KyndPeople.update(dt); } }   /* v181: menu bodies */
         }
 
+        if (!SV.mem.worldDone && Game.started) { SV.mem.world(); }   /* v377 */
         World.liftForRender();
         Glare.draw(this.renderer, this.scene, this.camera);
         if (typeof Trailer !== 'undefined' && Trailer.playing) { Trailer.frame(); }   /* v368 */
