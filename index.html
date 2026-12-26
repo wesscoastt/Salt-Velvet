@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SALT AND VELVET (BETA 1) — Port Halcyon, 1959</title>
+<title>SALT AND VELVET (BETA 2) — Port Halcyon, 1959</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1172,7 +1172,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
 </head>
 <body>
 <div id="loader"><div class="ld-t">SALT</div><div class="ld-a">&amp;</div><div class="ld-t">VELVET</div>
-<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">BETA 1 &middot; BUILD 385</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
+<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">BETA 2 &middot; BUILD 386</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
 <script data-quip>(function(){var T=["The Port Authority reminds you: what falls in the harbor stays in the harbor.","Shrimp boats don’t check papers. Neither do the shrimp.","The Bolivar ferry is free. Getting off it is negotiable.","Every cop on this island has a price. Most of them have two.","Mass is at ten. The Don notices who is late.","The Santa Fe will take you to the mainland. Nobody promised to bring you back.","Hurricane season runs June to November. So does everything else.","If the radio says it is quiet on the waterfront, it isn’t.","Never order the fish at a place called the Dead Mullet.","Never trust a man in a clean hat at a cattle auction.","The Chamber of Commerce would like to remind visitors that gambling is illegal in Texas. Good luck at the tables."];var e=document.getElementById('ldQuip');if(e){e.textContent=T[Math.floor(Math.random()*T.length)];}})();</script>
 <canvas id="gl"></canvas>
 
@@ -1320,7 +1320,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
       <span><b>ENTER</b> OR <b>CLICK</b> &nbsp;SELECT</span>
       <span><b>&#8593; &#8595;</b> &nbsp;MOVE</span>
     </div>
-    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">BETA 1 &middot; BUILD 385</div>
+    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">BETA 2 &middot; BUILD 386</div>
     <div id="tapToStart" class="on">&#9834; &nbsp;CLICK ANYWHERE FOR SOUND</div>
   </div>
   <div class="btn" id="startBtn" style="display:none">Begin</div>
@@ -12703,7 +12703,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v385';
+SV.BUILDNO = 'v386';
 
 /* v377: once a model is on the graphics card, the copy kept in main memory is only needed by code that reads
    it again. Walls keep their positions (bullets are traced against them); hats, heads and cars keep everything. */
@@ -12948,7 +12948,7 @@ SV.mem.tick = function () {
     while (Q.length && performance.now() - t0 < 2.5) { g = Q.pop(); if (!g._car) { this.bytes(g); } if (this.weld(g)) { this.intern(g); } }
     if (!Q.length) { this._q = this._tab = this._scr = null; }
 };
-SV.STAGE = 'BETA 1 \u00b7 BUILD 385';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
+SV.STAGE = 'BETA 2 \u00b7 BUILD 386';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -14877,7 +14877,7 @@ var Tex = {
             var rb = [], rl = [];
             for (i = 0; i < 12; i++) { rb.push(new THREE.Vector4(0, 0, 0, 0)); rl.push(0); }
             var sb = [], IB = (typeof Interiors !== 'undefined' && Interiors.boxes) || []; for (i = 0; i < 40; i++) { sb.push(IB[i] ? new THREE.Vector4(IB[i][0], IB[i][1], IB[i][2], IB[i][3]) : new THREE.Vector4(0, 0, 0, 0)); }
-            this._u = { txArr: { value: this.array }, txScale: { value: sc }, txGain: { value: this.gain }, txRooms: { value: rb }, txRoomL: { value: rl }, txShops: { value: sb } };
+            this._u = { txArr: { value: this.array }, txScale: { value: sc }, txGain: { value: this.gain }, txRooms: { value: rb }, txRoomL: { value: rl }, txShops: { value: sb }, txMask: { value: 0 } };
         }
         return this._u;
     },
@@ -14893,7 +14893,7 @@ var Tex = {
         mat.onBeforeCompile = function (sh, rr) {
             if (prevOBC) { prevOBC.call(this, sh, rr); }
             sh.uniforms.txArr = U.txArr;
-            sh.uniforms.txScale = U.txScale;
+            sh.uniforms.txScale = U.txScale; sh.uniforms.txMask = U.txMask;
             sh.uniforms.txGain = U.txGain;
             sh.uniforms.txRooms = U.txRooms; sh.uniforms.txRoomL = U.txRoomL; sh.uniforms.txShops = U.txShops;
             sh.uniforms.txTop = { value: mat.userData.txTop };
@@ -14918,7 +14918,7 @@ var Tex = {
                     '}\n');
             sh.fragmentShader = sh.fragmentShader
                 .replace('#include <common>', 'precision highp sampler2DArray;\n#include <common>\n' +
-                    'uniform sampler2DArray txArr; uniform float txScale[21]; uniform float txGain[21]; uniform float txNight;\n' +
+                    'uniform sampler2DArray txArr; uniform float txScale[21]; uniform float txGain[21]; uniform float txNight; uniform float txMask; float txPv = 0.0;\n' +
                     'uniform vec4 txRooms[12]; uniform float txRoomL[12]; uniform vec4 txShops[40];\n' +
                     'varying vec3 vTxW; varying vec3 vTxN; varying float vTxL;\n' + (opts.local ? 'varying vec3 vTxO; varying vec3 vTxNO;\n' : '') +
                     /* v227: noise range - layer 13 * gain spans 0.78..0.95 (median 0.867); txN maps it to 0..1 */
@@ -15057,7 +15057,7 @@ var Tex = {
                     '       float pn = txN(texture(txArr, vec3(vTxW.xz * 0.031 + 0.47, 13.0)).r * txGain[13]);\n' +
                     '       vec3 pave = mix(vec3(0.47, 0.455, 0.42), vec3(0.40, 0.385, 0.35), smoothstep(0.35, 0.85, pn));\n' +
                     '       vec3 ct = texture(txArr, vec3(vTxW.xz * txScale[4], 4.0)).rgb * txGain[4];\n' +
-                    '       diffuseColor.rgb = mix(diffuseColor.rgb, pave, pv); t = mix(t, ct, pv); }\n' +
+                    '       diffuseColor.rgb = mix(diffuseColor.rgb, pave, pv); t = mix(t, ct, pv); txPv = pv; }\n' +
                     '   }\n' +
                     '   /* v250: the fields across the bay (rice country): plowed rows and stubble run one way per field, a grass verge\n' +
                     '      round each one; a teal-tinted field is a flooded rice paddy - dark water between rows of green shoots */\n' +
@@ -15087,7 +15087,9 @@ var Tex = {
                     /* 16-bit framebuffer: an ordered 4x4 dither */
                     '{ const float BY[16] = float[16](0.,8.,2.,10.,12.,4.,14.,6.,3.,11.,1.,9.,15.,7.,13.,5.);\n' +
                     '  vec2 q = mod(floor(gl_FragCoord.xy), 4.0);\n' +
-                    '  gl_FragColor.rgb += (BY[int(q.x + q.y * 4.0)] / 16.0 - 0.47) / 40.0; }\n');
+                    '  gl_FragColor.rgb += (BY[int(q.x + q.y * 4.0)] / 16.0 - 0.47) / 40.0; }\n' +
+                    /* v386: the ground map the grass is sown from - colour (its root), and grass / soft ground / the rest */
+                    ' if (txMask > 0.5) { float gL = floor(vTxL + 0.5); gl_FragColor = vec4(sqrt(clamp(diffuseColor.rgb, 0.0, 1.0)), vTxN.y > 0.7 && gL == 8.0 && txPv < 0.3 ? 0.5 : vTxN.y > 0.7 && (gL == 9.0 || gL == 10.0) ? 0.25 : 1.0); }\n');
         };
         mat.customProgramCacheKey = function () { return 'tex' + (opts.attr ? 'A' : 'U') + (opts.local ? 'L' : '') + (prevOBC ? 'C' + prevKey : ''); };
         mat.needsUpdate = true;
@@ -43865,6 +43867,135 @@ var Landmarks = {
     deserialize: function () {}
 };
 SV.registerModule('landmarks', Landmarks);
+/* ==========================================================================
+   GRASS (v386) - blades round the camera. The world shader draws a small map of
+   the ground from above (txMask): where it is grass, and the exact colour it is
+   there. Tufts grow only on that and take that colour, so they belong to the
+   lawn they stand in, whatever made it; prairie out west stands to the knee.
+   Maps are made one 32 m tile at a time, ahead of you, and read back without
+   making the card wait.
+   ========================================================================== */
+var Grass = {
+    T: 32, P: 160, N: 76, R: 30, CAP: 20000, on: true, tiles: {}, n: 0, job: null, mesh: null, count: 0,
+    init: function () {},
+    _h: function (a, b) { var s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); },
+    _make: function () {
+        var R = Game.renderer, gl = R.getContext(), g = new THREE.InstancedBufferGeometry(), P = [], W = [], N = [], b, a, r;
+        if (!gl.fenceSync || typeof Tex === 'undefined' || !Tex._u || !Tex._u.txMask) { this.on = false; return; }
+        this.gl = gl;
+        /* seven blades to a tuft, three corners each: where it stands, how far up, which way it is wide */
+        for (b = 0; b < 7; b++) {
+            a = b * 2.4; r = 0.05 + 0.13 * Math.sqrt(b / 6); var cx = Math.cos(a) * r, cz = Math.sin(a) * r, h = 1 - (b % 3) * 0.16, wx = Math.cos(a * 1.7 + 0.6), wz = Math.sin(a * 1.7 + 0.6);
+            P.push(cx, 0, cz, cx, 0, cz, cx, h, cz); W.push(wx, wz, -wx, -wz, 0, 0); N.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+        }
+        g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('aW', new THREE.Float32BufferAttribute(W, 2));
+        this.aI = new THREE.InstancedBufferAttribute(new Float32Array(this.CAP * 4), 4); this.aC = new THREE.InstancedBufferAttribute(new Uint8Array(this.CAP * 4), 4, true); this.aI.usage = this.aC.usage = THREE.DynamicDrawUsage;
+        g.setAttribute('aI', this.aI); g.setAttribute('aC', this.aC); g.instanceCount = 0;
+        var U = this.U = { gT: { value: 0 }, gCam: { value: new THREE.Vector3() }, gPl: { value: new THREE.Vector3() }, gR: { value: this.R } };
+        Tex._noAuto = true;
+        var m = new THREE.MeshLambertMaterial({ side: THREE.DoubleSide }); m.userData.tex = true;
+        Tex._noAuto = false;
+        m.onBeforeCompile = function (sh) {
+            sh.uniforms.gT = U.gT; sh.uniforms.gCam = U.gCam; sh.uniforms.gPl = U.gPl; sh.uniforms.gR = U.gR;
+            sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aI; attribute vec4 aC; attribute vec2 aW; uniform float gT; uniform vec3 gCam; uniform vec3 gPl; uniform float gR; varying vec3 vG;')
+                .replace('#include <begin_vertex>', [
+                    'float gh = position.y; float hs = fract(sin(dot(aI.xz, vec2(12.9898, 78.233))) * 43758.5453); float gd = distance(aI.xz, gCam.xz);',
+                    'float H = aI.w * (1.0 - smoothstep(gR * 0.55, gR, gd + hs * 5.0)); float ca = cos(hs * 6.283), sa = sin(hs * 6.283);',
+                    'vec2 gp = position.xz * (0.9 + aI.w * 1.4) + aW * (0.0075 + 0.012 * aI.w) * (1.0 + gd * 0.09) + position.xz * gh * gh * H * 3.2;',
+                    'vec3 transformed = vec3(gp.x * ca - gp.y * sa, gh * H, gp.x * sa + gp.y * ca);',
+                    'float gw = sin(gT * 1.6 + aI.x * 0.33 + aI.z * 0.21) * 0.55 + sin(gT * 3.7 + aI.x * 1.3 - aI.z * 0.9) * 0.22 + 0.3;',
+                    'transformed.xz += vec2(0.8, 0.5) * gw * gh * gh * H * 0.42;',
+                    'vec2 gq = aI.xz - gPl.xz; float gl = length(gq); float gs = (1.0 - smoothstep(0.18, 0.62, gl)) * step(abs(gPl.y - aI.y), 1.2);',
+                    'transformed.xz += gq / max(gl, 0.05) * gs * gh * 0.22; transformed.y *= 1.0 - 0.6 * gs;',
+                    'transformed += aI.xyz;',
+                    'vG = aC.rgb * aC.rgb * mix(0.74, 1.34, gh) * (0.86 + 0.28 * fract(hs * 7.13));',
+                    'if (aC.a > 0.1 && gh > 0.5) { vG = mix(vG, aC.a > 0.7 ? vec3(0.62, 0.42, 0.06) : aC.a > 0.4 ? vec3(0.62, 0.6, 0.52) : vec3(0.32, 0.2, 0.44), 0.85); }'].join('\n'));
+            sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vG;').replace('#include <color_fragment>', '#include <color_fragment>\n diffuseColor.rgb = vG;')
+                .replace(/\(\s*gl_FrontFacing\s*\)/g, '( true )');
+        };
+        m.customProgramCacheKey = function () { return 'grass386'; };
+        var M = this.mesh = new THREE.Mesh(g, m); M.frustumCulled = false; M.receiveShadow = true; M.castShadow = false; M.raycast = function () {}; M.name = 'grass'; M.userData.part = 'grass'; M.matrixAutoUpdate = false;
+        World.scene.add(M);
+        this.rt = new THREE.WebGLRenderTarget(this.P, this.P, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+        this.cam = new THREE.OrthographicCamera(-this.T / 2, this.T / 2, this.T / 2, -this.T / 2, 0.01, 3); this.cam.up.set(0, 0, -1);
+        this.pbo = gl.createBuffer(); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.bufferData(gl.PIXEL_PACK_BUFFER, this.P * this.P * 4, gl.STREAM_READ); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        this.px = new Uint8Array(this.P * this.P * 4);
+    },
+    /* the ground of one tile, from 60 cm up, cars and people out of the way */
+    _shoot: function (tx, tz) {
+        var R = Game.renderer, sc = World.scene, T = this.T, c = this.cam, i, o, L = [], S2 = this.S2 || (this.S2 = new THREE.Scene()), skip = new Set(), ch = sc.children, old = R.getRenderTarget(), sm = R.shadowMap.autoUpdate, gl = this.gl;
+        var x0 = tx * T, z0 = tz * T;
+        for (i = 0; i < Vehicles.list.length; i++) { skip.add(Vehicles.list[i].root); } for (i = 0; i < Actor.RIGS.length; i++) { skip.add(Actor.RIGS[i].root); } skip.add(this.mesh);
+        for (i = 0; i < ch.length; i++) {
+            o = ch[i]; if (!o.visible || skip.has(o)) { continue; } if (o.isLight) { L.push(o); continue; }
+            if (o.isMesh) { if (o.material.transparent && !o.userData.surf) { continue; } var b = !o.isInstancedMesh && o.geometry.boundingBox; if (b && !o.position.x && !o.position.z && !o.rotation.y && o.scale.x === 1 && (b.min.x > x0 + T || b.max.x < x0 || b.min.z > z0 + T || b.max.z < z0 || b.min.y > 0.6)) { continue; } L.push(o); }
+            else if (o.children.length && o.children.length < 4) { L.push(o); }
+        }
+        S2.children = L; S2.fog = sc.fog; S2.background = sc.background; S2.environment = sc.environment; S2.autoUpdate = false;
+        c.position.set((tx + 0.5) * T, 0.6, (tz + 0.5) * T); c.lookAt(c.position.x, -5, c.position.z); c.updateMatrixWorld(true);
+        Tex._u.txMask.value = 1; R.shadowMap.autoUpdate = false;
+        try {
+            R.setRenderTarget(this.rt); R.render(S2, c);
+            gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.readPixels(0, 0, this.P, this.P, gl.RGBA, gl.UNSIGNED_BYTE, 0); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+            this.job = { tx: tx, tz: tz, s: gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0), f: 0 }; gl.flush();
+        } finally { Tex._u.txMask.value = 0; R.shadowMap.autoUpdate = sm; S2.children = []; R.setRenderTarget(old); }
+    },
+    _sow: function (tx, tz, W, rows) {
+        var P = this.P, px = this.px, N = this.N, T = this.T, st = T / N, x0 = tx * T, z0 = tz * T, I = W.I, C = W.C, i, j, end = Math.min(N, W.i + rows), h1, h2, h3, x, z, u, v, q, a, k = P / T, self = this;
+        var kind = function (uu, vv) { if (uu < 0 || vv < 0 || uu >= P || vv >= P) { return 2; } var e = px[(vv * P + uu) * 4 + 3]; return e > 118 && e < 138 ? 1 : e < 90 ? 0 : -1; };   /* 1 grass, 0 soft ground, -1 paving, 2 next tile */
+        for (i = W.i; i < end; i++) { for (j = 0; j < N; j++) {
+            h1 = this._h(tx * N + i, tz * N + j); h2 = this._h(tz * N + j + 0.37, tx * N + i); h3 = this._h(h1 * 91.7, h2 * 53.1);
+            x = (i + h1) * st; z = (j + h2) * st; u = Math.min(P - 1, Math.floor(x * k)); v = Math.min(P - 1, Math.floor((T - z) * k)); q = kind(u, v); var su = u, sv = v, s = 1;
+            if (q === 0) {   /* a few stray over the edge, onto dirt and sand but never paving */
+                if (h3 > 0.5) { continue; } var f = false, w;
+                for (w = 1; w < 4 && !f; w++) { if (kind(u + w, v) === 1) { su = u + w; f = true; } else if (kind(u - w, v) === 1) { su = u - w; f = true; } else if (kind(u, v + w) === 1) { sv = v + w; f = true; } else if (kind(u, v - w) === 1) { sv = v - w; f = true; } }
+                if (!f) { continue; } s = 0.75;
+            } else if (q !== 1) { continue; }
+            if (kind(su + 1, sv) === -1 || kind(su - 1, sv) === -1 || kind(su, sv + 1) === -1 || kind(su, sv - 1) === -1) { if (h3 > 0.6) { continue; } s = 0.6; }
+            x += x0; z += z0;
+            var rural = Math.max(SV.util.clamp((-1450 - x) / 600, 0, 1), SV.util.clamp((-1180 - z) / 240, 0, 1), x > 1650 && z < -550 ? 1 : 0, z < -430 && x > 100 && x < 1000 ? 0.7 : 0);
+            var pn = 0.5 + 0.25 * Math.sin(x * 0.21 + Math.sin(z * 0.13) * 2) + 0.25 * Math.sin(z * 0.27 + Math.sin(x * 0.17) * 2), ht = (0.1 + 0.06 * h3) * (1 + 0.5 * Math.max(0, pn - 0.72) / 0.28) * (1 - rural) + rural * (0.17 + 0.34 * pn * (0.5 + 0.5 * h3));
+            if (h3 < 0.16 * (1 - pn)) { continue; }
+            q = (sv * P + su) * 4; a = 0; if (h1 > 0.965 && pn > 0.45) { a = h2 < 0.5 ? 220 : h2 < 0.85 ? 130 : 60; }
+            I.push(x, World.groundY(x, z) - 0.004, z, ht * s); C.push(px[q], px[q + 1], px[q + 2], a);
+        } }
+        W.i = end; if (end < N) { return false; }
+        this.tiles[tx + ',' + tz] = { tx: tx, tz: tz, I: new Float32Array(I), C: new Uint8Array(C), n: C.length / 4 }; this.n++; return true;
+    },
+    _lay: function (cx, cz) {
+        var k, t, i, n = 0, T = this.T, R = this.R + 2.5, R2 = R * R, I = this.aI.array, C = this.aC.array, dx, dz, m;
+        for (k in this.tiles) {
+            t = this.tiles[k]; if (Math.max(t.tx * T - cx, cx - (t.tx + 1) * T, t.tz * T - cz, cz - (t.tz + 1) * T) > R) { continue; }
+            for (i = 0; i < t.n && n < this.CAP; i++) {
+                dx = t.I[i * 4] - cx; dz = t.I[i * 4 + 2] - cz; if (dx * dx + dz * dz > R2) { continue; }
+                m = n * 4; I[m] = t.I[i * 4]; I[m + 1] = t.I[i * 4 + 1]; I[m + 2] = t.I[i * 4 + 2]; I[m + 3] = t.I[i * 4 + 3]; C[m] = t.C[i * 4]; C[m + 1] = t.C[i * 4 + 1]; C[m + 2] = t.C[i * 4 + 2]; C[m + 3] = t.C[i * 4 + 3]; n++;
+            }
+        }
+        this.count = this.mesh.geometry.instanceCount = n; this.aI.updateRange.count = this.aC.updateRange.count = Math.max(4, n * 4); this.aI.needsUpdate = this.aC.needsUpdate = true; this.lx = cx; this.lz = cz; this.fresh = false;
+    },
+    update: function () {
+        if (!this.on || typeof Game === 'undefined' || !Game.renderer || !Game.camera || !World.scene || Game.quality !== 'high') { return; }
+        if (!this.mesh) { if (!SV.mem || !SV.mem.worldDone) { return; } this._make(); if (!this.on) { return; } }
+        var c = Game.camera.position, T = this.T, U = this.U, k, i, j, gl = this.gl, J = this.job, best = null, bd = 1e9, tx = Math.floor(c.x / T), tz = Math.floor(c.z / T);
+        U.gT.value = SV.clock.elapsed % 1000; U.gCam.value.copy(c); if (Player.driving) { U.gPl.value.set(0, 999, 0); } else { U.gPl.value.copy(Player.pos); U.gPl.value.y = World.groundY(Player.pos.x, Player.pos.z) + Math.max(0, Player.pos.y); }
+        this.mesh.visible = this.count > 0 && c.y < 45;
+        if (J) {
+            var st = gl.clientWaitSync(J.s, 0, 0);
+            if (st === gl.ALREADY_SIGNALED || st === gl.CONDITION_SATISFIED) {
+                gl.deleteSync(J.s); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, this.pbo); gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, this.px); gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+                this.job = null; this.sow = { tx: J.tx, tz: J.tz, i: 0, I: [], C: [] };
+            } else if (++J.f > 120) { gl.deleteSync(J.s); this.job = null; }
+        } else if (this.sow) {
+            if (this._sow(this.sow.tx, this.sow.tz, this.sow, this.n < 5 ? 38 : 9)) { this.sow = null; this.fresh = true; }
+        } else if (c.y < 45) {
+            for (i = -1; i < 2; i++) { for (j = -1; j < 2; j++) { if (!this.tiles[(tx + i) + ',' + (tz + j)]) { var dx = (tx + i + 0.5) * T - c.x, dz = (tz + j + 0.5) * T - c.z, d = dx * dx + dz * dz; if (d < bd) { bd = d; best = [tx + i, tz + j]; } } } }
+            if (best) { this._shoot(best[0], best[1]); }
+            if (this.n > 80) { for (k in this.tiles) { var t = this.tiles[k]; if (Math.abs(t.tx - tx) > 3 || Math.abs(t.tz - tz) > 3) { delete this.tiles[k]; this.n--; } } }
+        }
+        if (this.fresh || this.lx === undefined || Math.abs(this.lx - c.x) + Math.abs(this.lz - c.z) > 2) { this._lay(c.x, c.z); }
+    }
+};
+SV.registerModule('grass', Grass);
 
 
 /* ===== 29m_blaze.js ===== */
@@ -50001,6 +50132,7 @@ var Vehicles = {
         Player.vehicle = null;
         Player.rig.root.visible = true;
         Player.vel.set(0, 0, 0);
+        if (v) { SV.bus.emit('vehicle:exit', { id: v.id, forced: true }); }
     },
 
     /* ---------------------------------------------- the kerbside pool ---
@@ -64687,7 +64819,7 @@ var SFX = {
         SV.bus.on('world:broke', function (d) { self.smash(d && d.pos); });
 
         SV.bus.on('vehicle:enter', function () { self.carDoor(); });
-        SV.bus.on('vehicle:exit', function () { self.carDoor(); });
+        SV.bus.on('vehicle:exit', function (d) { if (!d || !d.forced) { self.carDoor(); } });
         SV.bus.on('vehicle:started', function () { self.starter(); });
         SV.bus.on('vehicle:hotwire', function () { self.starter(true); });
         SV.bus.on('vehicle:impact', function (d) { self.crash(d); });
