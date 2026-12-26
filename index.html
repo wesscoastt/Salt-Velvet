@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SALT AND VELVET (ALPHA 8) — Port Halcyon, 1959</title>
+<title>SALT AND VELVET (ALPHA 9) — Port Halcyon, 1959</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1172,7 +1172,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
 </head>
 <body>
 <div id="loader"><div class="ld-t">SALT</div><div class="ld-a">&amp;</div><div class="ld-t">VELVET</div>
-<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">ALPHA 8 &middot; BUILD 383</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
+<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">ALPHA 9 &middot; BUILD 384</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
 <script data-quip>(function(){var T=["The Port Authority reminds you: what falls in the harbor stays in the harbor.","Shrimp boats don’t check papers. Neither do the shrimp.","The Bolivar ferry is free. Getting off it is negotiable.","Every cop on this island has a price. Most of them have two.","Mass is at ten. The Don notices who is late.","The Santa Fe will take you to the mainland. Nobody promised to bring you back.","Hurricane season runs June to November. So does everything else.","If the radio says it is quiet on the waterfront, it isn’t.","Never order the fish at a place called the Dead Mullet.","Never trust a man in a clean hat at a cattle auction.","The Chamber of Commerce would like to remind visitors that gambling is illegal in Texas. Good luck at the tables."];var e=document.getElementById('ldQuip');if(e){e.textContent=T[Math.floor(Math.random()*T.length)];}})();</script>
 <canvas id="gl"></canvas>
 
@@ -1320,7 +1320,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
       <span><b>ENTER</b> OR <b>CLICK</b> &nbsp;SELECT</span>
       <span><b>&#8593; &#8595;</b> &nbsp;MOVE</span>
     </div>
-    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">ALPHA 8 &middot; BUILD 383</div>
+    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">ALPHA 9 &middot; BUILD 384</div>
     <div id="tapToStart" class="on">&#9834; &nbsp;CLICK ANYWHERE FOR SOUND</div>
   </div>
   <div class="btn" id="startBtn" style="display:none">Begin</div>
@@ -12703,7 +12703,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v383';
+SV.BUILDNO = 'v384';
 
 /* v377: once a model is on the graphics card, the copy kept in main memory is only needed by code that reads
    it again. Walls keep their positions (bullets are traced against them); hats, heads and cars keep everything. */
@@ -12948,7 +12948,7 @@ SV.mem.tick = function () {
     while (Q.length && performance.now() - t0 < 2.5) { g = Q.pop(); if (!g._car) { this.bytes(g); } if (this.weld(g)) { this.intern(g); } }
     if (!Q.length) { this._q = this._tab = this._scr = null; }
 };
-SV.STAGE = 'ALPHA 8 \u00b7 BUILD 383';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
+SV.STAGE = 'ALPHA 9 \u00b7 BUILD 384';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -14924,7 +14924,7 @@ var Tex = {
                     /* v227: noise range - layer 13 * gain spans 0.78..0.95 (median 0.867); txN maps it to 0..1 */
                     'float txN(float r) { return clamp((r - 0.78) / 0.17, 0.0, 1.0); }\n')
                 /* v245: a room with its lights on - x0, z0, x1, z1 boxes from Properties.ROOMS */
-                .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float rg = 0.0;\n' +
+                .replace('#include <aomap_fragment>', '#include <aomap_fragment>\n{ float rg = 0.0;\n reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.24, 0.22, 0.185) * max(0.0, -vTxN.y) * (1.0 - txNight);\n' +
                     ' if (vTxW.y < 3.45 && vTxW.y > -0.5) { for (int ri = 0; ri < 12; ri++) { vec4 rb = txRooms[ri];\n' +
                     '  if (vTxW.x > rb.x && vTxW.x < rb.z && vTxW.z > rb.y && vTxW.z < rb.w) { rg = max(rg, txRoomL[ri]); } } }\n' +
                     ' reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(0.4, 0.35, 0.27) * rg;\n' +
@@ -16070,7 +16070,7 @@ var World = {
         function mk(geo, mat, x, y, z, rx, ry, rz, par) { var m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); m.raycast = function () {}; m.castShadow = true; m.receiveShadow = true; (par || self.scene).add(m); return m; }
         var RUST = [lam(0x6a3a22), lam(0x7a4a2a), lam(0x4a3a30), lam(0x5a5048), lam(0x8a5a32)], bronze = lam(0xa07a3a), brass = lam(0xc49a40), iron = lam(0x2a2826);
         /* the scrap mound: plate and beams heaped up, a ventilator cowl on top */
-        var MX = 256, MZ = -566;
+        var MX = 256, MZ = -567.4;
         for (k = 0; k < 44; k++) {
             var a = rnd() * Math.PI * 2, d = Math.sqrt(rnd()) * 3.4, h = Math.max(0.1, 2.9 - d * 0.8) * (0.65 + rnd() * 0.45), beam = k % 4 === 0;
             mk(new THREE.BoxGeometry(beam ? 0.3 : 1.2 + rnd() * 1.6, beam ? 0.3 : 0.05 + rnd() * 0.04, beam ? 2.2 + rnd() * 2 : 0.8 + rnd() * 1.2), RUST[k % 5],
@@ -36205,10 +36205,8 @@ var Airport = {
         /* the terminal: two storeys, a band of glass, the control cab */
         var T = this.TERM, cream = 0xe8e0cc;
         World.addBox(40, 7.6, 14, T[0], 0, T[1], City._mat(cream), { surface: 'plaster' });
-        this._box(40.2, 2.2, 14.2, T[0], 3.2, T[1], 0x2b3a44, { solid: false, cast: false });
         this._box(42, 0.5, 16, T[0], 7.6, T[1], 0xbfb09a);
         this._box(8, 3, 8, T[0] + 8, 8.1, T[1], cream, { solid: false, surface: 'plaster' });
-        this._box(8.6, 2.4, 8.6, T[0] + 8, 11.1, T[1], 0x3a5060, { solid: false, cast: false });
         this._box(9.4, 0.4, 9.4, T[0] + 8, 13.5, T[1], 0x3a3a38);
         World.addBox(0.3, 3, 0.3, T[0] + 8, 13.9, T[1], City._mat(0x9aa0a6), { solid: false });
         this._box(14, 0.3, 4, T[0], 3, T[1] - 9, 0x7a1e22);
@@ -36219,12 +36217,9 @@ var Airport = {
             var hg = new THREE.CylinderGeometry(11, 11, 30, 14, 1, true, -Math.PI / 2, Math.PI);
             hg.rotateX(-Math.PI / 2);
             City._staticMesh(hg, City._mat([0x9aa0a6, 0x8a8e90, 0xa8aeb0][k]), -1770 - k * 40, 0, -305, 1, 1, 1, 0, 0, 0, 'metal');
-            this._box(22, 11, 0.4, -1770 - k * 40, 0, -320, 0x7d8388, { surface: 'metal' });
-            this._box(20, 9, 0.2, -1770 - k * 40, 0, -290.2, 0x3a3430);
         }
         /* windsock */
         World.addBox(0.2, 7, 0.2, -1880, 0, -150, City._mat(0xe8e4da), { solid: false });
-        this._box(0.6, 0.6, 3, -1880, 6.8, -148.4, 0xe86a2a);
         /* the beacon tower */
         World.addBox(0.6, 16, 0.6, -1700, 0, -300, City._mat(0x9aa0a6));
         this._box(2, 0.3, 2, -1700, 16, -300, 0x5a6068);
@@ -36331,7 +36326,7 @@ var Airport = {
         /* the planes on the ramp, and the airliner that flies */
         this._parked(this._cub(0xe8c040), -1735, -205, 1.3);
         this._parked(this._cub(0xc84a2a), -1728, -212, 1.3);
-        this._parked(this._dc3(), -1812, -222, 1.1);
+        this._parked(this._dc3(), -1834, -203, 1.1);
         this._fboPlanes();   /* v316 */
         this.liner = this._dc3();
         this.scene.add(this.liner);
@@ -37310,7 +37305,7 @@ var Landmarks = {
     /* ================================================================ BUILD */
     build: function () {
         var names = ['_pleasurePier', '_flagship', '_seawallStrip', '_driveIn', '_beachSide', '_gulfQueen', '_downtown', '_trapani',
-                     '_waterfront', '_government', '_mainland', '_hospital', '_galveston', '_renames', '_hotelSigns', '_cadiz', '_market', '_donGarden', '_cinnamon', '_rooms381', '_landings', '_fishCamps', '_midIsland', '_westEnd', '_westDress', '_ranchland', '_shopFinish', '_roadsidePoles', '_crockettDress', '_farWestDress', '_verges', '_townClutter', '_boardSigns', '_cemeteryDress', '_plazaDress', '_pelican', '_eastEnd', '_bolivar', '_hickory', '_billboards', '_streetGrime', '_commons', '_estates', '_eastDress', '_harborYard', '_indDress', '_eastBeachDress', '_routeDress', '_pelicanDress', '_fieldFences'], i;
+                     '_waterfront', '_government', '_mainland', '_hospital', '_galveston', '_renames', '_hotelSigns', '_cadiz', '_market', '_donGarden', '_cinnamon', '_rooms381', '_landings', '_fishCamps', '_midIsland', '_westEnd', '_westDress', '_ranchland', '_shopFinish', '_airfield384', '_oddEnds384', '_roadsidePoles', '_crockettDress', '_farWestDress', '_verges', '_townClutter', '_boardSigns', '_cemeteryDress', '_plazaDress', '_pelican', '_eastEnd', '_bolivar', '_hickory', '_billboards', '_streetGrime', '_commons', '_estates', '_eastDress', '_harborYard', '_indDress', '_eastBeachDress', '_routeDress', '_pelicanDress', '_fieldFences'], i;
         for (i = 0; i < names.length; i++) {
             try { this[names[i]](); } catch (e) { if (window.console) { console.warn('landmarks ' + names[i], e); } }
         }
@@ -38504,7 +38499,7 @@ var Landmarks = {
                 }
             }
         };
-        [[-1070, -376], [-1130, -413], [-1190, -418], [-1250, -420], [-1310, -420], [-1370, -404], [-1420, -386]].forEach(function (p) { estate(p[0], p[1], 0, 1, true); });
+        [[-1070, -399], [-1130, -413], [-1190, -418], [-1250, -420], [-1310, -420], [-1370, -404], [-1420, -386]].forEach(function (p) { estate(p[0], p[1], 0, 1, true); });
         estate(-950, -150, -1, 0, false);
         estate(-950, -240, -1, 0, false);
         /* -- Fort Crockett: the guns on the batteries, laid on the Gulf -- */
@@ -39315,6 +39310,102 @@ var Landmarks = {
         this._ranchLog = [put, miss];
     },
     _shopFinish: function () { Interiors._finishAll(); },
+/* v384: Scholes Field was the first build's massing - a blank box with a blue stripe, hangars with square boards on round ends.
+   The terminal gets its doors, glass, observation deck and forecourt, the hangars arched fronts with sliding doors, the apron its
+   lines and its carts. Also the pavilion's bathhouse, and a place to turn round where Beach Road runs out. */
+    _airfield384: function () {
+        var self = this, T = [-1760, -176], CR = 0xe4dac2, ST = 0xc4b8a0, TL = 0x2c6478, GL = 0x30464f, CH = 0xb4babc, DK = 0x24282a, RD = 0x9a2a26, i, j, k;
+        var g = new THREE.Group(), gl = new THREE.Group(), S = [];
+        /* a wall of the terminal: local x along it, z out of it */
+        var face = function (x, z, yaw, fn) { var a = new THREE.Group(), b = new THREE.Group(); a.position.set(x, 0, z); b.position.copy(a.position); a.rotation.y = b.rotation.y = yaw; g.add(a); gl.add(b); fn(City._kit(a), City._kit(b)); };
+        var ribbon = function (K, G, w, y, h) { var n = Math.round(w / 1.6), q; G.box(w, h, 0.06, 0, y, 0.05, GL); K.box(w + 0.3, 0.16, 0.26, 0, y - h / 2 - 0.08, 0.1, ST); K.box(w + 0.3, 0.2, 0.34, 0, y + h / 2 + 0.1, 0.14, ST); for (q = 0; q <= n; q++) { K.box(0.09, h, 0.13, -w / 2 + q * w / n, y, 0.07, CR); } K.box(w, 0.05, 0.11, 0, y + h * 0.18, 0.07, CR); };
+        var bands = function (K, w) { K.box(w + 0.16, 0.45, 0.1, 0, 0.22, 0.03, 0x6a645a); for (var q = 0; q < 3; q++) { K.box(w + 0.12, 0.1, 0.07, 0, 3.62 + q * 0.2, 0.03, TL); } K.box(w + 0.12, 0.3, 0.1, 0, 7.42, 0.04, ST); };
+        var plate = function (K, G, c, w) { var n = Math.max(1, Math.round(w / 1.5)), q; G.box(w, 2.2, 0.06, c, 1.65, 0.05, GL); K.box(w + 0.2, 0.12, 0.18, c, 0.5, 0.07, ST); K.box(w + 0.2, 0.12, 0.18, c, 2.8, 0.07, ST); for (q = 0; q <= n; q++) { K.box(0.07, 2.2, 0.12, c - w / 2 + q * w / n, 1.65, 0.07, CH); } };
+        var doors = function (K, G, c, hex) { K.box(3.1, 3.0, 0.14, c, 1.5, 0.05, ST); for (var q = -1; q < 2; q += 2) { K.box(1.25, 2.5, 0.1, c + q * 0.66, 1.3, 0.1, hex); G.box(0.92, 1.75, 0.05, c + q * 0.66, 1.52, 0.145, GL); K.box(0.95, 0.05, 0.06, c + q * 0.66, 1.05, 0.19, CH); K.cyl(0.018, 0.018, 0.7, c + q * 0.16, 1.3, 0.2, CH, 0, 0, 8); } K.box(3.6, 0.12, 1.2, c, 0.06, 0.6, 0xa8a294); };
+        /* toward the field */
+        face(T[0], T[1] - 7, Math.PI, function (K, G) {
+            bands(K, 40); ribbon(K, G, 37, 5.65, 1.8); doors(K, G, 0, RD); plate(K, G, -8.6, 9); plate(K, G, 8.6, 9); doors(K, G, 16.6, TL);
+            for (i = -1; i < 2; i += 2) { for (j = 0; j < 2; j++) { K.cyl(0.07, 0.07, 3.0, i * 6.6, 1.5, 0.7 + j * 2.9, CH, 0, 0, 14); } K.cyl(0.42, 0.34, 0.6, i * 3.2, 0.3, 1.6, 0x9a5a3c, 0, 0, 18); for (k = 0; k < 9; k++) { K.rod([i * 3.2, 0.55, 1.6], [i * 3.2 + Math.cos(k * 0.7) * 0.42, 1.25 + (k % 3) * 0.12, 1.6 + Math.sin(k * 0.7) * 0.42], 0.022, 0x4a7a48); } }
+            /* benches under the glass, the clock over the canopy */
+            [-10.6, -6.6, 6.6, 10.6].forEach(function (c) { for (var q = 0; q < 4; q++) { K.box(2.2, 0.04, 0.1, c, 0.46, 0.55 + q * 0.12, 0x7a5232); } K.box(2.2, 0.32, 0.04, c, 0.75, 0.44, 0x7a5232); K.box(0.06, 0.46, 0.5, c - 0.9, 0.23, 0.72, DK); K.box(0.06, 0.46, 0.5, c + 0.9, 0.23, 0.72, DK); });
+            K.cyl(0.62, 0.62, 0.12, 0, 5.65, 0.2, DK, Math.PI / 2, 0, 28); K.cyl(0.54, 0.54, 0.13, 0, 5.65, 0.21, 0xf2ead6, Math.PI / 2, 0, 28); K.box(0.05, 0.4, 0.02, 0, 5.83, 0.29, DK); K.box(0.28, 0.05, 0.02, 0.13, 5.65, 0.29, DK);
+        });
+        /* toward the car park and the drive */
+        face(T[0], T[1] + 7, 0, function (K, G) {
+            bands(K, 40); ribbon(K, G, 37, 5.65, 1.8); doors(K, G, 0, TL); plate(K, G, -7.4, 7.4); plate(K, G, 7.4, 7.4); K.box(8, 0.24, 3.4, 0, 3.24, 1.7, 0xd8ccb0); K.box(8.1, 0.12, 3.5, 0, 3.3, 1.75, TL); K.cyl(0.07, 0.07, 3.1, -3.6, 1.55, 3.1, CH, 0, 0, 14); K.cyl(0.07, 0.07, 3.1, 3.6, 1.55, 3.1, CH, 0, 0, 14);
+            K.box(2.6, 2.6, 0.1, -16, 1.35, 0.06, 0x6a6e6c); for (k = 0; k < 9; k++) { K.box(2.5, 0.03, 0.06, -16, 0.3 + k * 0.27, 0.12, 0x4e5250); } K.cyl(0.06, 0.06, 7.4, 19.6, 3.7, 0.12, 0x8a8e8c, 0, 0, 10); K.cyl(0.06, 0.06, 7.4, -19.6, 3.7, 0.12, 0x8a8e8c, 0, 0, 10);
+        });
+        face(T[0] + 20, T[1], Math.PI / 2, function (K, G) { bands(K, 14); ribbon(K, G, 11.4, 5.65, 1.8); doors(K, G, -3.6, RD); plate(K, G, 2.6, 6); K.box(4.6, 0.2, 2.2, -3.6, 3.2, 1.1, RD); K.rod([-5.6, 4.4, 0.1], [-5.6, 3.28, 2.0], 0.025, DK); K.rod([-1.6, 4.4, 0.1], [-1.6, 3.28, 2.0], 0.025, DK); });
+        face(T[0] - 20, T[1], -Math.PI / 2, function (K, G) { bands(K, 14); ribbon(K, G, 11.4, 5.65, 1.8); plate(K, G, -3.6, 4.4); K.box(1.1, 2.3, 0.1, 2.4, 1.15, 0.06, 0x5a6a70); K.box(1.0, 0.08, 1.0, 2.4, 2.5, 0.5, 0x6a6e6c); });
+        /* the observation deck and the cab */
+        face(T[0], T[1], 0, function (K, G) {
+            var n; for (n = 0; n <= 20; n++) { K.cyl(0.022, 0.022, 1.05, -20.4 + n * 1.24, 8.62, -7.5, 0xe8e4da, 0, 0, 8); } for (j = 0; j < 3; j++) { K.box(24.8, 0.04, 0.04, -8, 8.42 + j * 0.36, -7.5, 0xe8e4da); } for (n = 0; n <= 11; n++) { K.cyl(0.022, 0.022, 1.05, -20.4, 8.62, -7.5 + n * 1.36, 0xe8e4da, 0, 0, 8); } for (j = 0; j < 3; j++) { K.box(0.04, 0.04, 15, -20.4, 8.42 + j * 0.36, 0, 0xe8e4da); K.box(24.8, 0.04, 0.04, -8, 8.42 + j * 0.36, 7.5, 0xe8e4da); }
+            [-16, -11, -4].forEach(function (u) { K.cyl(0.05, 0.09, 1.1, u, 8.65, -6.9, 0x4a5458, 0, 0, 12); K.box(0.34, 0.24, 0.42, u, 9.3, -6.95, 0x6a767a, 0.12); K.cyl(0.055, 0.065, 0.24, u - 0.09, 9.27, -7.24, DK, Math.PI / 2, 0, 12); K.cyl(0.055, 0.065, 0.24, u + 0.09, 9.27, -7.24, DK, Math.PI / 2, 0, 12); });
+            [0, 1, 2, 3].forEach(function (f) { var a = f * Math.PI / 2, c = Math.cos(a), s = Math.sin(a); for (n = 0; n <= 6; n++) { var u = -4.32 + n * 1.44; K.box(0.1, 2.3, 0.1, 8 + u * c + 4.33 * s, 12.28, -u * s + 4.33 * c, CR); } K.box(f % 2 ? 0.16 : 8.8, 0.16, f % 2 ? 8.8 : 0.16, 8 + 4.35 * s, 11.2, 4.35 * c, ST); });
+            K.box(9.6, 0.14, 9.6, 8, 13.98, 0, RD); K.cyl(0.03, 0.03, 3.4, 5.4, 15.7, 2, 0x9aa0a6, 0, 0, 8); K.box(1.3, 0.03, 0.03, 5.4, 16.4, 2, 0x9aa0a6); K.box(0.9, 0.03, 0.03, 5.4, 16.8, 2, 0x9aa0a6);
+        });
+        /* the hangars: arched fronts, doors on a rail, the middle one open on somebody's crop duster */
+        for (k = 0; k < 3; k++) {
+            face(-1770 - k * 40, -290, 0, function (K) {
+                var sh = new THREE.Shape(), a, hx = [0x6e8488, 0x8a7e6a, 0x7a8a90][k]; sh.moveTo(-10.95, 0); sh.lineTo(-8, 0); sh.lineTo(-8, 6.6); sh.lineTo(8, 6.6); sh.lineTo(8, 0); sh.lineTo(10.95, 0); for (a = 1; a < 28; a++) { sh.lineTo(Math.cos(a / 28 * Math.PI) * 10.95, Math.sin(a / 28 * Math.PI) * 10.95); }
+                K.add(new THREE.ExtrudeGeometry(sh, { depth: 0.16, bevelEnabled: false }), hx, 0, 0, -0.1);
+                for (a = 0; a < 28; a++) { var p = (a + 0.5) / 28 * Math.PI; K.box(1.26, 0.24, 0.42, Math.cos(p) * 11.0, Math.sin(p) * 11.0, 0.02, 0xc8c4b8, 0, 0, p + Math.PI / 2); }
+                K.box(17.4, 0.24, 0.34, 0, 6.72, 0.2, 0x4a4e50);
+                for (a = 0; a < 6; a++) { var open = k === 1 && (a === 2 || a === 3), u = -6.67 + a * 2.667; if (open) { u = a === 2 ? -4.6 : 4.6; } var z = open ? 0.3 : 0.12; K.box(2.6, 6.5, 0.09, u, 3.3, z, a % 2 ? 0x8c9698 : 0x98a2a4); for (j = 0; j < 7; j++) { K.box(0.04, 6.4, 0.04, u - 1.1 + j * 0.37, 3.3, z + 0.055, 0x7a8486); } K.box(2.1, 0.9, 0.06, u, 4.6, z + 0.05, 0x2e4048); K.box(0.04, 0.9, 0.08, u - 0.35, 4.6, z + 0.06, 0xc8c4b8); K.box(0.04, 0.9, 0.08, u + 0.35, 4.6, z + 0.06, 0xc8c4b8); K.box(0.06, 0.34, 0.08, u + 0.95, 1.3, z + 0.08, DK); }
+                if (k === 1) {
+                    K.box(16, 6.6, 0.1, 0, 3.3, -7, 0x3a3632); K.box(0.1, 6.6, 7, -5, 3.3, -3.5, 0x3a3632); K.box(0.1, 6.6, 7, 5, 3.3, -3.5, 0x3a3632);
+                    K.cyl(0.62, 0.72, 1.0, 0, 1.9, -2.0, 0xd8a020, Math.PI / 2, 0, 24); K.cyl(0.5, 0.62, 3.4, 0, 1.8, -4.2, 0xd8a020, -Math.PI / 2, 0, 20); K.cyl(0.5, 0.5, 0.06, 0, 1.9, -1.48, DK, Math.PI / 2, 0, 24); K.cyl(0.13, 0.16, 0.34, 0, 1.9, -1.3, CH, Math.PI / 2, 0, 14); K.box(2.3, 0.17, 0.05, 0, 1.9, -1.22, 0x6a4426, 0, 0, 0.5);
+                    K.box(8.8, 0.13, 1.4, 0, 3.15, -3.1, 0xd8a020); K.box(8.8, 0.13, 1.4, 0, 1.45, -3.3, 0xd8a020); [-3.2, 3.2].forEach(function (w) { K.rod([w, 1.5, -2.8], [w, 3.1, -2.6], 0.04, DK); K.rod([w, 1.5, -3.8], [w, 3.1, -3.6], 0.04, DK); }); [-0.9, 0.9].forEach(function (w) { K.rod([w * 0.4, 1.3, -2.7], [w, 0.4, -2.5], 0.05, DK); K.cyl(0.36, 0.36, 0.2, w, 0.36, -2.5, DK, 0, Math.PI / 2, 20); });
+                }
+            });
+            S.push([-1781 - k * 40, -1759 - k * 40, -290.3, -289.6, 9]); S.push([-1781 - k * 40, -1759 - k * 40, -320.2, -319.8, 10]);
+            face(-1770 - k * 40, -320, Math.PI, function (K) { var a, sh = new THREE.Shape(); sh.moveTo(-10.95, 0); sh.lineTo(10.95, 0); for (a = 1; a < 28; a++) { sh.lineTo(Math.cos(a / 28 * Math.PI) * 10.95, Math.sin(a / 28 * Math.PI) * 10.95); } K.add(new THREE.ExtrudeGeometry(sh, { depth: 0.12, bevelEnabled: false }), 0x8a9294, 0, 0, 0); K.box(1.1, 2.2, 0.1, 5, 1.1, 0.16, 0x5a6a70); for (a = -1; a < 2; a++) { K.box(1.8, 1.0, 0.08, a * 3.2, 4.6, 0.14, 0x2e4048); } });
+        }
+        /* on the apron: yellow lead-in lines, a tug with its carts, airstairs, chocks */
+        face(0, 0, 0, function (K) {
+            var Y = 0xd8a828, y0 = 0.106;
+            K.box(0.22, 0.008, 74, -1772, y0, -232, Y); K.box(74, 0.008, 0.22, -1784, y0, -268, Y); [-1770, -1810, -1850].forEach(function (x) { K.box(0.22, 0.008, 20, x, y0, -279, Y); }); for (i = 0; i < 24; i++) { var a = i / 24 * Math.PI * 2; K.box(1.05, 0.008, 0.2, -1772 + Math.cos(a) * 4, y0, -199 + Math.sin(a) * 4, Y, 0, -a - Math.PI / 2, 0); }
+            for (i = 0; i < 9; i++) { K.box(0.12, 0.008, 5, -1728 + i * 3.6, y0, -169, 0xe8e4d8); K.box(0.12, 0.008, 5, -1728 + i * 3.6, y0, -183, 0xe8e4d8); }
+            /* tug and three carts */
+            var cx = -1748, cz = -190.5; K.box(2.2, 0.62, 1.2, cx, 0.62, cz, RD); K.box(0.7, 0.5, 1.1, cx - 0.5, 1.1, cz, RD); K.box(0.5, 0.12, 0.6, cx + 0.3, 1.0, cz, DK); K.ring(0.18, 0.02, cx - 0.02, 1.4, cz, DK, 0.6, Math.PI / 2); for (i = 0; i < 4; i++) { K.cyl(0.3, 0.3, 0.2, cx + (i < 2 ? -0.7 : 0.7), 0.4, cz + (i % 2 ? 0.55 : -0.55), DK, Math.PI / 2, 0, 18); }
+            for (j = 0; j < 3; j++) { var bx = cx + 2.7 + j * 2.5; K.box(2.0, 0.1, 1.2, bx, 0.55, cz, 0x7a5232); K.box(0.6, 0.04, 0.05, bx - 1.25, 0.5, cz, DK); for (i = 0; i < 4; i++) { K.cyl(0.18, 0.18, 0.1, bx + (i < 2 ? -0.7 : 0.7), 0.29, cz + (i % 2 ? 0.5 : -0.5), DK, Math.PI / 2, 0, 14); } K.rod([bx + 0.95, 0.55, cz - 0.55], [bx + 0.95, 1.5, cz - 0.55], 0.02, CH); K.rod([bx + 0.95, 0.55, cz + 0.55], [bx + 0.95, 1.5, cz + 0.55], 0.02, CH); for (i = 0; i < 5; i++) { K.box(0.62 - (i % 3) * 0.1, 0.36, 0.24 + (i % 2) * 0.2, bx - 0.6 + (i % 3) * 0.6, 0.8 + (i > 2 ? 0.4 : 0), cz - 0.2 + (i % 2) * 0.35, [0x6a4426, 0x8a6a44, 0x3a4450, 0x7a2e2a, 0xb09a70][(i + j) % 5]); } }
+            /* rolling airstairs */
+            var ax = -1792, az = -204; for (i = 0; i < 10; i++) { K.box(0.3, 0.05, 1.3, ax + i * 0.3, 0.55 + i * 0.25, az, 0x9aa2a4); } for (j = -1; j < 2; j += 2) { K.rod([ax - 0.1, 0.4, az + j * 0.66], [ax + 2.9, 2.85, az + j * 0.66], 0.06, 0xe4e0d4); K.rod([ax - 0.1, 1.4, az + j * 0.66], [ax + 3.0, 3.9, az + j * 0.66], 0.025, CH); K.rod([ax + 3.0, 3.9, az + j * 0.66], [ax + 4.0, 3.9, az + j * 0.66], 0.025, CH); K.rod([ax + 3.9, 0.3, az + j * 0.6], [ax + 3.9, 3.9, az + j * 0.6], 0.05, 0xe4e0d4); K.rod([ax + 2.9, 0.3, az + j * 0.6], [ax + 2.9, 3.9, az + j * 0.6], 0.04, 0xe4e0d4); } K.box(1.1, 0.06, 1.35, ax + 3.45, 2.95, az, 0x9aa2a4); K.box(4.2, 0.14, 1.0, ax + 2, 0.36, az, TL); for (i = 0; i < 4; i++) { K.cyl(0.22, 0.22, 0.14, ax + (i < 2 ? 0.4 : 3.5), 0.32, az + (i % 2 ? 0.6 : -0.6), DK, Math.PI / 2, 0, 16); }
+            /* the windsock: a striped sleeve filling to the north-east */
+            for (i = 0; i < 6; i++) { K.cyl(0.42 - i * 0.045, 0.375 - i * 0.045, 0.62, -1880, 6.95 - i * i * 0.022, -149.6 + i * 0.6, i % 2 ? 0xf0e8d8 : 0xd8602a, -Math.PI / 2 + i * 0.03, 0, 16); } K.ring(0.43, 0.025, -1880, 6.95, -149.95, DK, 0, 0);
+            /* the flag by the drive, a bus sign and its bench */
+            K.cyl(0.07, 0.1, 11, -1735, 5.5, -163, 0xe8e4da, 0, 0, 14); K.add(new THREE.SphereGeometry(0.14, 12, 8), 0xc8a050, -1735, 11.1, -163); K.cyl(1.3, 1.4, 0.3, -1735, 0.15, -163, 0xb8b0a0, 0, 0, 24);
+            for (i = 0; i < 7; i++) { K.box(2.6, 0.2, 0.02, -1733.65, 9.3 + i * 0.2, -163, i % 2 ? 0xf0ece0 : 0xa82a2a); } K.box(1.1, 0.82, 0.03, -1734.4, 10.2, -163, 0x26345a);
+        });
+        S.push([-1749.2, -1739.6, -191.2, -189.8, 1.4]); S.push([-1792.2, -1788, -204.8, -203.2, 3]); [[-1753.4, 1], [-1766.6, 1]].forEach(function (q) { S.push([q[0] - 0.1, q[0] + 0.1, -187, -186.7, 3]); }); S.push([-1735.4, -1734.6, -163.4, -162.6, 4]);
+        this._wood = 'woodgrain'; this._weld(g, S, false); this._wood = null;
+        /* the glass: dark by day, lit from inside after sunset */
+        gl.traverse(function (o) { o.updateMatrixWorld(true); }); var cab = City._kit(gl); cab.box(8.62, 2.3, 8.62, T[0] + 8, 12.28, T[1], GL);
+        Tex._noAuto = true; var gm = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: 0xffd48a, emissiveIntensity: 0 }); Tex._noAuto = false;
+        var m = SV.util.mergeGroup(gl, gm); m.castShadow = false; m.geometry.computeBoundingBox(); m.onBeforeRender = function () { var d = World.sun && World.sun.position.y > 0 ? Math.min(1, World.sun.intensity) : 0; gm.emissiveIntensity = 0.62 * (1 - d); }; World.scene.add(gl); World.detail.push(m);
+        var sg = function (L, x, y, z, yaw, w, h, fg, bg) { self.sign(L, { x: x, y: y, z: z, yaw: yaw, w: w, h: h, fg: fg, bg: bg, edge: fg, noBack: true, day: 0.7 }); };
+        sg(['HALCYON MUNICIPAL AIRPORT'], T[0], 4.02, T[1] + 7.2, 0, 12, 0.62, '#f4ecd4', '#1e3a48'); sg(['GATE 1'], T[0] + 5.2, 3.35, T[1] - 7.25, Math.PI, 1.6, 0.42, '#f4ecd4', '#8a2622'); sg(['GATE 2'], T[0] - 16.6, 3.35, T[1] - 7.25, Math.PI, 1.6, 0.42, '#f4ecd4', '#1e4656'); sg(['TICKETS \u00b7 AIR FREIGHT'], T[0] + 20.22, 3.62, T[1] + 3.6, Math.PI / 2, 4.2, 0.5, '#f4ecd4', '#8a2622');
+        ['HALCYON FLYING CLUB', 'GULF CROP DUSTING CO.', 'AIR MAIL \u00b7 HANGAR 3'].forEach(function (t, n) { sg([t], -1770 - n * 40, 8.1, -289.78, 0, 8.6, 0.95, '#f2e6c8', ['#1e3a48', '#6a2a1e', '#26345a'][n]); });
+        [[-1726.2, -169, 0, 'BRENNER SIX', 0x3a5a6a], [-1719, -169, 0, 'HALSTEAD WAGON', 0x8a7a5a], [-1711.8, -169, Math.PI, 'CORWIN DELUXE', 0x5a2a2e], [-1722.6, -183, Math.PI, 'MARCHETTI COUPE', 0xc8b890], [-1708.2, -183, 0, 'BRENNER CAB', 0xd8b030]].forEach(function (c) { self._carAt(c[0], c[1], c[2], c[3], c[4]); });
+        this.group(T[0] + 3, T[1] - 10, 4, 1.5, [7, 21], 'talk'); this.group(T[0] - 12, T[1] - 11, 3, 1.2, [8, 20], 'stand'); this.group(T[0] - 2, T[1] + 11, 3, 1.3, [7, 21], 'talk'); this.group(-1808, -285, 2, 0.9, [7, 18], 'talk');
+    },
+    _oddEnds384: function () {
+        var self = this, g = new THREE.Group(), s = new THREE.Group(), K = City._kit(s), S = [], i, j, CO = 0xd06a4c, TE = 0x2f7480, CR = 0xe2dac4; g.add(s);
+        /* the bathhouse behind the pavilion: boarded, eight changing cabins to the sea, men and women at the ends */
+        var X = -20, Z = 408; K.box(16.12, 2.96, 4.12, X, 1.5, Z, CR); for (i = 0; i <= 40; i++) { K.box(0.05, 2.9, 0.05, X - 8 + i * 0.4, 1.5, Z + 2.08, 0xcac0a6); K.box(0.05, 2.9, 0.05, X - 8 + i * 0.4, 1.5, Z - 2.08, 0xcac0a6); }
+        K.box(17.4, 0.16, 5.6, X, 3.12, Z + 0.1, TE); K.box(17.5, 0.12, 5.7, X, 3.02, Z + 0.1, 0xf0ebe0); K.box(16.6, 0.12, 1.5, X, 0.1, Z + 2.8, 0x8a7458);
+        for (i = 0; i < 8; i++) { var x = X - 7 + i * 2, c = i % 2 ? CO : TE; K.box(1.16, 2.24, 0.06, x, 1.24, Z + 2.09, 0xf0ebe0); K.box(0.96, 2.04, 0.1, x, 1.2, Z + 2.1, c); for (j = 0; j < 7; j++) { K.box(0.74, 0.035, 0.05, x, 1.5 + j * 0.09, Z + 2.17, Actor._shade(c, 1.18), 0.5); } K.cyl(0.03, 0.03, 0.06, x + 0.38, 1.15, Z + 2.18, 0xc8a050, Math.PI / 2, 0, 10); K.cyl(0.11, 0.11, 0.03, x, 2.5, Z + 2.13, 0xf4eeda, Math.PI / 2, 0, 18); }
+        for (i = -1; i < 2; i += 2) { K.box(0.08, 2.24, 1.2, X + i * 8.08, 1.24, Z, 0xf0ebe0); K.box(0.1, 2.04, 1.0, X + i * 8.1, 1.2, Z, i < 0 ? TE : CO); K.cyl(0.035, 0.035, 2.5, X + i * 8.7, 1.25, Z + 1.6, 0x9aa2a4, 0, 0, 10); K.rod([X + i * 8.7, 2.45, Z + 1.6], [X + i * 9.15, 2.4, Z + 1.6], 0.03, 0x9aa2a4); K.cyl(0.04, 0.1, 0.1, X + i * 9.15, 2.34, Z + 1.6, 0x9aa2a4, 0, 0, 14); K.box(1.3, 0.06, 1.3, X + i * 9.1, 0.06, Z + 1.6, 0x9a8a70); }
+        for (i = 0; i < 2; i++) { var bx = X - 4 + i * 8; for (j = 0; j < 4; j++) { K.box(2.4, 0.05, 0.1, bx, 0.6, Z + 3.0 + j * 0.13, 0x9a7048); } K.box(0.08, 0.44, 0.45, bx - 1, 0.36, Z + 3.2, 0xf0ebe0); K.box(0.08, 0.44, 0.45, bx + 1, 0.36, Z + 3.2, 0xf0ebe0); }
+        ['MEN', 'WOMEN'].forEach(function (t, n) { self.sign([t], { x: X + (n ? 8.17 : -8.17), y: 2.62, z: Z, yaw: n ? Math.PI / 2 : -Math.PI / 2, w: 1.3, h: 0.34, fg: '#f4ecd4', bg: n ? '#a8442c' : '#1f5a66', edge: '#f4ecd4', noBack: true }); });
+        /* where Beach Road runs out: room to turn, posts, a bench for the sunset */
+        var E = [-6906, 169.4]; this.cyl(12.6, 0.12, E[0], 0, E[1], 0xb0a898, 40, 'concrete', false); this.cyl(11.2, 0.137, E[0], 0, E[1], 0x4a4b4e, 40, 'asphalt', false);
+        for (i = 0; i < 15; i++) { var a = Math.PI * 0.62 + i / 14 * Math.PI * 0.86, px = E[0] + Math.cos(a) * 13.4, pz = E[1] + Math.sin(a) * 13.4; K.cyl(0.13, 0.14, 0.95, px, 0.47, pz, 0xe8e2d0, 0, 0, 12); K.cyl(0.135, 0.135, 0.16, px, 0.8, pz, 0xa83a2c, 0, 0, 12); if (i) { var b = a - Math.PI * 0.86 / 14; K.rod([E[0] + Math.cos(b) * 13.4, 0.62, E[1] + Math.sin(b) * 13.4], [px, 0.62, pz], 0.02, 0x8a8270); } S.push([px - 0.14, px + 0.14, pz - 0.14, pz + 0.14, 0.95]); }
+        for (j = 0; j < 4; j++) { K.box(0.1, 0.05, 2.2, E[0] - 16 - j * 0.12, 0.46, E[1] - 3, 0x7a5232); } K.box(0.04, 0.3, 2.2, E[0] - 15.8, 0.76, E[1] - 3, 0x7a5232); K.box(0.4, 0.44, 0.08, E[0] - 16.2, 0.22, E[1] - 3.9, 0x3a3e40); K.box(0.4, 0.44, 0.08, E[0] - 16.2, 0.22, E[1] - 2.1, 0x3a3e40);
+        K.cyl(0.3, 0.26, 0.8, E[0] - 15.6, 0.4, E[1] + 1.2, 0x5a6a70, 0, 0, 18); K.box(0.12, 2.6, 0.12, E[0] - 13.6, 1.3, E[1] + 3.2, 0x6a4a2c); K.box(0.12, 2.6, 0.12, E[0] - 13.6, 1.3, E[1] + 6.2, 0x6a4a2c);
+        this.sign(['SAN LUIS PASS', 'END OF THE ROAD \u00b7 NO SWIMMING'], { x: E[0] - 13.5, y: 2.1, z: E[1] + 4.7, yaw: Math.PI / 2, w: 3.4, h: 1.0, fg: '#f2e6c8', fg2: '#f0c890', bg: '#2a4a52', day: 0.7 });
+        this._wood = 'woodgrain'; this._weld(g, S, false); this._wood = null;
+    },
     _donGarden: function () {
         var g = new THREE.Group(), K = City._kit(g), S = [], Y = 0.16, X = 288, seed = 41, i, j, k, q, a, c, x, z;
         var rnd = function () { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; };
@@ -39730,7 +39821,7 @@ var Landmarks = {
         for (i = 0; i < n; i++) {
             col.setRGB(c.getX(i), c.getY(i), c.getZ(i)); col.getHSL(h);
             a[i] = (h.h > 0.18 && h.h < 0.45 && h.s > 0.14 && h.l < 0.5) ? L.leaf
-                 : (h.h > 0.03 && h.h < 0.13 && h.s > 0.18 && h.l < 0.42) ? (this._wood ? L[this._wood] : L.bark)
+                 : (h.h > 0.03 && h.h < 0.13 && h.s > 0.18 && h.l < 0.42) ? L[this._wood || 'woodgrain']
                  : (this._wood && h.s < 0.12 && h.l > 0.88) ? L.canvas
                  : (h.s < 0.12) ? (h.l < 0.3 ? L.metal : L.concrete) : L.grime;
         }
@@ -41653,7 +41744,7 @@ var Landmarks = {
         var X = -20, Z = 399;
         this.deco(24, 0.35, 12, X, 4.2, Z, 0x2e5a4a);
         this.deco(26, 0.25, 14, X, 4.0, Z, 0xf0ebe0);
-        for (k = 0; k < 5; k++) { this.box(0.35, 4, 0.35, X - 11.5 + k * 5.75, 0, Z - 5.5, 0xf0ebe0, { surface: 'wood' }); this.box(0.35, 4, 0.35, X - 11.5 + k * 5.75, 0, Z + 5.5, 0xf0ebe0, { surface: 'wood' }); }
+        for (k = 0; k < 5; k++) { this.box(0.35, 4, 0.35, X - 11.5 + k * 5.75, 0, Z - 5.5, 0xf0ebe0, { surface: 'wood' }); this.box(0.35, 4, 0.35, X - 11.5 + k * 5.75 + (k === 2 ? 1.4 : 0), 0, Z + 5.5, 0xf0ebe0, { surface: 'wood' }); }
         this.box(16, 3, 4, X, 0, Z + 9, 0xe8dcc0, { surface: 'wood' });
         this.sign(['BATHHOUSE · LOCKERS 5¢'], { x: X, y: 2.5, z: Z + 6.95, yaw: Math.PI, w: 6, h: 0.8, fg: '#2e5a4a', bg: '#f0ebe0', edge: '#2e5a4a', noBack: true });
         this.box(4, 1.05, 3, X + 16, 0, Z - 3, 0xd8543a, { surface: 'wood' });
@@ -66938,7 +67029,7 @@ var Rackets = {
     BOOKS: [
         { id: 'harbor', name: 'THE HARBOR BOOK', at: [40, 0] },
         { id: 'broadway', name: 'THE BROADWAY BOOK', at: [20, 200] },
-        { id: 'strand', name: 'THE STRAND BOOK', at: [-180, 120] },
+        { id: 'strand', name: 'THE STRAND BOOK', at: [-180, 126] },
         { id: 'east', name: 'THE EAST BOOK', at: [320, 120] }
     ],
     PAY: { jeweler: 150, funeral: 120, poolhall: 110, socialclub: 120, pawn: 100, radiotv: 90, menswear: 90, tailor: 80, hatter: 70,
