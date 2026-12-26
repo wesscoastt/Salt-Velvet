@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SALT AND VELVET (ALPHA 2) — Port Halcyon, 1959</title>
+<title>SALT AND VELVET (ALPHA 3) — Port Halcyon, 1959</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1172,7 +1172,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
 </head>
 <body>
 <div id="loader"><div class="ld-t">SALT</div><div class="ld-a">&amp;</div><div class="ld-t">VELVET</div>
-<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">ALPHA 2 &middot; BUILD 377</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
+<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">ALPHA 3 &middot; BUILD 378</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
 <script data-quip>(function(){var T=["The Port Authority reminds you: what falls in the harbor stays in the harbor.","Shrimp boats don’t check papers. Neither do the shrimp.","The Bolivar ferry is free. Getting off it is negotiable.","Every cop on this island has a price. Most of them have two.","Mass is at ten. The Don notices who is late.","The Santa Fe will take you to the mainland. Nobody promised to bring you back.","Hurricane season runs June to November. So does everything else.","If the radio says it is quiet on the waterfront, it isn’t.","Never order the fish at a place called the Dead Mullet.","Never trust a man in a clean hat at a cattle auction.","The Chamber of Commerce would like to remind visitors that gambling is illegal in Texas. Good luck at the tables."];var e=document.getElementById('ldQuip');if(e){e.textContent=T[Math.floor(Math.random()*T.length)];}})();</script>
 <canvas id="gl"></canvas>
 
@@ -1320,7 +1320,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
       <span><b>ENTER</b> OR <b>CLICK</b> &nbsp;SELECT</span>
       <span><b>&#8593; &#8595;</b> &nbsp;MOVE</span>
     </div>
-    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">ALPHA 2 &middot; BUILD 377</div>
+    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">ALPHA 3 &middot; BUILD 378</div>
     <div id="tapToStart" class="on">&#9834; &nbsp;CLICK ANYWHERE FOR SOUND</div>
   </div>
   <div class="btn" id="startBtn" style="display:none">Begin</div>
@@ -3563,6 +3563,25 @@ class KyndAvatar {
   }
 
           buildProps()       {
+    const KEEP = ['cup', 'cig', 'cigar'], first = !KyndAvatar._propKit;
+    if (first) {
+      this.buildAllProps();
+      KyndAvatar._propKit = {};
+      for (const [k, o] of [...this.props]) {
+        if (KEEP.includes(k)) KyndAvatar._propKit[k] = o.clone();
+        if (o.parent) o.parent.remove(o);
+        this.props.delete(k);
+      }
+    }
+    for (const k of KEEP) {
+      const o = KyndAvatar._propKit[k].clone();
+      o.visible = false;
+      this.handR.add(o);
+      this.props.set(k, o);
+    }
+  }
+
+          buildAllProps()       {
     const bowl = new THREE.Group();
     const b = new THREE.Mesh(new THREE.SphereGeometry(0.08, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2), mat(COLORS.lightOak, { detail: 'wood' }));
     b.rotation.x = Math.PI;
@@ -12649,7 +12668,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v377';
+SV.BUILDNO = 'v378';
 
 /* v377: once a model is on the graphics card, the copy kept in main memory is only needed by code that reads
    it again. Walls keep their positions (bullets are traced against them); hats, heads and cars keep everything. */
@@ -12671,12 +12690,105 @@ SV.mem = {
             if (!g.boundingSphere) { g.computeBoundingSphere(); } if (!g.boundingBox) { g.computeBoundingBox(); }
             for (k in g.attributes) { if (k !== 'position' || !hit.has(m)) { this.drop(g.attributes[k]); } }
         }
+        this.fittings();
         /* if the graphics driver resets, those copies are not there to send again: save, and load afresh */
         var cv = Game.renderer && Game.renderer.domElement;
         if (cv) { cv.addEventListener('webglcontextrestored', function () { try { SV.Save.save(); } catch (e) { } window.location.reload(); }); }
     }
 };
-SV.STAGE = 'ALPHA 2 \u00b7 BUILD 377';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
+
+/* v378: models were kept as loose triangles, every shared corner stored up to six times over. weld() keeps one of
+   each identical corner and a list of which corners each triangle uses: same triangles, same order, a third of the
+   memory. intern() lets models that are exact copies of one another share the same data. */
+SV.mem.weld = function (g) {
+    var A = [], k, a, N, i, j, c, h, s, q, L;
+    if (!g || g.index || !g.attributes.position || Object.keys(g.morphAttributes || {}).length) { return false; }
+    N = g.attributes.position.count; if (N < 12 || N % 3) { return false; }
+    for (k in g.attributes) {
+        a = g.attributes[k];
+        if (a.isInterleavedBufferAttribute || a.isInstancedBufferAttribute || a.version > 0 || !a.array || a.count !== N || a.array.length !== N * a.itemSize || a.array.BYTES_PER_ELEMENT === 8) { return false; }
+        A.push([a.array.constructor === Float32Array ? new Uint32Array(a.array.buffer, a.array.byteOffset, a.array.length) : a.array, a.itemSize, a]);
+    }
+    var t0 = performance.now(), size = 64; while (size < N * 1.4) { size *= 2; }
+    var T = this._tab && this._tab.length >= size ? this._tab : (this._tab = new Int32Array(size)), mask = size - 1, U = 0;
+    if (!this._scr || this._scr[0].length < N) { this._scr = [0, 0, 0, 0].map(function () { return new Int32Array(Math.max(N, 65536)); }); }
+    var H = this._scr[0], H2 = this._scr[1], map = this._scr[2], first = this._scr[3], self = this, F = function (L) { return self._loops(L); };
+    T.fill(-1, 0, size); H.fill(0, 0, N); H2.fill(0, 0, N);
+    /* one kind of data at a time, each with its own copy of the loop: mixed, the browser runs it ten times slower */
+    for (q = 0; q < A.length; q++) { F(A[q][0]).mix(A[q][0], A[q][1], N, H, H2); }
+    U = this._find(H, H2, N, T, mask, map, first);
+    /* two different corners with one hash: leave this model alone rather than bend it */
+    for (q = 0; q < A.length; q++) { if (!F(A[q][0]).check(A[q][0], A[q][1], N, map, first)) { return false; } }
+    if (U > N * 0.8) { return false; }
+    g.dispose();   /* anything already on the card for it */
+    for (q = 0; q < A.length; q++) {
+        a = A[q][2]; s = a.itemSize; L = a.array; var O = new L.constructor(U * s);
+        for (i = 0; i < U; i++) { h = first[i] * s; for (c = 0; c < s; c++) { O[i * s + c] = L[h + c]; } }
+        /* a new attribute, never the old one changed: another model may be using it */
+        L = new THREE.BufferAttribute(O, s, a.normalized); L.name = a.name; L._keep = a._keep; g.setAttribute(a.name && g.attributes[a.name] === a ? a.name : Object.keys(g.attributes).filter(function (n) { return g.attributes[n] === a; })[0], L);
+    }
+    g.setIndex(new THREE.BufferAttribute(U > 65535 ? new Uint32Array(map.subarray(0, N)) : new Uint16Array(map.subarray(0, N)), 1));
+    g._welded = true;
+    this.cut = (this.cut || 0) + N - U; this.ms = (this.ms || 0) + performance.now() - t0;
+    return true;
+};
+SV.mem._find = function (H, H2, N, T, mask, map, first) {
+    var i, c, d, h, j, f, U = 0;
+    for (i = 0; i < N; i++) {
+        c = H[i]; d = H2[i]; h = c & mask; j = T[h];
+        while (j >= 0) { f = first[j]; if (H[f] === c && H2[f] === d) { break; } h = (h + 1) & mask; j = T[h]; }
+        if (j < 0) { T[h] = U; first[U] = i; map[i] = U; U++; } else { map[i] = j; }
+    }
+    return U;
+};
+SV.mem._loops = function (L) {
+    var n = L.constructor.name, C = this._made = this._made || {};
+    return C[n] || (C[n] = {
+        mix: new Function('L', 's', 'N', 'H', 'H2', 'var i, c = 0, h, g, k, v; for (i = 0; i < N; i++) { h = H[i]; g = H2[i]; for (k = 0; k < s; k++) { v = L[c++] | 0; h = Math.imul(h ^ v, 0x9E3779B1); h ^= h >>> 15; g = Math.imul(g + v | 0, 0x85EBCA6B); g ^= g >>> 13; } H[i] = h; H2[i] = g; } /*' + n + '*/'),
+        check: new Function('L', 's', 'N', 'map', 'first', 'var i, a, b, k; for (i = 0; i < N; i++) { a = i * s; b = first[map[i]] * s; for (k = 0; k < s; k++) { if (L[a + k] !== L[b + k]) { return false; } } } return true; /*' + n + '*/')
+    });
+};
+SV.mem._pool = {};
+SV.mem._same = function (a, tag) {
+    var A = a.array, n = A.length, i, key, P, j, B, h = [n], h2 = [0];
+    var V = A.constructor === Float32Array ? new Uint32Array(A.buffer, A.byteOffset, n) : A;
+    this._loops(V).mix(V, n, 1, h, h2); h = h[0];
+    key = tag + A.constructor.name + a.itemSize + a.normalized + n + ':' + h; P = this._pool[key] = this._pool[key] || [];
+    for (j = 0; j < P.length; j++) {
+        B = P[j].array; if (P[j] === a) { return a; } if (B.length !== n || P[j].version > 0) { continue; }
+        for (i = 0; i < n && A[i] === B[i]; i++) { }
+        if (i === n) { this.shared = (this.shared || 0) + A.byteLength; return P[j]; }
+    }
+    P.push(a); return a;
+};
+SV.mem.intern = function (g) {
+    var k, n = false, a;
+    if (!g || !g._welded || g._interned) { return; } g._interned = true;
+    for (k in g.attributes) { a = this._same(g.attributes[k], 'a'); if (a !== g.attributes[k]) { g.attributes[k] = a; } }
+    g.index = this._same(g.index, 'i');
+    /* one of them going away must not take the others' data off the card */
+    g.dispose = function () { };
+};
+/* the furniture, fittings and everything else that was not merged into the town: a little each frame once play has begun */
+SV.mem.fittings = function () {
+    var D = new Set(World.detail.concat(World.baked || [])), seen = new Set(), Q = this._q = [];
+    World.scene.children.forEach(function (r) {
+        if (r.name === 'kynd' || D.has(r)) { return; }
+        r.traverse(function (o) {
+            var g = o.geometry;
+            if (!o.isMesh || o.isSkinnedMesh || o.isInstancedMesh || !g || g.index || !g.attributes.position || seen.has(g)) { return; }
+            seen.add(g); Q.push(g);
+        });
+    });
+    this._tab = this._scr = null;
+};
+SV.mem.tick = function () {
+    var Q = this._q, t0, g; if (!Q) { return; }
+    t0 = performance.now();
+    while (Q.length && performance.now() - t0 < 2.5) { g = Q.pop(); if (this.weld(g)) { this.intern(g); } }
+    if (!Q.length) { this._q = this._tab = this._scr = null; }
+};
+SV.STAGE = 'ALPHA 3 \u00b7 BUILD 378';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -15263,10 +15375,10 @@ var World = {
             var hz = null;
             if (g.vc && !vc && m.geometry.type === 'BoxGeometry' && typeof Tex !== 'undefined' && Tex.L && sz.y < 3.2 && Math.max(sz.x, sz.z) < 9 && Math.min(sz.x, sz.y, sz.z) > 0.25 &&
                 Tex.classify(surf, m.material.color, sz.x, sz.y, sz.z, ctr.x, ctr.z, ctr.y)[1] === Tex.L.leaf) {
-                var gp = m.geometry.parameters; hz = this._hedgeGeo(gp.width, gp.height, gp.depth, ctr.x * 0.37 + ctr.z * 0.61); if (hz.index) { hz = hz.toNonIndexed(); } this.hedgeCount = (this.hedgeCount || 0) + 1;
+                var gp = m.geometry.parameters; hz = this._hedgeGeo(gp.width, gp.height, gp.depth, ctr.x * 0.37 + ctr.z * 0.61); this.hedgeCount = (this.hedgeCount || 0) + 1;
             }
-            var sg = hz || m.geometry, cc = sg.attributes.color ? 1 : null;
-            g.nv += hz ? hz.attributes.position.count : (m.geometry.index ? m.geometry.index.count : m.geometry.attributes.position.count);
+            var sg = hz || m.geometry, cc = sg.attributes.color ? 1 : null; if (!sg.index) { SV.mem.weld(sg); }
+            g.nv += sg.attributes.position.count; g.ni = (g.ni || 0) + (sg.index ? sg.index.count : sg.attributes.position.count);
             if (!sg.attributes.uv) { g.uvAll = false; }
             if (!cc) { g.colAll = false; }
             var si = 0, kk = [0, 0];
@@ -15279,19 +15391,21 @@ var World = {
         }
         for (key in groups) {
             g = groups[key]; var NV = g.nv;
-            g.pos = new Float32Array(NV * 3); g.nor = new Int16Array(NV * 3);
-            if (g.vc) { g.col = new Uint8Array(NV * 3); g.tx = new Uint8Array(NV); g.sf = new Uint8Array(Math.ceil(NV / 3)); g.uv = null; }
+            g.pos = new Float32Array(NV * 3); g.nor = new Int8Array(NV * 4); g.ix = NV > 65535 ? new Uint32Array(g.ni) : new Uint16Array(g.ni); g.io = 0;
+            if (g.vc) { g.col = new Uint8Array(NV * 3); g.tx = new Uint8Array(NV); g.sf = new Uint8Array(Math.ceil(g.ni / 3)); g.uv = null; }
             else { g.uv = g.uvAll && NV ? new Float32Array(NV * 2) : null; g.col = g.colAll && NV ? new Float32Array(NV * 3) : null; }
         }
         var c8 = function (v) { v = Math.round(v * 255); return v < 0 ? 0 : (v > 255 ? 255 : v); };
         for (i = 0; i < recs.length; i++) {
             var R = recs[i]; m = R[0]; g = R[1]; vc = R[5];
-            src = R[2] || (m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone());
+            src = R[2] || m.geometry.clone();
             src.applyMatrix4(m.matrixWorld);
             var p = src.attributes.position.array, n = src.attributes.normal.array, u = src.attributes.uv ? src.attributes.uv.array : null;
             var nv = p.length / 3, o = g.off, o3 = o * 3, cc = src.attributes.color ? src.attributes.color.array : null, nx;
             g.pos.set(p, o3);
-            for (j = 0; j < nv * 3; j++) { nx = n[j]; g.nor[o3 + j] = Math.round((nx > 1 ? 1 : (nx < -1 ? -1 : nx)) * 32767); }
+            for (j = 0; j < nv * 3; j++) { nx = n[j]; g.nor[(o + ((j / 3) | 0)) * 4 + j % 3] = Math.round((nx > 1 ? 1 : (nx < -1 ? -1 : nx)) * 127); }
+            var I = src.index ? src.index.array : null, ic = I ? I.length : nv, io = g.io;
+            for (j = 0; j < ic; j++) { g.ix[io + j] = o + (I ? I[j] : j); }
             if (g.uv && u) { g.uv.set(u, o * 2); }
             if (g.vc) {
                 if (cc && vc) {
@@ -15301,10 +15415,10 @@ var World = {
                     c.copy(m.material.color); var cr = c8(c.r), cg = c8(c.g), cb = c8(c.b);
                     for (j = 0; j < nv; j++) { g.col[o3 + j * 3] = cr; g.col[o3 + j * 3 + 1] = cg; g.col[o3 + j * 3 + 2] = cb; }
                 }
-                for (j = 0; j < nv / 3; j++) { g.sf[o / 3 + j] = R[4]; }
+                for (j = 0; j < ic / 3; j++) { g.sf[io / 3 + j] = R[4]; }
                 for (j = 0; j < nv; j++) { g.tx[o + j] = Math.abs(n[j * 3 + 1]) > 0.7 ? R[3][0] : R[3][1]; }
             } else if (cc && g.col) { g.col.set(cc, o3); }
-            g.off += nv;
+            g.off += nv; g.io += ic;
             src.dispose();
             m.userData._bakedOut = true;
             m.geometry.dispose();
@@ -15328,7 +15442,7 @@ var World = {
             g = groups[key];
             var geo = new THREE.BufferGeometry();
             geo.setAttribute('position', new THREE.BufferAttribute(g.pos, 3));
-            geo.setAttribute('normal', new THREE.BufferAttribute(g.nor, 3, true));
+            geo.setAttribute('normal', new THREE.BufferAttribute(g.nor, 4, true)); geo.setIndex(new THREE.BufferAttribute(g.ix, 1));
             if (g.uv) { geo.setAttribute('uv', new THREE.BufferAttribute(g.uv, 2)); }
             if (g.col) { geo.setAttribute('color', new THREE.BufferAttribute(g.col, 3, !!g.vc)); }
             if (g.vc) { geo.setAttribute('aTex', new THREE.BufferAttribute(g.tx, 1)); }
@@ -19088,6 +19202,25 @@ var City = {
     /* v358: a house - front door, back door, sash windows on every bay, shutters on show */
     SHUTTERS: [0x2f4a3a, 0x2a2e33, 0x34485e, 0x6a2a24, 0xece6d6, 0x4a5a3a],
     DOORS: [0x2f4a3a, 0x6a2a22, 0x2a3448, 0x5a3a24, 0xe8e2d4, 0x3a3a36],
+    BARE: [[-921, -64], [-903, 265], [-903, 302], [-857, 330], [-1210, -1620]],
+    _bareFront: function (x, z) { return this.BARE.some(function (b) { return Math.abs(b[0] - x) < 3 && Math.abs(b[1] - z) < 3; }); },
+    /* v378: [face normal x, z, the wall's own coordinate, sill height, width, height, places along it] */
+    BAREWALLS: [
+        [0, 1, -1779, 2.6, 1.3, 1.1, [-1211, -1206.5, -1202, -1197.5, -1191]], [1, 0, -1187, 2.6, 1.3, 1.1, [-1799, -1794.5, -1790, -1785.5]],
+        [0, 1, -1720, 1.6, 1.3, 1.5, [-918, -912.7, -907.3, -902]], [0, -1, -1736, 1.6, 1.3, 1.5, [-918, -912.7, -907.3, -902]],
+        [1, 0, -168, 1.3, 1.0, 1.5, [202.5, 206, 209.5]], [1, 0, -168, 4.5, 1.0, 1.4, [202.5, 206, 209.5]],
+        [0, -1, 200, 4.5, 1.0, 1.4, [-181, -177.5, -174, -170.5]], [0, -1, 200, 1.3, 1.0, 1.5, [-181, -177.5]]],
+    _bareWalls: function (grid, lit, dark) {
+        var gz = this.WIN_FRAME.glassZ, self = this;
+        this.BAREWALLS.forEach(function (B) {
+            B[6].forEach(function (u) {
+                var x = B[0] ? B[2] : u, z = B[0] ? u : B[2], fo = { solid: false, cast: false, hit: false, face: { nx: B[0], nz: B[1] } };
+                World.addBox(B[0] ? 0.02 : B[4], B[5], B[0] ? B[4] : 0.02, x + B[0] * gz, B[3], z + B[1] * gz, self._rand(0, 1) < 0.3 ? lit : dark, fo);
+                self._frame(B[4], B[5], x, B[3] + B[5] / 2, z, B[0], B[1]);
+            });
+        });
+        this._groundFloor({ ax: 'z', span: 16, off: 13, nx: 1, nz: 0 }, -910, 0, -1728, 4, grid);
+    },
     _houseWindows: function (J, grid, lit, dark) {
         var H = J.house, w = J.w, h = J.h, d = J.d, x = J.x, y = J.y, z = J.z, self = this;
         var hh = function (n) { return self._hh(x, z, 40 + n); };
@@ -19139,7 +19272,7 @@ var City = {
             F = faces[f];
             cols = Math.max(1, Math.min(6, Math.floor((F.span - 1.6) / 2.6)));
             var dU = F.kind === 'front' ? 0 : F.kind === 'back' ? F.span * 0.22 * (hh(4) < 0.5 ? 1 : -1) : null;
-            if (H.noFront && F.kind === 'front') { continue; }
+            if (H.noFront && F.kind === 'front') { if (this._bareFront(x, z)) { made += this._groundFloor(F, x, y, z, Math.max(1, Math.floor((F.span - 1.2) / this.WIN_BAY)), grid); } continue; }
             if (H.noDoor) { dU = null; }
             if (H.camp) { dU = F.kind === 'front' ? -w * 0.2 : null; }   /* the shack's builder hung its door there */
             else if (dU !== null && !(F.kind === 'back' && (F.span < 7 || (H.low && y > 1) || H.raised))) { door(F, dU); }
@@ -19165,6 +19298,7 @@ var City = {
         for (j = 0; j < jobs.length; j++) {
             made += this._windows(jobs[j], grid, lit, dark);
         }
+        this._bareWalls(grid, lit, dark);   /* v378 */
         /* the list stays: it is the city's building register, and the
            dressing pass after this uses it to keep trees out of houses */
         this.windowCount = made;
@@ -34446,7 +34580,16 @@ var Nightlife = {
             if (taken[key]) { return false; }
             taken[key] = 1; return true;
         }
-        var nSigns = 0, nNeon = 0;
+        var nSigns = 0, nNeon = 0, bands = {}, onBand = 0;
+        (World.manifest || []).forEach(function (m) {
+            if (Math.abs(m.h - 0.7) > 0.01 || Math.abs(Math.min(m.w, m.d) - 0.14) > 0.01 || m.y < 2.9 || m.y > 4.6) { return; }
+            var kx = Math.floor(m.x / 40) + ',' + Math.floor(m.z / 40); (bands[kx] = bands[kx] || []).push(m);
+        });
+        var bandAt = function (x, z) {
+            var a, b, L, q, m;
+            for (a = -1; a < 2; a++) { for (b = -1; b < 2; b++) { L = bands[(Math.floor(x / 40) + a) + ',' + (Math.floor(z / 40) + b)] || []; for (q = 0; q < L.length; q++) { m = L[q]; if (Math.abs(m.x - x) < m.w / 2 + 0.1 && Math.abs(m.z - z) < m.d / 2 + 0.1) { return m; } } } }
+            return null;
+        };
         for (i = 0; i < F.length; i++) {
             f = F[i];
             var d = City._districtNear((f.a0 + f.a1) / 2 * (f.ax === 'x' ? 1 : 0) + (f.ax === 'z' ? f.f : 0), f.ax === 'x' ? f.f : (f.a0 + f.a1) / 2);
@@ -34461,10 +34604,12 @@ var Nightlife = {
                 /* the painted board over the shop */
                 var si = Math.floor(rand() * Math.min(64, this.SHOPS.length)), cx = si % 4, cy = Math.floor(si / 4);
                 var uv = [cx * 0.25, 1 - (cy + 1) / 16, (cx + 1) * 0.25, 1 - cy / 16];
-                this._quad(SB, new V(px + nrm.x * 0.06, 3.75, pz + nrm.z * 0.06), r, up, 3.4, 0.85, uv);
+                var bnd = bandAt(px, pz);
+                if (bnd) { onBand++; this._quad(SB, new V((f.ax === 'x' ? px : bnd.x) + nrm.x * 0.085, bnd.y + 0.35, (f.ax === 'x' ? bnd.z : pz) + nrm.z * 0.085), r, up, 2.64, 0.66, uv); }
+                else { this._quad(SB, new V(px + nrm.x * 0.06, 3.75, pz + nrm.z * 0.06), r, up, 3.4, 0.85, uv); }
                 nSigns++;
                 /* its awning, sloping out over the pavement */
-                if (rand() < 0.75) {
+                if (rand() < 0.75 && !bnd) {
                     var ai = Math.floor(rand() * 4), av = [0, 1 - (ai + 1) / 4, 1, 1 - ai / 4];
                     var slope = new V(nrm.x * 1.45, -0.62, nrm.z * 1.45), sl = slope.length();
                     var aup = slope.clone().normalize().negate();
@@ -34495,7 +34640,7 @@ var Nightlife = {
         this._mesh(AB, this.awnMat).castShadow = World.quality === 'high';
         this._mesh(NB, this.neonMat);
         this.halo = this._mesh(HB, this.haloMat);
-        this.counts = { signs: nSigns, neon: nNeon, frontages: F.length };
+        this.counts = { onBand: onBand, signs: nSigns, neon: nNeon, frontages: F.length };
         /* the crowd pool */
         this.pool = [];
         for (i = 0; i < 26; i++) {
@@ -44478,6 +44623,11 @@ var KyndPeople = {
             K.hidden.push(o);
         });
         K.av = av;
+        if (SV.lazyHidden) {   /* v378: hidden things in the hand cost nothing until they are shown */
+            av.props.forEach(function (o) { SV.lazyHidden(o); });
+            [av.openBook, av.censor, av.chestCensor].forEach(function (o) { SV.lazyHidden(o); });
+            if (rig.gun) { SV.lazyHidden(rig.gun); rig.gun.traverse(function (o) { if (o !== rig.gun && !o.visible) { SV.lazyHidden(o); } }); }
+        }
         av.root.traverse(function (o) { if (o.isSkinnedMesh && SV.mem) { SV.mem.mark(o.geometry); } });   /* v377 */
         K.on = null;
         this.list.push(rig);
@@ -44957,8 +45107,9 @@ var CarModel = {
     build: function (p, L) {
         var ck = p + '|' + JSON.stringify(L), hit, k, out = {};
         this._built = this._built || {};
-        hit = this._built[ck] || (this._built[ck] = this._build0(p, L));
-        for (k in hit) { out[k] = hit[k] && hit[k].isBufferGeometry ? hit[k].clone() : hit[k]; }
+        hit = this._built[ck];
+        if (!hit) { hit = this._built[ck] = this._build0(p, L); for (k in hit) { if (hit[k] && hit[k].isBufferGeometry && SV.mem.weld(hit[k])) { SV.mem.intern(hit[k]); } } }
+        for (k in hit) { out[k] = hit[k]; }   /* v378: shared, not cloned */
         return out;
     },
     _build0: function (p, L) {
@@ -69466,7 +69617,7 @@ var Game = {
             if (!this.started) { this._idleCamera(dt); if (typeof KyndPeople !== 'undefined') { KyndPeople.update(dt); } }   /* v181: menu bodies */
         }
 
-        if (!SV.mem.worldDone && Game.started) { SV.mem.world(); }   /* v377 */
+        if (!SV.mem.worldDone && Game.started) { SV.mem.world(); } else { SV.mem.tick(); }   /* v377 */
         World.liftForRender();
         Glare.draw(this.renderer, this.scene, this.camera);
         if (typeof Trailer !== 'undefined' && Trailer.playing) { Trailer.frame(); }   /* v368 */
