@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SALT AND VELVET (BETA 2) — Port Halcyon, 1959</title>
+<title>SALT AND VELVET (BETA 3) — Port Halcyon, 1959</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1172,7 +1172,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
 </head>
 <body>
 <div id="loader"><div class="ld-t">SALT</div><div class="ld-a">&amp;</div><div class="ld-t">VELVET</div>
-<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">BETA 2 &middot; BUILD 386</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
+<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">BETA 3 &middot; BUILD 387</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
 <script data-quip>(function(){var T=["The Port Authority reminds you: what falls in the harbor stays in the harbor.","Shrimp boats don’t check papers. Neither do the shrimp.","The Bolivar ferry is free. Getting off it is negotiable.","Every cop on this island has a price. Most of them have two.","Mass is at ten. The Don notices who is late.","The Santa Fe will take you to the mainland. Nobody promised to bring you back.","Hurricane season runs June to November. So does everything else.","If the radio says it is quiet on the waterfront, it isn’t.","Never order the fish at a place called the Dead Mullet.","Never trust a man in a clean hat at a cattle auction.","The Chamber of Commerce would like to remind visitors that gambling is illegal in Texas. Good luck at the tables."];var e=document.getElementById('ldQuip');if(e){e.textContent=T[Math.floor(Math.random()*T.length)];}})();</script>
 <canvas id="gl"></canvas>
 
@@ -1320,7 +1320,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
       <span><b>ENTER</b> OR <b>CLICK</b> &nbsp;SELECT</span>
       <span><b>&#8593; &#8595;</b> &nbsp;MOVE</span>
     </div>
-    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">BETA 2 &middot; BUILD 386</div>
+    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">BETA 3 &middot; BUILD 387</div>
     <div id="tapToStart" class="on">&#9834; &nbsp;CLICK ANYWHERE FOR SOUND</div>
   </div>
   <div class="btn" id="startBtn" style="display:none">Begin</div>
@@ -12703,7 +12703,28 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v386';
+SV.BUILDNO = 'v387';
+
+/* v387: lettering stays on its board. Words drawn wider than the picture they are on are set condensed, as a sign
+   painter would; anything on the page itself (maps, menus) is left alone. SIGNCUT keeps a list for the checks. */
+(function () {
+    var P = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype; if (!P || !P.getTransform) { return; }
+    var L = window.SIGNCUT = [];
+    ['fillText', 'strokeText'].forEach(function (n) {
+        var old = P[n];
+        P[n] = function (t, x, y, mw) {
+            var c = this.canvas;
+            if (mw === undefined && c && !c.isConnected && String(t).length > 1) {
+                var m = this.getTransform(), a = m.a, W = c.width, X = m.a * x + m.e, al = this.textAlign, pad = Math.max(3, W * 0.035), room;
+                if (a > 0 && Math.abs(m.b) < 1e-4 && Math.abs(m.c) < 1e-4) {
+                    room = al === 'center' ? 2 * Math.min(X, W - X) - pad * 2 : al === 'right' || al === 'end' ? X - pad : W - X - pad;
+                    if (room > 24) { var w = this.measureText(t).width * a; if (w > room) { if (L.length < 400 && n === 'fillText') { L.push([String(t), +(room / w).toFixed(2), W]); } return old.call(this, t, x, y, room / a); } }
+                }
+            }
+            return mw === undefined ? old.call(this, t, x, y) : old.call(this, t, x, y, mw);
+        };
+    });
+})();
 
 /* v377: once a model is on the graphics card, the copy kept in main memory is only needed by code that reads
    it again. Walls keep their positions (bullets are traced against them); hats, heads and cars keep everything. */
@@ -12948,7 +12969,7 @@ SV.mem.tick = function () {
     while (Q.length && performance.now() - t0 < 2.5) { g = Q.pop(); if (!g._car) { this.bytes(g); } if (this.weld(g)) { this.intern(g); } }
     if (!Q.length) { this._q = this._tab = this._scr = null; }
 };
-SV.STAGE = 'BETA 2 \u00b7 BUILD 386';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
+SV.STAGE = 'BETA 3 \u00b7 BUILD 387';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -15061,7 +15082,7 @@ var Tex = {
                     '   }\n' +
                     '   /* v250: the fields across the bay (rice country): plowed rows and stubble run one way per field, a grass verge\n' +
                     '      round each one; a teal-tinted field is a flooded rice paddy - dark water between rows of green shoots */\n' +
-                    '   if (li == 10 && an.y > 0.7 && vTxW.y < 0.05 && vTxW.z < -1250.0) {\n' +
+                    '   if (li == 10 && an.y > 0.7 && vTxW.y < 0.058 && vTxW.z < -1250.0) {\n' +
                     '     vec2 cl = (vTxW.xz - vec2(-1654.0, -1324.0)) / vec2(132.0, 92.0); vec2 cid = floor(cl); vec2 cf = fract(cl);\n' +
                     '     float hs = fract(sin(dot(cid, vec2(12.9898, 78.233))) * 43758.5453);\n' +
                     '     float ang = (hs < 0.5 ? 0.0 : 1.5708) + (hs - 0.5) * 0.12;\n' +
@@ -19604,10 +19625,18 @@ var City = {
         put(1.7, 0.15, 0.6, 0, y, 0.3, stone);
         if (h < 0.6) { put(0.14, 0.28, 0.14, 0.92, y + 1.95, 0.1, this._mat(0x2a2620)); put(0.1, 0.18, 0.1, 0.92, y + 1.99, 0.11, this._winLit || brass); }
     },
+    _dropOldFront: function (F, x, z) {
+        var L = this._oldFronts || [], i, o, pull = function (A, v) { var k = A.lastIndexOf(v); if (k >= 0) { A.splice(k, 1); } };
+        for (i = L.length - 1; i >= 0; i--) {
+            o = L[i]; if (Math.abs(o.z - (z + F.off)) > 0.3 || Math.abs(o.x - x) > F.span / 2) { continue; }
+            World.scene.remove(o.m); o.m.geometry.dispose(); pull(World._static, o.m); pull(World.hitMeshes, o.m); pull(World.manifest, o.man); pull(World.staticSpecs, o.sp); L.splice(i, 1); this.oldFrontsGone = (this.oldFrontsGone || 0) + 1;
+        }
+    },
     _groundFloor: function (F, x, y, z, cols, grid) {
         var d = this._districtNear(x, z);
         var shop = d && this.SHOP_STYLES[d.style];
         var bay = F.span / cols, c, t, wx, wz, n = 0;
+        if (shop && F.ax === 'x') { this._dropOldFront(F, x, z); }
         var fo = { solid: false, cast: false, hit: false, face: { nx: F.nx, nz: F.nz } };
         var glass = this._shopGlass || (this._shopGlass = this._mat(0x3d5561));
         this._winReflect(glass, 0.7);   /* v223: window glass */
@@ -22642,7 +22671,7 @@ var City = {
             B(qw + 0.3, 0.18, 2.6, 0, 2.85, fn + 1.25, m(L.roof));
             B(1.3, 0.18, 0.5, 0, 0, fn + 2.55, m(0xb0a898));
             B(1.2, 2.2, 0.1, 0, 0.35, fn + 0.05, m(this._hh(cx, cz, 23) < 0.5 ? 0x2a4a3a : 0x7a2a22));
-            if (this._hh(cx, cz, 24) < 0.45) { B(along * 0.36, 0.9, 0.08, -along * 0.3, 0, fn + lawn - 0.3, m(0xf2efe6)); B(along * 0.36, 0.9, 0.08, along * 0.3, 0, fn + lawn - 0.3, m(0xf2efe6)); }
+            if (this._hh(cx, cz, 24) < 0.45) { var pk; for (pk = -1; pk < 2; pk += 2) { var pA = P(pk * along * 0.12, fn + lawn - 0.3), pB = P(pk * along * 0.48, fn + lawn - 0.3); this._picketRun(pA[0], pA[1], pB[0], pB[1]); } }
         }
         this._lotGap = grand ? 5 + this._hh(cx, cz, 25) * 6 : 2.5 + this._hh(cx, cz, 25) * 3;
     },
@@ -23296,12 +23325,14 @@ var City = {
         return this._hh(px, pz, 21) < 0.5 ? wall : this._mat(this.COMM_PAINT[Math.floor(this._hh(px, pz, 22) * this.COMM_PAINT.length)]);
     },
     /* the street face of a shop: s = -1 faces north (-z), 1 faces south */
+    _picketRun: function (x0, z0, x1, z1) { var S = World.shift || { dx: 0, dz: 0 }; (this._picketRuns || (this._picketRuns = [])).push([Math.min(x0, x1) + S.dx, Math.min(z0, z1) + S.dz, Math.max(x0, x1) + S.dx, Math.max(z0, z1) + S.dz]); },
     _shopFront: function (px, h, pz, w, dp, s) {
         var m = this._mat.bind(this), o = { solid: false, cast: false };
         var fz = pz + s * dp / 2, k, r;
         /* plate glass and the door */
-        World.addBox(w * 0.78, 2.6, 0.1, px - w * 0.06, 0.45, fz + s * 0.06, m(0x3d5561), o);
-        World.addBox(1.2, 2.4, 0.12, px + w * 0.38, 0.3, fz + s * 0.08, m(0x4a3a2c), o);
+        var OF = this._oldFronts || (this._oldFronts = []), keep = function (q) { OF.push({ m: q, man: World.manifest[World.manifest.length - 1], sp: World.staticSpecs[World.staticSpecs.length - 1], x: q.position.x, z: q.position.z }); };
+        keep(World.addBox(w * 0.78, 2.6, 0.1, px - w * 0.06, 0.45, fz + s * 0.06, m(0x3d5561), o));
+        keep(World.addBox(1.2, 2.4, 0.12, px + w * 0.38, 0.3, fz + s * 0.08, m(0x4a3a2c), o));
         /* the awning: striped canvas on a frame, a scalloped valance at the front */
         if (this._hh(px, pz, 23) < 0.65) {
             var A = this.AWNING[Math.floor(this._hh(px, pz, 24) * this.AWNING.length)], n = Math.max(4, Math.round(w * 0.8 / 0.9));
@@ -23390,8 +23421,7 @@ var City = {
         /* the front yard: a white picket fence or a hedge, or neither */
         var yard = this._hh(px, pz, 10), lz = fz + s * 5.0;
         if (yard < 0.32) {
-            World.addBox(w * 0.36, 0.9, 0.08, px - w * 0.3, 0, lz, m(0xf2efe6), o);
-            World.addBox(w * 0.36, 0.9, 0.08, px + w * 0.3, 0, lz, m(0xf2efe6), o);
+            this._picketRun(px - w * 0.48, lz, px - w * 0.12, lz); this._picketRun(px + w * 0.12, lz, px + w * 0.48, lz);
         } else if (yard < 0.6 || grand) {
             World.addBox(w * 0.34, 1.0, 0.9, px - w * 0.31, 0, lz, m(0x3f5a30), o);
             World.addBox(w * 0.34, 1.0, 0.9, px + w * 0.31, 0, lz, m(0x3f5a30), o);
@@ -27210,7 +27240,7 @@ var Ocean = {
             for (r = 0; r < rows; r++) {
                 pos.push(P[i][0] + N[i][0] * R[r][0], (quay && r < 3) ? Math.min(R[r][1], QY[r]) : R[r][1], P[i][1] + N[i][1] * R[r][0]);
                 c.setHex(C[r]);
-                if (!beach && r < 2) { c.lerp(new THREE.Color(0x7a7560), 0.55); }
+                if (!beach && r < 3) { c.setHex([0x8c8674, 0x6e6a5c, 0x57564c][r]); }
                 if (quay && r < 3) { c.setHex(0x3f473f); }
                 col.push(c.r, c.g, c.b);
             }
@@ -27231,6 +27261,7 @@ var Ocean = {
         var nr = g.attributes.normal;
         for (i = 0; i < nr.count; i++) { if (nr.getY(i) < 0) { nr.setXYZ(i, -nr.getX(i), -nr.getY(i), -nr.getZ(i)); } }
         var m = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 4 }));
+        Tex.patch(m.material, Tex.L.sand, Tex.L.sand);
         m.userData.part = 'world'; m.userData.material = 'water';
         m.receiveShadow = true;
         World.scene.add(m);
@@ -34933,7 +34964,7 @@ var Nightlife = {
             var t = this.SHOPS[i], fs = t.length > 12 ? 26 : t.length > 8 ? 32 : 40;
             g.font = (i % 3 === 0 ? 'italic bold ' : 'bold ') + fs + 'px ' + (i % 2 ? 'Georgia, serif' : 'Oswald, Impact, sans-serif');
             g.textAlign = 'center'; g.textBaseline = 'middle';
-            g.fillText(t, x + 128, y + 34);
+            g.fillText(t, x + 128, y + 34, 222);
         }
         var t1 = new THREE.CanvasTexture(cv); t1.anisotropy = 4;
         /* neon blades: 16 of them, 64 x 256, letters stacked */
@@ -37307,7 +37338,7 @@ var Landmarks = {
     /* ================================================================ BUILD */
     build: function () {
         var names = ['_pleasurePier', '_flagship', '_seawallStrip', '_driveIn', '_beachSide', '_gulfQueen', '_downtown', '_trapani',
-                     '_waterfront', '_government', '_mainland', '_hospital', '_galveston', '_renames', '_hotelSigns', '_cadiz', '_market', '_donGarden', '_cinnamon', '_rooms381', '_landings', '_fishCamps', '_midIsland', '_westEnd', '_westDress', '_ranchland', '_shopFinish', '_airfield384', '_oddEnds384', '_roadsidePoles', '_crockettDress', '_farWestDress', '_verges', '_townClutter', '_boardSigns', '_cemeteryDress', '_plazaDress', '_pelican', '_eastEnd', '_bolivar', '_hickory', '_billboards', '_streetGrime', '_commons', '_estates', '_eastDress', '_harborYard', '_indDress', '_eastBeachDress', '_routeDress', '_pelicanDress', '_fieldFences'], i;
+                     '_waterfront', '_government', '_mainland', '_hospital', '_galveston', '_renames', '_hotelSigns', '_cadiz', '_market', '_donGarden', '_cinnamon', '_rooms381', '_landings', '_fishCamps', '_midIsland', '_westEnd', '_westDress', '_ranchland', '_shopFinish', '_airfield384', '_oddEnds384', '_roadsidePoles', '_crockettDress', '_farWestDress', '_verges', '_townClutter', '_boardSigns', '_cemeteryDress', '_plazaDress', '_pelican', '_eastEnd', '_bolivar', '_hickory', '_billboards', '_streetGrime', '_commons', '_estates', '_eastDress', '_harborYard', '_indDress', '_eastBeachDress', '_routeDress', '_pelicanDress', '_fieldFences', '_yardFences387'], i;
         for (i = 0; i < names.length; i++) {
             try { this[names[i]](); } catch (e) { if (window.console) { console.warn('landmarks ' + names[i], e); } }
         }
@@ -37801,7 +37832,7 @@ var Landmarks = {
                 var c = FC[Math.floor(hh(x, z, 31) * FC.length)];
                 if (c[1] !== 'pasture') { this.box(124, 0.03, 86, x, 0.02, z, c[0], { solid: false, cast: false, surface: c[1] }); }
                 /* a fence down one side, now and then */
-                if (hh(x, z, 32) < 0.35) { this.deco(124, 1.1, 0.12, x, 0, z - 44, 0x7a6a58); }
+                if (hh(x, z, 32) < 0.35) { (this._fieldRuns || (this._fieldRuns = [])).push([x - 62, z - 44, x + 62, z - 44]); }
             }
         }
         /* the farmsteads themselves */
@@ -39932,9 +39963,37 @@ var Landmarks = {
         for (k = 0; k <= n; k++) { K.box(0.09, h - (k % 2) * 0.05, 0.03, x0 + ux * L * k / n, h / 2, z0 + uz * L * k / n, hex, 0, ry, 0); }
         K.box(L, 0.07, 0.05, (x0 + x1) / 2, h * 0.3, (z0 + z1) / 2, hex, 0, ry, 0); K.box(L, 0.07, 0.05, (x0 + x1) / 2, h * 0.75, (z0 + z1) / 2, hex, 0, ry, 0);
     },
+    /* v387: every picket fence by the house fronts, slat by slat, and cedar posts with wire along the field edges */
+    _yardFences387: function () {
+        var R = City._picketRuns || [], cells = {}, i, k, r, c, n = 0, self = this, PC = [0xe2dccc, 0xe2dccc, 0xdcd8ca, 0xd8cfb4, 0x9aa892];
+        for (i = 0; i < R.length; i++) {
+            r = R[i]; for (c = 0, k = 0; k <= 8; k++) { var tx = r[0] + (r[2] - r[0]) * k / 8, tz = r[1] + (r[3] - r[1]) * k / 8; if (World.groundY(tx, tz) > 0.1 || Roads.onRoad(tx, tz)) { c++; } }
+            if (c > 1) { continue; }
+            k = Math.floor(r[0] / 110) + ',' + Math.floor(r[1] / 110); c = cells[k]; if (!c) { c = cells[k] = { g: new THREE.Group(), S: [] }; c.K = City._kit(c.g); }
+            self._pickets(c.K, r[0], r[1], r[2], r[3], PC[Math.floor(City._hh(Math.round(r[0] / 9), Math.round(r[1]), 87) * PC.length)]); n++;
+            c.S.push([r[0] - 0.05, r[2] + 0.05, r[1] - 0.05, r[3] + 0.05, 0.95]);
+        }
+        for (k in cells) { self._weld(cells[k].g, cells[k].S, true); }
+        (this._fieldRuns || []).forEach(function (f) {
+            var g = new THREE.Group(), K = City._kit(g), x, q, p = null, j;
+            for (x = f[0]; x <= f[2] + 0.1; x += 5.16) {
+                q = City._hh(Math.round(x), Math.round(f[1]), 71); K.cyl(0.055, 0.075, 1.35, x, 0.66, f[1], q < 0.5 ? 0x6e5e4a : 0x7a6a56, (q - 0.5) * 0.16, 0, 6);
+                if (p !== null) { for (j = 0; j < 3; j++) { self._wire(K, [p, 0.45 + j * 0.36, f[1]], [x, 0.45 + j * 0.36, f[1]], 0.008, 0x6a5a50); } }
+                p = x;
+            }
+            self._weld(g, [], true);
+        });
+        this.picketRuns = n;
+    },
     _boardFence: function (K, x0, z0, x1, z1, hex, h) {
         var L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / 2.4)), ux = (x1 - x0) / L, uz = (z1 - z0) / L, ry = Math.atan2(-uz, ux), k; h = h || 1.7;
-        for (k = 0; k < n; k++) { var j = (k + 0.5) / n; K.box(L / n - 0.04, h - (k % 3) * 0.06, 0.05, x0 + ux * L * j, h / 2 - (k % 2) * 0.02, z0 + uz * L * j, hex, 0, ry, 0); }
+        var nb = Math.max(3, Math.round(L / 0.235)), bw = L / nb, C = new THREE.Color(), q, j, bh;
+        for (k = 0; k < nb; k++) {
+            q = City._hh(x0 * 3.1 + k, z0 * 1.7 + k * 0.37, 61); if (q < 0.018) { continue; }   /* one gone here and there */
+            j = (k + 0.5) * bw; bh = h - q * 0.09; C.setHex(hex).multiplyScalar(0.7 + 0.32 * ((q * 7.3) % 1));
+            K.box(bw - 0.014, bh, 0.024, x0 + ux * j, bh / 2 + 0.03, z0 + uz * j, C.getHex(), 0, ry, (q * 13.7 % 1 - 0.5) * 0.022);
+        }
+        for (k = 0; k < 2; k++) { K.box(L, 0.09, 0.045, (x0 + x1) / 2 - uz * 0.034, k ? h - 0.32 : 0.34, (z0 + z1) / 2 + ux * 0.034, 0x5e4e38, 0, ry, 0); }
         for (k = 0; k <= n; k++) { K.box(0.12, h + 0.12, 0.12, x0 + ux * L * k / n, h / 2, z0 + uz * L * k / n, 0x5a4a38); }
     },
     /* the East End's back yards: a shell alley down the middle of each block, garages and wash houses on it, board
@@ -39961,7 +40020,7 @@ var Landmarks = {
                 for (x = x0 + 5; x < x1 - 6; x += 17) {
                     for (k = -1; k <= 1; k += 2) {
                         var bz = az + k * (a ? 5.4 : 6.6), q = hh(Math.round(x), Math.round(bz), 41), w = 4.2 + hh(x, bz, 42) * 1.6, d = a ? 4.2 : 5.4, fw = az + k * (a ? 9.5 : 13);
-                        var fc = [0x8a7a62, 0x9a8a6e, 0x7a6a52, 0x6e5e48][Math.floor(hh(x, bz, 43) * 4)];
+                        var fc = [0x74634a, 0x7c6a4c, 0x6a5a42, 0x5e5038][Math.floor(hh(x, bz, 43) * 4)];
                         if (q < 0.62 && !World.pointBlocked(x, bz, 3)) {
                             /* a garage or wash house, its doors on the alley */
                             var wc = G[Math.floor(hh(x, bz, 44) * G.length)], h = 2.5 + hh(x, bz, 45) * 0.4;
@@ -39983,7 +40042,7 @@ var Landmarks = {
                         }
                         /* the lot line: boards from the alley up to the house */
                         var lx = x + 8.5;
-                        if (lx < x1 - 2 && !World.pointBlocked(lx, bz, 0.5)) { self._boardFence(K, lx, az + k * 2.6, lx, fw, fc, 1.5 + hh(lx, bz, 50) * 0.3); }
+                        if (lx < x1 - 2 && !World.pointBlocked(lx, bz, 0.5)) { self._boardFence(K, lx, az + k * 2.6, lx, fw, fc, 1.5 + hh(lx, bz, 50) * 0.3); S.push([lx - 0.07, lx + 0.07, Math.min(az + k * 2.6, fw), Math.max(az + k * 2.6, fw), 1.62]); }
                         /* vegetable rows, a chinaberry */
                         if (hh(x, bz, 51) < 0.5) {
                             var vz = az + k * (a ? 9 : 11.4);
