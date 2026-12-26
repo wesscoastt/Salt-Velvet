@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SALT AND VELVET — Port Halcyon, 1959</title>
+<title>SALT AND VELVET (ALPHA 1) — Port Halcyon, 1959</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1172,7 +1172,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
 </head>
 <body>
 <div id="loader"><div class="ld-t">SALT</div><div class="ld-a">&amp;</div><div class="ld-t">VELVET</div>
-<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
+<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">ALPHA 1 &middot; BUILD 376</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
 <script data-quip>(function(){var T=["The Port Authority reminds you: what falls in the harbor stays in the harbor.","Shrimp boats don’t check papers. Neither do the shrimp.","The Bolivar ferry is free. Getting off it is negotiable.","Every cop on this island has a price. Most of them have two.","Mass is at ten. The Don notices who is late.","The Santa Fe will take you to the mainland. Nobody promised to bring you back.","Hurricane season runs June to November. So does everything else.","If the radio says it is quiet on the waterfront, it isn’t.","Never order the fish at a place called the Dead Mullet.","Never trust a man in a clean hat at a cattle auction.","The Chamber of Commerce would like to remind visitors that gambling is illegal in Texas. Good luck at the tables."];var e=document.getElementById('ldQuip');if(e){e.textContent=T[Math.floor(Math.random()*T.length)];}})();</script>
 <canvas id="gl"></canvas>
 
@@ -1320,6 +1320,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
       <span><b>ENTER</b> OR <b>CLICK</b> &nbsp;SELECT</span>
       <span><b>&#8593; &#8595;</b> &nbsp;MOVE</span>
     </div>
+    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">ALPHA 1 &middot; BUILD 376</div>
     <div id="tapToStart" class="on">&#9834; &nbsp;CLICK ANYWHERE FOR SOUND</div>
   </div>
   <div class="btn" id="startBtn" style="display:none">Begin</div>
@@ -12623,7 +12624,8 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v375';
+SV.BUILDNO = 'v376';
+SV.STAGE = 'ALPHA 1 \u00b7 BUILD 376';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -15486,7 +15488,10 @@ var World = {
         if (typeof Game === 'undefined' || !Game.camera) { return; }
         var p = Game.camera.position, D = this.detail, i, b, dx, dz;
         var R = (typeof Intro !== 'undefined' && Intro.playing) ? 300 : 210, R2 = R * R;
-        for (i = 0; i < D.length; i++) {
+        /* v376: a quarter of them a frame, unless the camera has jumped */
+        var jp = this._dcP, jump = !jp || Math.abs(jp[0] - p.x) + Math.abs(jp[1] - p.z) > 12, st = jump ? 1 : 4, s0 = jump ? 0 : (this._dcN = ((this._dcN || 0) + 1) & 3);
+        this._dcP = [p.x, p.z];
+        for (i = s0; i < D.length; i += st) {
             b = D[i].geometry.boundingBox;
             dx = Math.max(b.min.x - p.x, 0, p.x - b.max.x);
             dz = Math.max(b.min.z - p.z, 0, p.z - b.max.z);
@@ -55175,7 +55180,7 @@ var UI = {
                 'and shadow.</p>' +
                 row('CITY', 'PORT HALCYON, TEXAS') + row('YEAR', '1959') +
                 row('STATIONS', 'WPHY \u00b7 K-BAY \u00b7 WHC') +
-                row('BUILD', SV.VERSION);
+                row('VERSION', SV.STAGE);
         } else if (what === 'quit') {
             h = '<div class="pk">QUIT</div><h3>Leave Port Halcyon</h3>' +
                 '<p>Close the tab when you are ready. The island keeps its ' +
@@ -55592,7 +55597,7 @@ var UI = {
 
     buildPause: function () {
         if (!this.el.mapSvg) { return; }
-        this.el.pauseVer.textContent = 'BUILD ' + SV.VERSION + ' ' + SV.BUILDNO;
+        this.el.pauseVer.textContent = SV.STAGE;
         if (!this._pauseWired) { this._wirePause(); }
         this.drawWhen();
         this.drawCard();
