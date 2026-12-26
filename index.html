@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>SALT AND VELVET (ALPHA 9) — Port Halcyon, 1959</title>
+<title>SALT AND VELVET (BETA 1) — Port Halcyon, 1959</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -1172,7 +1172,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
 </head>
 <body>
 <div id="loader"><div class="ld-t">SALT</div><div class="ld-a">&amp;</div><div class="ld-t">VELVET</div>
-<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">ALPHA 9 &middot; BUILD 384</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
+<div class="ld-s">BUILDING PORT HALCYON</div><div class="ld-s" style="font-size:10px;letter-spacing:.35em;opacity:.45;margin-top:12px">BETA 1 &middot; BUILD 385</div><div class="ld-bar"></div><div class="ld-q" id="ldQuip"></div></div>
 <script data-quip>(function(){var T=["The Port Authority reminds you: what falls in the harbor stays in the harbor.","Shrimp boats don’t check papers. Neither do the shrimp.","The Bolivar ferry is free. Getting off it is negotiable.","Every cop on this island has a price. Most of them have two.","Mass is at ten. The Don notices who is late.","The Santa Fe will take you to the mainland. Nobody promised to bring you back.","Hurricane season runs June to November. So does everything else.","If the radio says it is quiet on the waterfront, it isn’t.","Never order the fish at a place called the Dead Mullet.","Never trust a man in a clean hat at a cattle auction.","The Chamber of Commerce would like to remind visitors that gambling is illegal in Texas. Good luck at the tables."];var e=document.getElementById('ldQuip');if(e){e.textContent=T[Math.floor(Math.random()*T.length)];}})();</script>
 <canvas id="gl"></canvas>
 
@@ -1320,7 +1320,7 @@ body.touch #flash{white-space:nowrap;max-width:none}
       <span><b>ENTER</b> OR <b>CLICK</b> &nbsp;SELECT</span>
       <span><b>&#8593; &#8595;</b> &nbsp;MOVE</span>
     </div>
-    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">ALPHA 9 &middot; BUILD 384</div>
+    <div id="menuStage" style="position:absolute;right:28px;bottom:24px;font:400 11px/1 Georgia,serif;letter-spacing:.3em;color:#d9c9a3;opacity:.7;z-index:6;pointer-events:none">BETA 1 &middot; BUILD 385</div>
     <div id="tapToStart" class="on">&#9834; &nbsp;CLICK ANYWHERE FOR SOUND</div>
   </div>
   <div class="btn" id="startBtn" style="display:none">Begin</div>
@@ -12703,7 +12703,7 @@ window.KyndKit = { req: __req, modules: Object.keys(__defs) };
 var SV = {};
 SV.VERSION = '2.3.0-CH1';
 SV.BUILD = 'greybox';
-SV.BUILDNO = 'v384';
+SV.BUILDNO = 'v385';
 
 /* v377: once a model is on the graphics card, the copy kept in main memory is only needed by code that reads
    it again. Walls keep their positions (bullets are traced against them); hats, heads and cars keep everything. */
@@ -12948,7 +12948,7 @@ SV.mem.tick = function () {
     while (Q.length && performance.now() - t0 < 2.5) { g = Q.pop(); if (!g._car) { this.bytes(g); } if (this.weld(g)) { this.intern(g); } }
     if (!Q.length) { this._q = this._tab = this._scr = null; }
 };
-SV.STAGE = 'ALPHA 9 \u00b7 BUILD 384';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
+SV.STAGE = 'BETA 1 \u00b7 BUILD 385';   /* v376: Alpha, Beta, Release Candidate, 1.0 - see build.sh */
 /* v288: a hidden subtree (a body switched off, a person out of the world) skips the per-frame matrix walk;
    it is marked so the first frame it is shown again brings its children up to date */
 SV.lazyHidden = function (o) {
@@ -45563,6 +45563,7 @@ var QHeads = {
         if (this._m[key]) { return this._m[key]; }
         var nl = this._neckMat(hex).color, neckC = 'vec3(' + [nl.r, nl.g, nl.b].map(function (v) { return v.toFixed(4); }).join(',') + ')';
         var m = new THREE.MeshStandardMaterial({ map: this._tex((sx === 'f' ? 'female' : 'male') + '_col'), normalMap: this._tex((sx === 'f' ? 'female' : 'male') + '_nrm'), roughness: 0.62, metalness: 0 });
+        m._far = { t: [q.r / b.r, q.g / b.g, q.b / b.b].map(function (v) { return Math.pow(v, k); }), n: [nl.r, nl.g, nl.b] };
         /* below the jaw only a round neck column stays: the kit's mesh runs on into the tops of the
            shoulders, which came out through the back of the Kynd jackets */
         m.onBeforeCompile = function (sh) {
@@ -45751,6 +45752,8 @@ var QHeads = {
         }).call(this));
         g.add(new THREE.Mesh(nk, this._neckMat(look.skin || '#c09872')));
         g.traverse(function (o) { if (o.isMesh) { o.castShadow = true; o.frustumCulled = false; o.raycast = function () {}; } });
+        g.children[1].castShadow = g.children[2].castShadow = false; g.children[1]._ns = g.children[2]._ns = true;
+        var nkm = g.children[g.children.length - 1]; nkm.castShadow = false; nkm._ns = true; nkm.material._skin = true;
         g.name = 'qhead';
         return g;
     },
@@ -45858,7 +45861,7 @@ var QHeads = {
 /* v374: the street cost 12.6 million triangles a frame, two thirds of them people - and people behind the
    camera were posed and drawn too. Out of sight they are skipped; further off they wear a lighter body. */
 var KPerf = {
-    MID: 9, LOW: 24, CELL: [0, 0.014, 0.032], _fr: null, _m: null, _sp: null, _v: null, budget: 0, stats: { out: 0, mid: 0, low: 0 },
+    MID: 9, LOW: 13, CELL: [0, 0.014, 0.032, 0.02], _fr: null, _m: null, _sp: null, _v: null, budget: 0, stats: { out: 0, mid: 0, low: 0 },
     /* fewer triangles over the same vertices: every vertex in a small cell, on the same bone and of the same
        colour, becomes one; triangles that fold flat are dropped. The big arrays are shared, only the index is new */
     lite: function (g, tier) {
@@ -45893,10 +45896,108 @@ var KPerf = {
         U[key] = L;
         return L;
     },
+    /* v385: a person past LOW was still twelve to twenty draws - skin, coat, shoes, buttons, face, eyes, brows, hair, neck, four parts of
+       a pair of spectacles. One merged figure on the same skeleton, in the same cloth shader; the face's texture goes into its corners.
+       Made once, while the body's arrays are still in memory (slim), and shared by everybody wearing that body and head. */
+    farN: 0, farMiss: 0, _px: {},
+    _pixels: function (map) {
+        var k = map.uuid, im = map.image, c, x; if (this._px[k]) { return this._px[k]; }
+        if (!im || !im.width || im.complete === false) { return null; }
+        c = document.createElement('canvas'); c.width = c.height = 128; x = c.getContext('2d'); x.drawImage(im, 0, 0, 128, 128);
+        var d = x.getImageData(0, 0, 128, 128).data, o = new Float32Array(128 * 128 * 3), i, v;
+        for (i = 0; i < 128 * 128; i++) { for (var j = 0; j < 3; j++) { v = d[i * 4 + j] / 255; o[i * 3 + j] = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); } }
+        return (this._px[k] = o);
+    },
+    _farMat: function (G) {
+        if (this._fm) { return this._fm; }
+        var m = this._fm = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide, skinning: true }), ob = G.onBeforeCompile;
+        /* the cloth's own shader; kind 9 is skin (with its glow), 10 is hair, metal and the rest: colour as given */
+        m.onBeforeCompile = function (sh, r) {
+            ob.call(G, sh, r);
+            var f = sh.fragmentShader, n = f.length;
+            f = f.replace('float gK = floor(vKind + 0.5);', 'float gK = floor(vKind + 0.5); vec3 gFar = diffuseColor.rgb;')
+                .replace('float gCloth = (gK == 3.0', 'float gCloth = (gK > 8.5 || gK == 3.0')
+                .replace('gHem * 0.32);', 'gHem * 0.32);\n if (gK > 8.5) { diffuseColor.rgb = gFar; gRough = 0.62; gDet = 0.5; }')
+                .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n if (abs(gK - 9.0) < 0.5) { totalEmissiveRadiance += diffuseColor.rgb * vec3(0.10, 0.045, 0.03); }');
+            if (f.length === n && window.console) { console.warn('far figure: the cloth shader has changed'); }
+            sh.fragmentShader = f;
+        };
+        m.customProgramCacheKey = function () { return 'farfig1'; };
+        return m;
+    },
+    _farIds: function (K) { var M = K.av.meshes, i, s = ''; for (i = 0; i < M.length; i++) { if (M[i].name !== 'hat' && M[i].name !== 'far') { s += (M[i]._full || M[i].geometry).uuid; } } return s; },
+    /* returns false to be asked again later */
+    far: function (K) {
+        var av = K.av, M = av.meshes, i, j, k, m, body = [], G = null, QH = typeof QHeads !== 'undefined' ? QHeads : null;
+        if (K._far !== undefined) { return true; }
+        if (!av.qhead) { if (QH && !QH.ready()) { return false; } K._far = null; this.farMiss++; return true; }
+        for (i = 0; i < M.length; i++) { m = M[i]; if (m.isSkinnedMesh && m.visible && m.name !== 'hat' && m.name !== 'eye' && m.name !== 'hair') { if (Array.isArray(m.material)) { K._far = null; this.farMiss++; return true; } body.push(m); if (m.name === 'garment') { G = m; } } }
+        if (!G || !G.geometry.attributes.aKind) { K._far = null; this.farMiss++; return true; }
+        var head = [], id = this._farIds(K), U = (G._full || G.geometry).userData, ok = true, self = this;
+        av.qhead.traverse(function (o) { if (o.isMesh && o.visible) { head.push(o); id += (o._full || o.geometry).uuid + o.material.uuid; if (o.material.map && !self._pixels(o.material.map)) { ok = false; } } });
+        if (!ok) { return false; }
+        if (!U.far) { U.far = {}; }
+        var geo = U.far[id];
+        if (!geo) {
+            var P = [], N = [], C = [], C2 = [], UV = [], KD = [], SI = [], SW = [], IX = [], hb = av.bones.indexOf(av.qhead.parent), sk = G.skeleton, bi = sk.bones.indexOf(av.qhead.parent), isH = {};
+            if (bi < 0) { K._far = null; this.farMiss++; return true; }
+            (QH.HEADB || []).forEach(function (n) { var b = KyndPeople.BI[n]; if (b !== undefined) { isH[b] = 1; } });
+            for (i = 0; i < body.length; i++) {
+                m = body[i]; var full = m._full || m.geometry, g = (this.budget = 1, this.lite(full, 3)) || full, A = full.attributes, I = g.index, kc = m.material.color, map = new Map(), sn = m.name === 'skin';
+                if (!A.position.array.length || !I || !I.array.length) { K._far = null; this.farMiss++; return true; }
+                var hw = function (v) { var w = 0, q; for (q = 0; q < 4; q++) { if (isH[Math.round(A.skinIndex.array[v * 4 + q])]) { w += A.skinWeight.array[v * 4 + q]; } } return w > 0.5 ? 1 : 0; };
+                var put = function (v) {
+                    var e = map.get(v), q, w = [], sum = 0, mx = 0; if (e !== undefined) { return e; } e = P.length / 3; map.set(v, e);
+                    P.push(A.position.getX(v), A.position.getY(v), A.position.getZ(v)); N.push(A.normal.getX(v), A.normal.getY(v), A.normal.getZ(v));
+                    var r = A.color ? A.color.getX(v) : 1, gg = A.color ? A.color.getY(v) : 1, b = A.color ? A.color.getZ(v) : 1; C.push(r * kc.r, gg * kc.g, b * kc.b);
+                    if (A.aCol2) { C2.push(A.aCol2.getX(v), A.aCol2.getY(v), A.aCol2.getZ(v)); } else { C2.push(0, 0, 0); }
+                    UV.push(A.uv ? A.uv.getX(v) : 0, A.uv ? A.uv.getY(v) : 0); KD.push(sn ? 9 : A.aKind ? A.aKind.getX(v) : 10);
+                    for (q = 0; q < 4; q++) { SI.push(A.skinIndex.array[v * 4 + q]); w[q] = Math.round(A.skinWeight.array[v * 4 + q] * 255); sum += w[q]; if (w[q] > w[mx]) { mx = q; } }
+                    w[mx] += 255 - sum; SW.push(w[0], w[1], w[2], w[3]); return e;
+                };
+                for (j = 0; j < I.count; j += 3) { var a = I.getX(j), b2 = I.getX(j + 1), c = I.getX(j + 2); if (sn && hw(a) + hw(b2) + hw(c) > 1) { continue; } IX.push(put(a), put(b2), put(c)); }
+            }
+            /* the head: rigid on its bone, so it goes in where that bone stood when the body was bound */
+            var Bi = new THREE.Matrix4().copy(sk.boneInverses[bi]).invert(), T = new THREE.Matrix4(), NM = new THREE.Matrix3(), v3 = new THREE.Vector3();
+            for (i = 0; i < head.length; i++) {
+                m = head[i]; T.identity(); var o2 = m; while (o2 && o2 !== av.qhead.parent) { o2.updateMatrix(); T.premultiply(o2.matrix); o2 = o2.parent; } T.premultiply(Bi); NM.getNormalMatrix(T);
+                var hg = m._full || m.geometry, HA = hg.attributes, HI, F = m.material._far || null, mc = m.material.color, tx = m.material.map ? this._pixels(m.material.map) : null, hm = new Map(), glow = !!(F || m.material._skin);
+                if (!HA.position.array.length) { K._far = null; this.farMiss++; return true; }
+                if (HA.position.count > 899) { this.budget = Math.max(1, this.budget); hg = this.lite(hg, 1) || hg; } HI = hg.index;
+                var gone = function (v) { if (!F) { return 0; } var x = HA.position.getX(v), y = HA.position.getY(v), z = HA.position.getZ(v), s = function (p, q, u) { var t = Math.max(0, Math.min(1, (u - p) / (q - p))); return t * t * (3 - 2 * t); }, qk = s(-0.07, 0.05, y); if (z < -0.01) { qk = Math.min(qk, s(-0.01, 0.065, y)); } var q4 = 0.09 * qk * qk * qk * qk; return (y < -0.085 || (y < 0.065 && z < -0.01)) && Math.hypot(x / (0.05 + 0.028 * qk + q4), (z + 0.01) / (0.056 + 0.044 * qk + q4)) > 1 ? 1 : 0; };
+                var puth = function (v) {
+                    var e = hm.get(v), r = mc.r, gg = mc.g, b = mc.b, u, w, q; if (e !== undefined) { return e; } e = P.length / 3; hm.set(v, e);
+                    v3.set(HA.position.getX(v), HA.position.getY(v), HA.position.getZ(v)); var y0 = v3.y, z0 = v3.z; v3.applyMatrix4(T); P.push(v3.x, v3.y, v3.z);
+                    v3.set(HA.normal.getX(v), HA.normal.getY(v), HA.normal.getZ(v)).applyMatrix3(NM).normalize(); N.push(v3.x, v3.y, v3.z);
+                    if (tx) { u = Math.max(0, Math.min(127, Math.floor((HA.uv.getX(v) % 1) * 128))); w = Math.max(0, Math.min(127, Math.floor((HA.uv.getY(v) % 1) * 128))); q = (w * 128 + u) * 3; r *= tx[q]; gg *= tx[q + 1]; b *= tx[q + 2]; }
+                    if (F) { r *= F.t[0]; gg *= F.t[1]; b *= F.t[2]; if (y0 < 0.0 && z0 < 0) { r = r * 0.4 + F.n[0] * 0.6; gg = gg * 0.4 + F.n[1] * 0.6; b = b * 0.4 + F.n[2] * 0.6; } }
+                    C.push(Math.min(1, r), Math.min(1, gg), Math.min(1, b)); C2.push(0, 0, 0); UV.push(0, 0); KD.push(glow ? 9 : 10); SI.push(bi, 0, 0, 0); SW.push(255, 0, 0, 0); return e;
+                };
+                for (j = 0, k = HI ? HI.count : HA.position.count; j < k; j += 3) { var h0 = HI ? HI.getX(j) : j, h1 = HI ? HI.getX(j + 1) : j + 1, h2 = HI ? HI.getX(j + 2) : j + 2; if (gone(h0) + gone(h1) + gone(h2) > 1) { continue; } IX.push(puth(h0), puth(h1), puth(h2)); }
+            }
+            for (i = 0; i < body.length; i++) { delete (body[i]._full || body[i].geometry).userData.lo3; }
+            geo = U.far[id] = new THREE.BufferGeometry(); var nv = P.length / 3, na = new Int8Array(nv * 4), ca = new Uint16Array(nv * 3), da = new Uint16Array(nv * 3);
+            for (i = 0; i < nv; i++) { for (j = 0; j < 3; j++) { na[i * 4 + j] = Math.round(Math.max(-1, Math.min(1, N[i * 3 + j])) * 127); ca[i * 3 + j] = Math.round(Math.max(0, Math.min(1, C[i * 3 + j])) * 65535); da[i * 3 + j] = Math.round(Math.max(0, Math.min(1, C2[i * 3 + j])) * 65535); } }
+            geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3)); geo.setAttribute('normal', new THREE.BufferAttribute(na, 4, true)); geo.setAttribute('color', new THREE.BufferAttribute(ca, 3, true)); geo.setAttribute('aCol2', new THREE.BufferAttribute(da, 3, true));
+            geo.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(UV), 2)); geo.setAttribute('aKind', new THREE.BufferAttribute(new Float32Array(KD), 1)); geo.setAttribute('skinIndex', new THREE.BufferAttribute(new Uint8Array(SI), 4)); geo.setAttribute('skinWeight', new THREE.BufferAttribute(new Uint8Array(SW), 4, true));
+            geo.setIndex(new THREE.BufferAttribute(nv > 65535 ? new Uint32Array(IX) : new Uint16Array(IX), 1)); geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1, 0), 2.5); this.farVerts = (this.farVerts || 0) + nv;
+            if (SV.mem) { for (k in geo.attributes) { SV.mem.drop(geo.attributes[k]); } }
+        }
+        var F2 = new THREE.SkinnedMesh(geo, this._farMat(G.material)); F2.name = 'far'; F2.frustumCulled = false; F2.raycast = function () {}; F2.visible = false; F2.castShadow = !!K.castOn; F2.receiveShadow = G.receiveShadow;
+        F2.position.copy(G.position); F2.quaternion.copy(G.quaternion); F2.scale.copy(G.scale); G.parent.add(F2); F2.bind(G.skeleton, G.bindMatrix);
+        K._far = F2; K._farB = body; K._farId = this._farIds(K); K._tier = null; this.farN++;
+        return true;
+    },
+    /* the pieces step aside by layer, not by 'visible': other code owns that flag */
+    wear: function (K, on) {
+        var F = K._far, m = on ? 0 : 1; if (!F || (!!K._farOn) === on) { return; }
+        if (on && K._farId !== this._farIds(K)) { K._far = null; F.parent.remove(F); return; }   /* changed clothes */
+        K._farOn = on; F.visible = on; K._farB.forEach(function (o) { o.layers.mask = m; }); K.av.qhead.traverse(function (o) { if (o.isMesh) { o.layers.mask = m; } });
+    },
     parts: function (K) {
         if (K._lodM) { return K._lodM; }
         var M = K._lodM = [];
-        K.av.root.traverse(function (o) { if (o.isMesh && o.geometry && o.geometry.attributes.position && o.geometry.attributes.position.count > 300) { o._full = o.geometry; M.push(o); } });
+        K.av.root.traverse(function (o) { if (o.isMesh && o.name !== 'far' && o.geometry && o.geometry.attributes.position && o.geometry.attributes.position.count > 300) { o._full = o.geometry; M.push(o); } });
         return M;
     },
     tier: function (K, t) {
@@ -45908,6 +46009,7 @@ var KPerf = {
             if (!g) { ok = false; continue; }
             M[i]._lite = t ? g : null; M[i].geometry = g;
         }
+        if (K._far) { this.wear(K, t === 2); }
         if (ok) { K._tier = t; }
     },
     /* v377: one small step at a time, make everybody's two further-off bodies ahead of need; then their arrays can go (SV.mem) */
@@ -45924,6 +46026,7 @@ var KPerf = {
                 for (t = 1; t < 3 && !left; t++) { if (!m._full.userData['lo' + t]) { this.budget = 1; this.lite(m._full, t); left = true; } }
             }
             if (left) { return; }
+            try { if (!this.far(K)) { continue; } } catch (e) { K._far = null; this.farMiss++; if (window.console) { console.warn('far figure', e); } }
             for (j = 0; j < M.length; j++) { m = M[j]; if (m.isSkinnedMesh && m.name !== 'hat' && m.name !== 'hair') { for (t in m._full.attributes) { SV.mem.drop(m._full.attributes[t]); } } }
             K._slim = true;
         }
@@ -45936,7 +46039,7 @@ var KPerf = {
         S.out = S.mid = S.low = 0; this.budget = 3;
         if (cam) { cam.updateMatrixWorld(); this._fr.setFromProjectionMatrix(this._m.multiplyMatrices(cam.projectionMatrix, this._m.copy(cam.matrixWorld).invert())); z = Math.tan(cam.fov * Math.PI / 360) / 0.577; }
         for (i = 0; i < list.length; i++) {
-            r = list[i]; K = r._kynd; if (!K || !K.av || !K.on) { continue; }
+            r = list[i]; r.root._rigOwner = 1; K = r._kynd; if (!K || !K.av || !K.on) { continue; }
             if (all || r === pr) { if (K.out) { K.out = false; K.av.root.visible = true; } this.tier(K, 0); continue; }
             p = r.root.parent && r.root.parent.isScene ? this._v.copy(r.root.position) : r.root.getWorldPosition(this._v);
             d = p.distanceTo(cam.position); p.y += 0.9; this._sp.center.copy(p); this._sp.radius = 2.3;
@@ -46419,7 +46522,7 @@ var KyndPeople = {
             if (!r._kynd) { this.dress(r, this.lookFor(r.palette, JSON.stringify(r.palette || {}))); }
             if (r._kynd && r._kynd.av && !r._kynd.on && (mayOn || r.ownerId === 'cast' || (r._crowd && r._kyndD2 > 900))) { this._show(r, true); }
             /* v288: shadows only close up */
-            if (r._kynd && r._kynd.av) { var wc = r._kyndD2 < 1600; if (r._kynd.castOn !== wc) { r._kynd.castOn = wc; r._kynd.av.root.traverse(function (o) { if (o.isMesh && o.name !== 'eye' && o.name !== 'metal') { o.castShadow = wc; } }); } }
+            if (r._kynd && r._kynd.av) { var wc = r._kyndD2 < 1600; if (r._kynd.castOn !== wc) { r._kynd.castOn = wc; r._kynd.av.root.traverse(function (o) { if (o.isMesh && o.name !== 'eye' && o.name !== 'metal') { o.castShadow = wc && !o._ns && o.userData.part !== 'glasses' && o !== r._kynd.av.shadow; } }); } }
             /* v181b: an extra whose body is still baking waits unseen; the cast keeps the light figure till theirs comes */
             var wait = !(r._kynd && r._kynd.on);   /* v294: the cast waits unseen like everyone (it was shown in the old figure, then swapped mid-scene) */
             if (wait && !r._crowd) { r._crowd = true; r.hips.visible = false; }
